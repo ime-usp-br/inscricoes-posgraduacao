@@ -16,7 +16,16 @@ class DisciplinaOfertadaController extends Controller
     public function index(Request $request): View
     {
         $departamento = $request->string('departamento')->toString();
+        $periodoAtivo = Periodo::ativoParaInscricoes();
         $periodoId = $request->integer('periodo_id');
+        $periodoInformado = $request->has('periodo_id');
+        $todosPeriodos = $periodoInformado && $periodoId <= 0;
+
+        if (! $periodoInformado) {
+            $periodoId = $periodoAtivo->id ?? 0;
+        }
+
+        $aguardandoSelecaoPeriodo = ! $periodoInformado && $periodoAtivo === null;
         $semestre = $request->integer('semestre');
         $search = trim($request->string('q')->toString());
 
@@ -52,7 +61,9 @@ class DisciplinaOfertadaController extends Controller
             $query->where('departamento', $departamento);
         }
 
-        if ($periodoId > 0) {
+        if ($aguardandoSelecaoPeriodo) {
+            $query->whereRaw('1 = 0');
+        } elseif ($periodoId > 0) {
             $query->where('periodo_id', $periodoId);
         }
 
@@ -84,6 +95,8 @@ class DisciplinaOfertadaController extends Controller
             'periodos',
             'departamento',
             'periodoId',
+            'todosPeriodos',
+            'aguardandoSelecaoPeriodo',
             'semestre',
             'search',
             'sort',

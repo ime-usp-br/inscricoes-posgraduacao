@@ -48,7 +48,7 @@
                             <label class="block text-sm font-medium text-gray-700">Período</label>
                             <select name="periodo_id"
                                     class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
-                                <option value="">Todos</option>
+                                <option value="" @selected($todosPeriodos)>Todos</option>
                                 @foreach ($periodos as $p)
                                     <option value="{{ $p->id }}" @selected((int) $periodoId === (int) $p->id)>
                                         {{ $p->ano }}/{{ $p->semestre }}
@@ -77,6 +77,7 @@
                         <input type="hidden" name="dir" value="{{ $dir }}">
                     </form>
 
+                    @if (! $aguardandoSelecaoPeriodo)
                     @php
                         $qsBase = request()->except(['page']);
                         $toggleDir = fn ($col) => ($sort === $col && $dir === 'asc') ? 'desc' : 'asc';
@@ -142,6 +143,12 @@
                     <div class="pt-2">
                         {{ $disciplinas->links() }}
                     </div>
+                    @else
+                        <div class="rounded-md border border-blue-200 bg-blue-50 px-4 py-6 text-center text-blue-800 dark:border-blue-800 dark:bg-blue-900/30 dark:text-blue-200" role="status">
+                            <p class="font-medium">Nenhum período de inscrições está ativo no momento.</p>
+                            <p class="mt-1 text-sm">Use o filtro de período para consultar disciplinas de períodos anteriores ou selecione "Todos".</p>
+                        </div>
+                    @endif
                 </div>
             </div>
         </div>

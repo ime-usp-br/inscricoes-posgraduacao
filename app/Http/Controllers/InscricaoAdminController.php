@@ -38,9 +38,14 @@ class InscricaoAdminController extends Controller
 
         $periodoAtivo = Periodo::ativoParaInscricoes();
         $periodoId = $request->integer('periodo_id');
-        if (! $request->has('periodo_id') || $periodoId <= 0) {
+        $periodoInformado = $request->has('periodo_id');
+        $todosPeriodos = $periodoInformado && $periodoId <= 0;
+
+        if (! $periodoInformado) {
             $periodoId = $periodoAtivo->id ?? 0;
         }
+
+        $aguardandoSelecaoPeriodo = ! $periodoInformado && $periodoAtivo === null;
 
         $query = Inscricao::query()
             ->with(['periodo', 'disciplinaObrigatoria', 'disciplinaOpcional1', 'disciplinaOpcional2', 'solicitacaoIsencao'])
@@ -52,7 +57,9 @@ class InscricaoAdminController extends Controller
             $query->where('nome_completo', 'like', '%'.$search.'%');
         }
 
-        if ($periodoId > 0) {
+        if ($aguardandoSelecaoPeriodo) {
+            $query->whereRaw('1 = 0');
+        } elseif ($periodoId > 0) {
             $query->where('periodo_id', $periodoId);
         }
 
@@ -101,6 +108,8 @@ class InscricaoAdminController extends Controller
             'disciplinas',
             'search',
             'periodoId',
+            'todosPeriodos',
+            'aguardandoSelecaoPeriodo',
             'disciplinaId',
             'filtroAprovacao',
             'filtroPagamento',

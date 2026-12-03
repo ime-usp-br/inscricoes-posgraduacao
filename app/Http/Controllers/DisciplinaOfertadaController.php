@@ -25,6 +25,7 @@ class DisciplinaOfertadaController extends Controller
             $periodoId = $periodoAtivo->id ?? 0;
         }
 
+        $aguardandoSelecaoPeriodo = ! $periodoInformado && $periodoAtivo === null;
         $semestre = $request->integer('semestre');
         $search = trim($request->string('q')->toString());
 
@@ -60,7 +61,9 @@ class DisciplinaOfertadaController extends Controller
             $query->where('departamento', $departamento);
         }
 
-        if ($periodoId > 0) {
+        if ($aguardandoSelecaoPeriodo) {
+            $query->whereRaw('1 = 0');
+        } elseif ($periodoId > 0) {
             $query->where('periodo_id', $periodoId);
         }
 
@@ -93,6 +96,7 @@ class DisciplinaOfertadaController extends Controller
             'departamento',
             'periodoId',
             'todosPeriodos',
+            'aguardandoSelecaoPeriodo',
             'semestre',
             'search',
             'sort',

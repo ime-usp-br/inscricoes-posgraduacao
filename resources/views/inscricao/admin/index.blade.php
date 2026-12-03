@@ -83,6 +83,7 @@
                         </div>
                     </form>
 
+                    @if (! $aguardandoSelecaoPeriodo)
                     <form
                         method="POST"
                         action="{{ route('inscricoes.aprovar-bloco-secretaria') }}"
@@ -226,6 +227,12 @@
                     <div>
                         {{ $inscricoes->links() }}
                     </div>
+                    @else
+                        <div class="rounded-md border border-blue-200 bg-blue-50 px-4 py-6 text-center text-blue-800 dark:border-blue-800 dark:bg-blue-900/30 dark:text-blue-200" role="status">
+                            <p class="font-medium">Nenhum período de inscrições está ativo no momento.</p>
+                            <p class="mt-1 text-sm">Use o filtro de período para consultar inscrições antigas ou selecione "Todos".</p>
+                        </div>
+                    @endif
                 </div>
             </div>
         </div>

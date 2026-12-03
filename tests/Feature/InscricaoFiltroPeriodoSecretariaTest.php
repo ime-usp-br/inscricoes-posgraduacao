@@ -77,6 +77,51 @@ class InscricaoFiltroPeriodoSecretariaTest extends TestCase
             ->assertViewHas('periodoId', $periodoAntigo->id);
     }
 
+    #[Test]
+    public function listagem_sem_periodo_ativo_solicita_filtro_no_acesso_inicial(): void
+    {
+        $periodoAntigo = $this->criarPeriodoAntigo();
+        $this->criarInscricao($periodoAntigo, 'Candidato do Periodo Antigo');
+
+        $this->actingAs($this->secretario)
+            ->get(route('inscricoes.index'))
+            ->assertOk()
+            ->assertSeeText('Nenhum período de inscrições está ativo no momento.')
+            ->assertSee('Use o filtro de período para consultar inscrições antigas ou selecione "Todos".', false)
+            ->assertDontSee('Candidato do Periodo Antigo')
+            ->assertDontSee('Aprovar selecionadas')
+            ->assertViewHas('aguardandoSelecaoPeriodo', true)
+            ->assertViewHas('inscricoes', fn ($inscricoes): bool => $inscricoes->total() === 0);
+    }
+
+    #[Test]
+    public function listagem_sem_periodo_ativo_permite_consultar_todos_os_periodos(): void
+    {
+        $periodoAntigo = $this->criarPeriodoAntigo();
+        $this->criarInscricao($periodoAntigo, 'Candidato do Periodo Antigo');
+
+        $this->actingAs($this->secretario)
+            ->get(route('inscricoes.index', ['periodo_id' => '']))
+            ->assertOk()
+            ->assertSee('Candidato do Periodo Antigo')
+            ->assertDontSee('Nenhum período de inscrições está ativo no momento.')
+            ->assertViewHas('aguardandoSelecaoPeriodo', fn ($aguardando): bool => $aguardando === false);
+    }
+
+    #[Test]
+    public function listagem_sem_periodo_ativo_permite_consultar_periodo_especifico(): void
+    {
+        $periodoAntigo = $this->criarPeriodoAntigo();
+        $this->criarInscricao($periodoAntigo, 'Candidato do Periodo Antigo');
+
+        $this->actingAs($this->secretario)
+            ->get(route('inscricoes.index', ['periodo_id' => $periodoAntigo->id]))
+            ->assertOk()
+            ->assertSee('Candidato do Periodo Antigo')
+            ->assertDontSee('Nenhum período de inscrições está ativo no momento.')
+            ->assertViewHas('aguardandoSelecaoPeriodo', fn ($aguardando): bool => $aguardando === false);
+    }
+
     private function criarPeriodoAtivo(): Periodo
     {
         return Periodo::factory()->create([

@@ -5,19 +5,19 @@ $app = require_once '/var/www/html/bootstrap/app.php';
 $kernel = $app->make(Illuminate\Contracts\Console\Kernel::class);
 $kernel->bootstrap();
 
-use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\DB;
+use App\Enums\SolicitacaoIsencaoStatus;
 use App\Models\SolicitacaoIsencao;
 use App\Models\User;
-use App\Notifications\SolicitacaoIsencaoRecebida;
-use App\Notifications\SolicitacaoIsencaoEnviada;
-use App\Notifications\SolicitacaoIsencaoDecidida;
 use App\Notifications\EmailVerificationNotification;
 use App\Notifications\ResetPasswordNotification;
-use App\Notifications\WelcomeNotification;
-use App\Notifications\UserRegisteredNotification;
+use App\Notifications\SolicitacaoIsencaoDecidida;
+use App\Notifications\SolicitacaoIsencaoEnviada;
+use App\Notifications\SolicitacaoIsencaoRecebida;
 use App\Notifications\SystemAlertNotification;
-use App\Enums\SolicitacaoIsencaoStatus;
+use App\Notifications\UserRegisteredNotification;
+use App\Notifications\WelcomeNotification;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 
 DB::table('jobs')->truncate();
 echo "Fila limpa\n";
@@ -39,11 +39,11 @@ if ($sol && $sol->inscricao) {
 
 $user = User::first();
 if ($user) {
-    $user->notify(new EmailVerificationNotification());
+    $user->notify(new EmailVerificationNotification);
     echo "4) EmailVerificationNotification (signed) -> {$user->email}\n";
     $user->notify(new ResetPasswordNotification('token-teste-123456'));
     echo "5) ResetPasswordNotification -> {$user->email}\n";
-    $user->notify(new WelcomeNotification());
+    $user->notify(new WelcomeNotification);
     echo "6) WelcomeNotification -> {$user->email}\n";
     $user->notify(new SystemAlertNotification('info', 'Teste de Alerta', ['origem' => 'teste']));
     echo "7) SystemAlertNotification -> {$user->email}\n";
@@ -54,4 +54,4 @@ if ($user) {
     echo "AVISO: Sem usuarios para testar\n";
 }
 
-echo "Total jobs: " . DB::table('jobs')->count() . "\n";
+echo 'Total jobs: '.DB::table('jobs')->count()."\n";

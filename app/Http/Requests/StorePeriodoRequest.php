@@ -22,10 +22,10 @@ class StorePeriodoRequest extends FormRequest
     public function rules(): array
     {
         $rules = [
-            "ano"=>'required|integer',
-            "semestre"=>'required|integer|in:1,2',
-            "data_inicio_inscricao"=>'required|date|before_or_equal:data_fim_inscricao',
-            "data_fim_inscricao"=>'required|date|after_or_equal:data_inicio_inscricao',
+            'ano' => 'required|integer',
+            'semestre' => 'required|integer|in:1,2',
+            'data_inicio_inscricao' => 'required|date|before_or_equal:data_fim_inscricao',
+            'data_fim_inscricao' => 'required|date|after_or_equal:data_inicio_inscricao',
         ];
 
         return $rules;

@@ -48,7 +48,7 @@
                             <label class="block text-sm font-medium text-gray-700">Período</label>
                             <select name="periodo_id"
                                     class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
-                                <option value="">Todos</option>
+                                <option value="" @selected($todosPeriodos)>Todos</option>
                                 @foreach ($periodos as $p)
                                     <option value="{{ $p->id }}" @selected((int) $periodoId === (int) $p->id)>
                                         {{ $p->ano }}/{{ $p->semestre }}

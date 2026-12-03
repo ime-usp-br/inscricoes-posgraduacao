@@ -77,6 +77,51 @@ class DisciplinaOfertadaFiltroPeriodoTest extends TestCase
             ->assertViewHas('periodoId', $periodoAntigo->id);
     }
 
+    #[Test]
+    public function listagem_sem_periodo_ativo_solicita_filtro_no_acesso_inicial(): void
+    {
+        $periodoAntigo = $this->criarPeriodoAntigo();
+        $this->criarDisciplina($periodoAntigo, 'Disciplina do Periodo Antigo', '0102');
+
+        $this->actingAs($this->secretario)
+            ->get(route('disciplina-ofertada.index'))
+            ->assertOk()
+            ->assertSeeText('Nenhum período de inscrições está ativo no momento.')
+            ->assertSee('Use o filtro de período para consultar disciplinas de períodos anteriores ou selecione "Todos".', false)
+            ->assertDontSee('Disciplina do Periodo Antigo')
+            ->assertDontSee('Nenhuma disciplina encontrada.')
+            ->assertViewHas('aguardandoSelecaoPeriodo', true)
+            ->assertViewHas('disciplinas', fn ($disciplinas): bool => $disciplinas->total() === 0);
+    }
+
+    #[Test]
+    public function listagem_sem_periodo_ativo_permite_consultar_todos_os_periodos(): void
+    {
+        $periodoAntigo = $this->criarPeriodoAntigo();
+        $this->criarDisciplina($periodoAntigo, 'Disciplina do Periodo Antigo', '0102');
+
+        $this->actingAs($this->secretario)
+            ->get(route('disciplina-ofertada.index', ['periodo_id' => '']))
+            ->assertOk()
+            ->assertSee('Disciplina do Periodo Antigo')
+            ->assertDontSee('Nenhum período de inscrições está ativo no momento.')
+            ->assertViewHas('aguardandoSelecaoPeriodo', fn ($aguardando): bool => $aguardando === false);
+    }
+
+    #[Test]
+    public function listagem_sem_periodo_ativo_permite_consultar_periodo_especifico(): void
+    {
+        $periodoAntigo = $this->criarPeriodoAntigo();
+        $this->criarDisciplina($periodoAntigo, 'Disciplina do Periodo Antigo', '0102');
+
+        $this->actingAs($this->secretario)
+            ->get(route('disciplina-ofertada.index', ['periodo_id' => $periodoAntigo->id]))
+            ->assertOk()
+            ->assertSee('Disciplina do Periodo Antigo')
+            ->assertDontSee('Nenhum período de inscrições está ativo no momento.')
+            ->assertViewHas('aguardandoSelecaoPeriodo', fn ($aguardando): bool => $aguardando === false);
+    }
+
     private function criarPeriodoAtivo(): Periodo
     {
         return Periodo::factory()->create([

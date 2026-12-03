@@ -38,7 +38,10 @@ class InscricaoAdminController extends Controller
 
         $periodoAtivo = Periodo::ativoParaInscricoes();
         $periodoId = $request->integer('periodo_id');
-        if (! $request->has('periodo_id') || $periodoId <= 0) {
+        $periodoInformado = $request->has('periodo_id');
+        $todosPeriodos = $periodoInformado && $periodoId <= 0;
+
+        if (! $periodoInformado) {
             $periodoId = $periodoAtivo->id ?? 0;
         }
 
@@ -101,6 +104,7 @@ class InscricaoAdminController extends Controller
             'disciplinas',
             'search',
             'periodoId',
+            'todosPeriodos',
             'disciplinaId',
             'filtroAprovacao',
             'filtroPagamento',

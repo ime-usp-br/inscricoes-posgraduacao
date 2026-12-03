@@ -8,7 +8,7 @@
                 <x-inscricao-duplicata-badge :inscricao="$inscricao" />
             </div>
             <x-back-link
-                :href="route('professor.inscricoes.index', request()->only(['q', 'periodo_id', 'disciplina_id']))"
+                :href="route('professor.inscricoes.index', request()->only(['q', 'disciplina_id']))"
                 label="Voltar à lista"
             />
         </div>

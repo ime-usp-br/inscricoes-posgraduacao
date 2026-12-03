@@ -24,7 +24,7 @@
                         Inscrições
                     </h3>
                     <p class="text-sm text-gray-600 dark:text-gray-400">
-                        Lista com filtros por nome, período e disciplina para avaliação final.
+                        Lista com filtros por nome e disciplina para avaliação final.
                     </p>
                     <div class="flex flex-col gap-2">
                         <a href="{{ route('professor.inscricoes.index') }}"

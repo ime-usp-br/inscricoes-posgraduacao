@@ -2,9 +2,9 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class UpdateDisciplinaOfertadaRequest extends FormRequest
@@ -70,4 +70,3 @@ class UpdateDisciplinaOfertadaRequest extends FormRequest
         ];
     }
 }
-

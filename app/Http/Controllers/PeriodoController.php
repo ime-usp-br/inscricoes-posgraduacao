@@ -37,7 +37,8 @@ class PeriodoController extends Controller
         //     abort(403);
         // }
 
-        $periodo = new Periodo();
+        $periodo = new Periodo;
+
         return view('periodo.create', compact('periodo'));
     }
 

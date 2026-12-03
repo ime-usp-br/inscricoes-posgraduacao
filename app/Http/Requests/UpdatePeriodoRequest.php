@@ -2,9 +2,9 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class UpdatePeriodoRequest extends FormRequest
@@ -29,16 +29,16 @@ class UpdatePeriodoRequest extends FormRequest
         $semestre = $this->integer('semestre');
 
         return [
-            "ano" => [
+            'ano' => [
                 'required',
                 'integer',
                 Rule::unique('periodos', 'ano')
                     ->where(fn (Builder $q) => $q->where('semestre', $semestre))
                     ->ignore($periodoId),
             ],
-            "semestre" => 'required|integer|in:1,2',
-            "data_inicio_inscricao" => 'required|date|before_or_equal:data_fim_inscricao',
-            "data_fim_inscricao" => 'required|date|after_or_equal:data_inicio_inscricao',
+            'semestre' => 'required|integer|in:1,2',
+            'data_inicio_inscricao' => 'required|date|before_or_equal:data_fim_inscricao',
+            'data_fim_inscricao' => 'required|date|after_or_equal:data_inicio_inscricao',
         ];
     }
 

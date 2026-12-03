@@ -75,4 +75,3 @@ class DisciplinaOfertada extends Model
         return $this->belongsTo(Periodo::class);
     }
 }
-

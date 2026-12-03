@@ -17,7 +17,7 @@
             <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6 lg:p-8 text-gray-900 dark:text-gray-100 space-y-4">
                     <p class="text-sm text-gray-600 dark:text-gray-400">
-                        Exibindo inscrições concluídas disponíveis para avaliação do professor.
+                        Avaliação das inscrições concluídas do período ativo.
                     </p>
 
                     <form method="GET" action="{{ route('professor.inscricoes.index') }}" class="grid grid-cols-1 md:grid-cols-12 gap-3">
@@ -47,6 +47,12 @@
                         </div>
                     </form>
 
+                    @if ($semPeriodoAtivo)
+                        <div class="rounded-md border border-blue-200 bg-blue-50 px-4 py-6 text-center text-blue-800 dark:border-blue-800 dark:bg-blue-900/30 dark:text-blue-200" role="status">
+                            <p class="font-medium">Nenhum período de inscrições está ativo no momento.</p>
+                            <p class="mt-1 text-sm">As inscrições ficam disponíveis para análise somente durante um período ativo. Se isso parecer um erro, entre em contato com a secretaria.</p>
+                        </div>
+                    @else
                     <x-data-table caption="Inscrições para avaliação do professor">
                             <thead>
                                 <tr class="text-left text-gray-600 dark:text-gray-400">
@@ -133,6 +139,7 @@
                     <div>
                         {{ $inscricoes->links() }}
                     </div>
+                    @endif
                 </div>
             </div>
         </div>

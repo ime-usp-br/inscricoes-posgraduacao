@@ -6,6 +6,24 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 
+/**
+ * @phpstan-type LogEntry array{
+ *     key: int,
+ *     datetime: string,
+ *     environment: string,
+ *     level: string,
+ *     message: string,
+ *     preview: string,
+ *     body: string,
+ * }
+ * @phpstan-type PendingLogEntry array{
+ *     datetime: string,
+ *     environment: string,
+ *     level: string,
+ *     message: string,
+ *     lines: array<int, string>,
+ * }
+ */
 class LaravelLogParser
 {
     private const ENTRY_PATTERN = '/^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\] ([^.]+)\.([^:]+): (.*)$/';
@@ -16,32 +34,25 @@ class LaravelLogParser
     }
 
     /**
-     * @return Collection<int, array{
-     *     key: int,
-     *     datetime: string,
-     *     environment: string,
-     *     level: string,
-     *     message: string,
-     *     preview: string,
-     *     body: string,
-     * }>
+     * @return Collection<int, LogEntry>
      */
     public function parse(): Collection
     {
+        /** @var list<LogEntry> $entries */
+        $entries = [];
         $path = $this->getLogPath();
 
         if (! File::exists($path) || File::size($path) === 0) {
-            return collect();
+            return collect($entries);
         }
 
-        $entries = [];
         $current = null;
         $index = 0;
 
         $handle = fopen($path, 'r');
 
         if ($handle === false) {
-            return collect();
+            return collect($entries);
         }
 
         while (($line = fgets($handle)) !== false) {
@@ -78,22 +89,8 @@ class LaravelLogParser
     }
 
     /**
-     * @param  array{
-     *     datetime: string,
-     *     environment: string,
-     *     level: string,
-     *     message: string,
-     *     lines: array<int, string>,
-     * }  $current
-     * @return array{
-     *     key: int,
-     *     datetime: string,
-     *     environment: string,
-     *     level: string,
-     *     message: string,
-     *     preview: string,
-     *     body: string,
-     * }
+     * @param  PendingLogEntry  $current
+     * @return LogEntry
      */
     private function finalizeEntry(array $current, int $index): array
     {

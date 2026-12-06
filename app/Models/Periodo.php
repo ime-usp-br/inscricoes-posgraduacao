@@ -3,6 +3,9 @@
 namespace App\Models;
 
 use Carbon\Carbon;
+use Carbon\Month;
+use Carbon\WeekDay;
+use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -32,12 +35,12 @@ class Periodo extends Model
         return $this->inscricoesAbertas() ? 'aberto' : 'fechado';
     }
 
-    public function setDataInicioInscricaoAttribute(mixed $value): void
+    public function setDataInicioInscricaoAttribute(DateTimeInterface|Month|WeekDay|string|int|float|null $value): void
     {
         $this->attributes['data_inicio_inscricao'] = $this->normalizarLimiteInscricao($value, false);
     }
 
-    public function setDataFimInscricaoAttribute(mixed $value): void
+    public function setDataFimInscricaoAttribute(DateTimeInterface|Month|WeekDay|string|int|float|null $value): void
     {
         $this->attributes['data_fim_inscricao'] = $this->normalizarLimiteInscricao($value, true);
     }
@@ -63,6 +66,10 @@ class Periodo extends Model
         return $inicio->lte($agora) && $fim->gte($agora);
     }
 
+    /**
+     * @param  Builder<Periodo>  $query
+     * @return Builder<Periodo>
+     */
     public function scopeAbertos(Builder $query, ?Carbon $momento = null): Builder
     {
         $agora = ($momento ?? now(self::BRASILIA_TIMEZONE))->copy()->setTimezone(self::BRASILIA_TIMEZONE);
@@ -81,7 +88,7 @@ class Periodo extends Model
             ->first();
     }
 
-    private function normalizarLimiteInscricao(mixed $value, bool $fimDoDia): ?string
+    private function normalizarLimiteInscricao(DateTimeInterface|Month|WeekDay|string|int|float|null $value, bool $fimDoDia): ?string
     {
         if ($value === null || $value === '') {
             return null;

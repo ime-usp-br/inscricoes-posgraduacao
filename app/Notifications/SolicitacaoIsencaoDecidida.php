@@ -13,7 +13,10 @@ use Illuminate\Support\Facades\URL;
 
 class SolicitacaoIsencaoDecidida extends Notification implements ShouldQueue
 {
-    use Queueable, WithEmailLogging;
+    use Queueable;
+
+    /** @use WithEmailLogging<SolicitacaoIsencao> */
+    use WithEmailLogging;
 
     public function __construct(
         private readonly SolicitacaoIsencao $solicitacao,
@@ -41,9 +44,12 @@ class SolicitacaoIsencaoDecidida extends Notification implements ShouldQueue
     {
         $inscricao = $this->solicitacao->inscricao ?? Inscricao::find($this->solicitacao->inscricao_id);
         $aprovada = $this->solicitacao->status->value === 'aprovada';
+        $validadeDias = config('isencao.link_validade_dias', 30);
+        $nome = $inscricao->nome_completo ?? $notifiable->name ?? 'candidato';
+        $nome = is_string($nome) ? $nome : 'candidato';
 
         try {
-            $expira = $inscricao?->prazoPagamento() ?? now()->addDays((int) config('isencao.link_validade_dias', 30));
+            $expira = $inscricao?->prazoPagamento() ?? now()->addDays(is_scalar($validadeDias) ? (int) $validadeDias : 30);
             $url = $inscricao
                 ? URL::temporarySignedRoute('inscricao.isencao.assinada', $expira, ['inscricao' => $inscricao->id])
                 : route('inscricao.isencao.show');
@@ -53,12 +59,15 @@ class SolicitacaoIsencaoDecidida extends Notification implements ShouldQueue
 
         $message = (new MailMessage)
             ->subject($aprovada ? 'Solicitação de isenção aprovada' : 'Solicitação de isenção reprovada')
-            ->greeting('Olá, '.($inscricao?->nome_completo ?? $notifiable->name ?? 'candidato').',');
+            ->greeting('Olá, '.$nome.',');
 
         if ($aprovada) {
+            $prazoPagamentoDias = config('isencao.prazo_pagamento_dias', 5);
+            $prazoPagamentoDias = is_scalar($prazoPagamentoDias) ? (int) $prazoPagamentoDias : 5;
+
             $message->line('Sua solicitação de isenção foi aprovada pela secretaria.')
                 ->line('As disciplinas solicitadas estão isentas da taxa de inscrição.')
-                ->line('Você tem '.((int) config('isencao.prazo_pagamento_dias', 5)).' dias corridos para gerar o Pix e efetuar o pagamento.');
+                ->line('Você tem '.$prazoPagamentoDias.' dias corridos para gerar o Pix e efetuar o pagamento.');
 
             try {
                 $expira = $inscricao?->prazoPagamento() ?? now()->addDays(30);

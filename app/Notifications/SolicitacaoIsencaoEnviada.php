@@ -13,7 +13,10 @@ use Illuminate\Support\Facades\URL;
 
 class SolicitacaoIsencaoEnviada extends Notification implements ShouldQueue
 {
-    use Queueable, WithEmailLogging;
+    use Queueable;
+
+    /** @use WithEmailLogging<SolicitacaoIsencao> */
+    use WithEmailLogging;
 
     public function __construct(
         private readonly SolicitacaoIsencao $solicitacao,
@@ -40,9 +43,12 @@ class SolicitacaoIsencaoEnviada extends Notification implements ShouldQueue
     private function buildMail(object $notifiable): MailMessage
     {
         $inscricao = $this->solicitacao->inscricao ?? Inscricao::find($this->solicitacao->inscricao_id);
+        $validadeDias = config('isencao.link_validade_dias', 30);
+        $nome = $inscricao->nome_completo ?? $notifiable->name ?? 'candidato';
+        $nome = is_string($nome) ? $nome : 'candidato';
 
         try {
-            $expira = $inscricao?->prazoPagamento() ?? now()->addDays((int) config('isencao.link_validade_dias', 30));
+            $expira = $inscricao?->prazoPagamento() ?? now()->addDays(is_scalar($validadeDias) ? (int) $validadeDias : 30);
             $url = $inscricao
                 ? URL::temporarySignedRoute('inscricao.isencao.assinada', $expira, ['inscricao' => $inscricao->id])
                 : route('inscricao.isencao.show');
@@ -52,7 +58,7 @@ class SolicitacaoIsencaoEnviada extends Notification implements ShouldQueue
 
         return (new MailMessage)
             ->subject('Solicitação de isenção recebida')
-            ->greeting('Olá, '.($inscricao?->nome_completo ?? $notifiable->name ?? 'candidato').',')
+            ->greeting('Olá, '.$nome.',')
             ->line('Recebemos sua solicitação de isenção da taxa de inscrição.')
             ->line('A secretaria analisará o pedido e você será notificado sobre a decisão.')
             ->action('Acompanhar solicitação', $url)

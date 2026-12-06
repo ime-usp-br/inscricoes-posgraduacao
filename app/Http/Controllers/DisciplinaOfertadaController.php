@@ -16,7 +16,16 @@ class DisciplinaOfertadaController extends Controller
     public function index(Request $request): View
     {
         $departamento = $request->string('departamento')->toString();
+        $periodoAtivo = Periodo::ativoParaInscricoes();
         $periodoId = $request->integer('periodo_id');
+        $periodoInformado = $request->has('periodo_id');
+        $todosPeriodos = $periodoInformado && $periodoId <= 0;
+
+        if (! $periodoInformado) {
+            $periodoId = $periodoAtivo->id ?? 0;
+        }
+
+        $aguardandoSelecaoPeriodo = ! $periodoInformado && $periodoAtivo === null;
         $semestre = $request->integer('semestre');
         $search = trim($request->string('q')->toString());
 
@@ -31,7 +40,7 @@ class DisciplinaOfertadaController extends Controller
             'created_at',
         ];
         $sort = $request->string('sort')->toString() ?: 'codigo_completo';
-        if (!in_array($sort, $allowedSort, true)) {
+        if (! in_array($sort, $allowedSort, true)) {
             $sort = 'codigo_completo';
         }
         $dir = strtolower($request->string('dir')->toString() ?: 'asc');
@@ -44,7 +53,7 @@ class DisciplinaOfertadaController extends Controller
                 $q->where('nome', 'like', "%{$search}%")
                     ->orWhere('professor_nome', 'like', "%{$search}%")
                     ->orWhere('professor_email', 'like', "%{$search}%")
-                    ->orWhereRaw("concat(departamento, codigo) like ?", ["%{$search}%"]);
+                    ->orWhereRaw('concat(departamento, codigo) like ?', ["%{$search}%"]);
             });
         }
 
@@ -52,7 +61,9 @@ class DisciplinaOfertadaController extends Controller
             $query->where('departamento', $departamento);
         }
 
-        if ($periodoId > 0) {
+        if ($aguardandoSelecaoPeriodo) {
+            $query->whereRaw('1 = 0');
+        } elseif ($periodoId > 0) {
             $query->where('periodo_id', $periodoId);
         }
 
@@ -84,6 +95,8 @@ class DisciplinaOfertadaController extends Controller
             'periodos',
             'departamento',
             'periodoId',
+            'todosPeriodos',
+            'aguardandoSelecaoPeriodo',
             'semestre',
             'search',
             'sort',
@@ -116,12 +129,14 @@ class DisciplinaOfertadaController extends Controller
     public function show(DisciplinaOfertada $disciplina_ofertada): View
     {
         $disciplina_ofertada->load('periodo');
+
         return view('disciplina_ofertada.show', ['disciplina' => $disciplina_ofertada]);
     }
 
     public function edit(DisciplinaOfertada $disciplina_ofertada): View
     {
         $periodos = Periodo::query()->orderByDesc('ano')->orderByDesc('semestre')->get();
+
         return view('disciplina_ofertada.edit', ['disciplina' => $disciplina_ofertada, 'periodos' => $periodos]);
     }
 
@@ -136,7 +151,7 @@ class DisciplinaOfertadaController extends Controller
 
     public function destroy(DisciplinaOfertada $disciplina_ofertada): RedirectResponse
     {
-        abort_unless(auth()->user()?->canDeleteSecretariaResources(), 403, 'Somente administradores podem excluir disciplinas.');
+        abort_unless((bool) (auth()->user()?->canDeleteSecretariaResources()), 403, 'Somente administradores podem excluir disciplinas.');
 
         $disciplina_ofertada->delete();
 
@@ -144,4 +159,3 @@ class DisciplinaOfertadaController extends Controller
             ->with('success', 'Disciplina excluída com sucesso.');
     }
 }
-

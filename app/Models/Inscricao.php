@@ -10,12 +10,12 @@ use App\Enums\ResumoAprovacaoInscricao;
 use App\Enums\ResumoPagamentoInscricao;
 use App\Enums\SolicitacaoIsencaoStatus;
 use Carbon\CarbonInterface;
-use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -628,7 +628,11 @@ class Inscricao extends Model
 
     public function statusLabel(): string
     {
-        return $this->status?->label() ?? InscricaoStatus::Inscrito->label();
+        $status = $this->getAttribute('status');
+
+        return $status instanceof InscricaoStatus
+            ? $status->label()
+            : InscricaoStatus::Inscrito->label();
     }
 
     public function justificativaParaSlot(string $slot): ?string
@@ -1088,7 +1092,7 @@ class Inscricao extends Model
             return null;
         }
 
-        $digits = preg_replace('/\D/', '', (string) $cpf);
+        $digits = preg_replace('/\D/', '', (string) $cpf) ?? '';
 
         return strlen($digits) === 11 ? $digits : null;
     }
@@ -1117,7 +1121,7 @@ class Inscricao extends Model
             ->whereRaw('LOWER(TRIM(email)) = ?', [$email])
             ->max('id');
 
-        if ($idMaisRecente === null) {
+        if (! is_numeric($idMaisRecente)) {
             return false;
         }
 
@@ -1131,11 +1135,11 @@ class Inscricao extends Model
     /**
      * Marca inscrições mais antigas com o mesmo e-mail como duplicata (a mais recente por id não é duplicata).
      *
-     * @param  iterable<int, self>  $inscricoes
+     * @param  iterable<int, self>|LengthAwarePaginator<int, self>  $inscricoes
      */
     public static function atribuirFlagDuplicataPorEmail(iterable $inscricoes): void
     {
-        if ($inscricoes instanceof Paginator) {
+        if ($inscricoes instanceof LengthAwarePaginator) {
             $colecao = $inscricoes->getCollection();
         } elseif ($inscricoes instanceof Collection) {
             $colecao = $inscricoes;
@@ -1143,13 +1147,15 @@ class Inscricao extends Model
             $colecao = collect($inscricoes);
         }
 
+        /** @var Collection<int, self> $colecao */
         $colecao = $colecao
             ->filter(fn (mixed $item): bool => $item instanceof self)
             ->values();
 
+        /** @var Collection<int, string> $emails */
         $emails = $colecao
             ->map(fn (self $inscricao): ?string => $inscricao->emailNormalizado())
-            ->filter()
+            ->filter(fn (?string $email): bool => $email !== null)
             ->unique()
             ->values();
 
@@ -1170,13 +1176,20 @@ class Inscricao extends Model
             ->havingRaw('COUNT(*) > 1')
             ->pluck('latest_id', 'email_norm');
 
+        $idsMaisRecentes = [];
+        foreach ($idMaisRecentePorEmail as $email => $id) {
+            if (is_string($email) && is_numeric($id)) {
+                $idsMaisRecentes[$email] = (int) $id;
+            }
+        }
+
         foreach ($colecao as $inscricao) {
             $email = $inscricao->emailNormalizado();
+            $idMaisRecente = $email === null ? null : ($idsMaisRecentes[$email] ?? null);
+
             $inscricao->setAttribute(
                 'eh_duplicata',
-                $email !== null
-                    && $idMaisRecentePorEmail->has($email)
-                    && (int) $idMaisRecentePorEmail->get($email) !== (int) $inscricao->id
+                $idMaisRecente !== null && $idMaisRecente !== (int) $inscricao->id
             );
         }
     }

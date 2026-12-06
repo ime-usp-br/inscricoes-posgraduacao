@@ -78,6 +78,7 @@ class EnviarLembretesAprovacaoProfessorCommand extends Command
 
         if ($porProfessor === []) {
             $this->info('Nenhuma pendência encontrada para professores.');
+
             return self::SUCCESS;
         }
 
@@ -105,6 +106,7 @@ class EnviarLembretesAprovacaoProfessorCommand extends Command
 
                     if ($jaNotificadoRecentemente) {
                         $paresIgnorados++;
+
                         continue;
                     }
                 }
@@ -124,6 +126,7 @@ class EnviarLembretesAprovacaoProfessorCommand extends Command
                     $codigo = $disciplina->codigo_completo ?? '-';
                     $this->line("  - #{$inscricao->id} | {$codigo} {$disciplina->nome} [slot: {$pendencia['slot']}]");
                 }
+
                 continue;
             }
 
@@ -140,6 +143,7 @@ class EnviarLembretesAprovacaoProfessorCommand extends Command
                 }
             } catch (Throwable $e) {
                 $this->error("Erro ao enviar para {$emailProf}: ".$e->getMessage());
+
                 continue;
             }
 

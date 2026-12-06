@@ -2,7 +2,6 @@
 
 namespace App\Listeners;
 
-use App\Models\User;
 use App\Services\ReplicadoDocenteService;
 use Illuminate\Support\Facades\Log;
 use Spatie\Permission\Models\Role;
@@ -18,7 +17,7 @@ class AtribuirRoleProfessorAposSenhaUnicaLogin
     {
         $user = $event->getUser();
 
-        if (! $user instanceof User || ! $user->codpes) {
+        if (! $user->codpes) {
             return;
         }
 

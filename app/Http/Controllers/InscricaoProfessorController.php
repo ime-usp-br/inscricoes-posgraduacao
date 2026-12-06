@@ -29,9 +29,12 @@ class InscricaoProfessorController extends Controller
         $disciplinaId = $request->integer('disciplina_id');
 
         $periodoAtivo = Periodo::ativoParaInscricoes();
+        $semPeriodoAtivo = $periodoAtivo === null;
+        $periodoAtivoId = $periodoAtivo === null ? 0 : $periodoAtivo->id;
 
         $disciplinas = DisciplinaOfertada::query()
             ->with('periodo')
+            ->where('periodo_id', $periodoAtivoId)
             ->when(! $usuario->isAdmin(), fn (Builder $q) => $q->responsavelPor($usuario))
             ->orderByDesc('periodo_id')
             ->orderBy('departamento')
@@ -54,9 +57,7 @@ class InscricaoProfessorController extends Controller
             $query->where('nome_completo', 'like', '%'.$search.'%');
         }
 
-        if ($periodoAtivo) {
-            $query->where('periodo_id', $periodoAtivo->id);
-        }
+        $query->where('periodo_id', $periodoAtivoId);
 
         if ($disciplinaId > 0) {
             $query->where(function (Builder $q) use ($disciplinaId): void {
@@ -74,11 +75,14 @@ class InscricaoProfessorController extends Controller
             'disciplinas',
             'search',
             'disciplinaId',
+            'semPeriodoAtivo',
         ));
     }
 
     public function show(Inscricao $inscricao): View
     {
+        $this->garantirInscricaoDoPeriodoAtivo($inscricao);
+
         if ($inscricao->disciplinasParaAprovacaoProfessorDe($this->usuario()) === []) {
             abort(404);
         }
@@ -96,6 +100,8 @@ class InscricaoProfessorController extends Controller
 
     public function download(Inscricao $inscricao, string $campo): StreamedResponse
     {
+        $this->garantirInscricaoDoPeriodoAtivo($inscricao);
+
         if ($inscricao->disciplinasParaAprovacaoProfessorDe($this->usuario()) === []) {
             abort(404);
         }
@@ -126,6 +132,8 @@ class InscricaoProfessorController extends Controller
         Inscricao $inscricao,
         bool $aprovar,
     ): RedirectResponse {
+        $this->garantirInscricaoDoPeriodoAtivo($inscricao);
+
         $slot = $request->string('disciplina')->toString();
 
         Gate::authorize('avaliarDisciplinaComoProfessor', [$inscricao, $slot]);
@@ -180,6 +188,16 @@ class InscricaoProfessorController extends Controller
         return redirect()
             ->route('professor.inscricoes.show', $inscricao)
             ->with('success', "Disciplina {$codigo} {$mensagem} pelo professor.");
+    }
+
+    private function garantirInscricaoDoPeriodoAtivo(Inscricao $inscricao): void
+    {
+        $periodoAtivo = Periodo::ativoParaInscricoes();
+
+        abort_unless(
+            $periodoAtivo !== null && (int) $inscricao->periodo_id === (int) $periodoAtivo->id,
+            404,
+        );
     }
 
     private function usuario(): User

@@ -15,13 +15,18 @@ use OwenIt\Auditing\Contracts\Auditable;
 use Spatie\Permission\Traits\HasRoles;
 use Uspdev\SenhaunicaSocialite\Traits\HasSenhaunica;
 
+/**
+ * @method void aplicarPermissoesSenhaunica(object $userSenhaUnica)
+ */
 class User extends Authenticatable implements Auditable, CanResetPassword, FilamentUser, MustVerifyEmail
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
     use HasFactory, Notifiable;
 
     use HasRoles;
-    use HasSenhaunica;
+    use HasSenhaunica {
+        aplicarPermissoes as private aplicarPermissoesSenhaunica;
+    }
     use \OwenIt\Auditing\Auditable;
 
     /**
@@ -113,7 +118,7 @@ class User extends Authenticatable implements Auditable, CanResetPassword, Filam
         }
 
         try {
-            parent::aplicarPermissoes($userSenhaUnica);
+            $this->aplicarPermissoesSenhaunica($userSenhaUnica);
         } catch (\Throwable $exception) {
             Log::warning('Permissões da Senha Única não sincronizadas (Replicado indisponível ou sem acesso).', [
                 'codpes' => $this->codpes,

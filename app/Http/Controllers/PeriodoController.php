@@ -130,7 +130,7 @@ class PeriodoController extends Controller
      */
     public function destroy(Periodo $periodo): RedirectResponse
     {
-        abort_unless(auth()->user()?->canDeleteSecretariaResources(), 403, 'Somente administradores podem excluir períodos.');
+        abort_unless((bool) (auth()->user()?->canDeleteSecretariaResources()), 403, 'Somente administradores podem excluir períodos.');
 
         $periodo->delete();
 

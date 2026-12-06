@@ -8,6 +8,7 @@ use App\Models\Periodo;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
+use Stringable;
 use Throwable;
 use Uspdev\Replicado\DB as ReplicadoDB;
 
@@ -146,7 +147,19 @@ class ReplicadoDisciplinaOfertadaService
             return [];
         }
 
-        return $resultado;
+        $linhas = [];
+        foreach ($resultado as $linha) {
+            if (! is_array($linha)) {
+                continue;
+            }
+
+            $linhas[] = [
+                'sgldis' => $linha['sgldis'] ?? null,
+                'nomdis' => $linha['nomdis'] ?? null,
+            ];
+        }
+
+        return $linhas;
     }
 
     /**
@@ -155,7 +168,7 @@ class ReplicadoDisciplinaOfertadaService
      */
     private function parseLinhaReplicado(array $linha): ?array
     {
-        $sgldis = isset($linha['sgldis']) ? (string) $linha['sgldis'] : '';
+        $sgldis = $this->normalizarCampoReplicado($linha['sgldis'] ?? null);
         $parsed = $this->parseSgldis($sgldis);
 
         if ($parsed === null) {
@@ -164,7 +177,7 @@ class ReplicadoDisciplinaOfertadaService
             return null;
         }
 
-        $nome = isset($linha['nomdis']) ? trim((string) $linha['nomdis']) : '';
+        $nome = trim($this->normalizarCampoReplicado($linha['nomdis'] ?? null));
         if ($nome === '') {
             $nome = $parsed['sgldis'];
         }
@@ -175,5 +188,10 @@ class ReplicadoDisciplinaOfertadaService
             'codigo' => $parsed['codigo'],
             'nome' => $nome,
         ];
+    }
+
+    private function normalizarCampoReplicado(mixed $valor): string
+    {
+        return is_scalar($valor) || $valor instanceof Stringable ? (string) $valor : '';
     }
 }

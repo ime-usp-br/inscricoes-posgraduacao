@@ -202,23 +202,13 @@ class InscricaoAdminController extends Controller
         foreach ($inscricoes as $inscricao) {
             $aprovadasPorAmbos = [];
             foreach (Inscricao::SLOTS_DISCIPLINA as $slot) {
-                if (
-                    $inscricao->aprovacaoSecretariaParaSlot($slot) === AprovacaoSecretariaDisciplina::Aprovado
-                    && $inscricao->aprovacaoProfessorParaSlot($slot) === AprovacaoProfessorDisciplina::Aprovado
-                ) {
-                    $disciplina = match ($slot) {
-                        'obrigatoria' => $inscricao->disciplinaObrigatoria,
-                        'opcional_1' => $inscricao->disciplinaOpcional1,
-                        'opcional_2' => $inscricao->disciplinaOpcional2,
-                        default => null,
-                    };
+                $disciplina = $this->disciplinaAprovadaPorAmbosNoSlot($inscricao, $slot);
 
-                    if ($disciplina instanceof DisciplinaOfertada) {
-                        $aprovadasPorAmbos[] = [
-                            'slot' => $slot,
-                            'disciplina' => $disciplina,
-                        ];
-                    }
+                if ($disciplina !== null) {
+                    $aprovadasPorAmbos[] = [
+                        'slot' => $slot,
+                        'disciplina' => $disciplina,
+                    ];
                 }
             }
 
@@ -244,7 +234,9 @@ class InscricaoAdminController extends Controller
                 }
 
                 if (is_array($valor)) {
-                    return json_encode($valor, JSON_UNESCAPED_UNICODE);
+                    $json = json_encode($valor, JSON_UNESCAPED_UNICODE);
+
+                    return $json === false ? '' : $json;
                 }
 
                 if (is_scalar($valor)) {
@@ -269,75 +261,36 @@ class InscricaoAdminController extends Controller
                 $periodoLabel = $inscricao->periodo->ano.'/'.$inscricao->periodo->semestre;
             }
 
-            $temIsencao = $inscricao->relationLoaded('solicitacaoIsencao') ? $inscricao->solicitacaoIsencao !== null : $inscricao->solicitacaoIsencao()->exists();
-            $statusIsencao = '';
-            if ($temIsencao) {
-                $solicitacao = $inscricao->relationLoaded('solicitacaoIsencao') ? $inscricao->solicitacaoIsencao : $inscricao->solicitacaoIsencao;
-                if ($solicitacao && method_exists($solicitacao->status, 'label')) {
-                    $statusIsencao = $solicitacao->status->label();
-                } elseif ($solicitacao && isset($solicitacao->status)) {
-                    $statusIsencao = is_object($solicitacao->status) ? (string) $solicitacao->status->value : (string) $solicitacao->status;
-                }
-            }
+            $solicitacaoIsencao = $inscricao->solicitacaoIsencao;
+            $temIsencao = $solicitacaoIsencao !== null;
+            $statusIsencao = $solicitacaoIsencao?->status?->label() ?? '';
 
             $mapAprovadasPorSlot = [
                 'obrigatoria' => null,
                 'opcional_1' => null,
                 'opcional_2' => null,
             ];
-            foreach (Inscricao::SLOTS_DISCIPLINA as $slot) {
-                if (
-                    $inscricao->aprovacaoSecretariaParaSlot($slot) === AprovacaoSecretariaDisciplina::Aprovado
-                    && $inscricao->aprovacaoProfessorParaSlot($slot) === AprovacaoProfessorDisciplina::Aprovado
-                ) {
-                    $disciplina = match ($slot) {
-                        'obrigatoria' => $inscricao->disciplinaObrigatoria,
-                        'opcional_1' => $inscricao->disciplinaOpcional1,
-                        'opcional_2' => $inscricao->disciplinaOpcional2,
-                        default => null,
-                    };
-                    if ($disciplina instanceof DisciplinaOfertada) {
-                        $mapAprovadasPorSlot[$slot] = $disciplina;
-                    }
-                }
+            foreach ($aprovadasPorAmbos as $item) {
+                $mapAprovadasPorSlot[$item['slot']] = $item['disciplina'];
             }
 
-            $formatDisciplinaAprovada = function ($disciplina): string {
-                if (! $disciplina instanceof DisciplinaOfertada) {
-                    return '';
-                }
+            $formatDisciplinaAprovada = fn (?DisciplinaOfertada $disciplina): string => $disciplina === null
+                ? ''
+                : $disciplina->codigo_completo.' '.$disciplina->nome;
 
-                return $disciplina->codigo_completo.' '.$disciplina->nome;
-            };
-
+            $slotLabels = [
+                'obrigatoria' => 'obrigatória',
+                'opcional_1' => 'opcional 1',
+                'opcional_2' => 'opcional 2',
+            ];
             $resumido = [];
             foreach ($aprovadasPorAmbos as $item) {
-                /** @var DisciplinaOfertada $disciplina */
                 $disciplina = $item['disciplina'];
-                $slotLabel = match ($item['slot']) {
-                    'obrigatoria' => 'obrigatória',
-                    'opcional_1' => 'opcional 1',
-                    'opcional_2' => 'opcional 2',
-                    default => $item['slot'],
-                };
+                $slotLabel = $slotLabels[$item['slot']];
                 $resumido[] = $disciplina->codigo_completo.' '.$disciplina->nome.' ('.$slotLabel.')';
             }
 
             $resumoPagamento = $inscricao->resumoPagamento();
-            $temIsencao = $inscricao->relationLoaded('solicitacaoIsencao') ? $inscricao->solicitacaoIsencao !== null : $inscricao->solicitacaoIsencao()->exists();
-            $statusIsencao = '';
-            if ($temIsencao) {
-                $solicitacao = $inscricao->relationLoaded('solicitacaoIsencao') ? $inscricao->solicitacaoIsencao : $inscricao->solicitacaoIsencao;
-                if ($solicitacao && isset($solicitacao->status)) {
-                    if (is_object($solicitacao->status) && method_exists($solicitacao->status, 'label')) {
-                        $statusIsencao = $solicitacao->status->label();
-                    } elseif (is_object($solicitacao->status)) {
-                        $statusIsencao = (string) ($solicitacao->status->value ?? $solicitacao->status);
-                    } else {
-                        $statusIsencao = (string) $solicitacao->status;
-                    }
-                }
-            }
 
             $linha = [
                 $inscricao->id,
@@ -354,7 +307,7 @@ class InscricaoAdminController extends Controller
                 $formatDisciplinaAprovada($mapAprovadasPorSlot['opcional_1']),
                 $formatDisciplinaAprovada($mapAprovadasPorSlot['opcional_2']),
                 implode('; ', $resumido),
-                method_exists($resumoPagamento, 'label') ? $resumoPagamento->label() : (is_object($resumoPagamento) ? ($resumoPagamento->value ?? (string) $resumoPagamento) : (string) $resumoPagamento),
+                $resumoPagamento->label(),
                 $temIsencao ? 'Sim' : 'Não',
                 $statusIsencao,
                 $getDados('data_nascimento'),
@@ -362,7 +315,7 @@ class InscricaoAdminController extends Controller
                 $getDados('pais_nascimento'),
                 $getDados('estado_nascimento'),
                 $getDados('municipio_provincia'),
-                optional($inscricao->concluido_em)->format('d/m/Y H:i') ?? '',
+                $inscricao->concluido_em?->format('d/m/Y H:i') ?? '',
                 $getDados('genero'),
                 $getDados('nome_mae'),
                 $getDados('endereco_completo'),
@@ -413,6 +366,7 @@ class InscricaoAdminController extends Controller
 
     public function aprovarEmBlocoSecretaria(AprovarInscricoesEmBlocoSecretariaRequest $request): RedirectResponse
     {
+        /** @var list<int> $ids */
         $ids = $request->validated('inscricoes');
 
         $inscricoes = Inscricao::query()
@@ -616,5 +570,19 @@ class InscricaoAdminController extends Controller
         return redirect()
             ->route('inscricoes.show', $inscricao)
             ->with('success', "Disciplina {$codigo} reprovada pela secretaria.");
+    }
+
+    private function disciplinaAprovadaPorAmbosNoSlot(
+        Inscricao $inscricao,
+        string $slot,
+    ): ?DisciplinaOfertada {
+        if (
+            $inscricao->aprovacaoSecretariaParaSlot($slot) !== AprovacaoSecretariaDisciplina::Aprovado
+            || $inscricao->aprovacaoProfessorParaSlot($slot) !== AprovacaoProfessorDisciplina::Aprovado
+        ) {
+            return null;
+        }
+
+        return $inscricao->disciplinaNoSlot($slot);
     }
 }

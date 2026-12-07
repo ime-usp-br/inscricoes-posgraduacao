@@ -88,37 +88,39 @@ class PeriodoController extends Controller
                 ->withErrors(['replicado' => $exception->getMessage()]);
         }
 
-        $totalDisciplinas = $periodo->disciplinasOfertadas()->count();
-        $resumo = $replicadoDisciplinas->resumoUltimaImportacao();
-        $detalhesDocentes = [];
+        return redirect()->route('periodo.show', $periodo)
+            ->with(
+                'success',
+                $this->mensagemResumoImportacao('Período criado com sucesso.', $periodo, $replicadoDisciplinas),
+            );
+    }
 
-        if ($resumo['sincronizacao_falhou']) {
-            $detalhesDocentes[] = 'não foi possível sincronizar os ministrantes; revise as atribuições';
-        } else {
-            $detalhesDocentes[] = "{$resumo['atribuidas']} atribuição(ões) automática(s)";
+    public function sincronizar(
+        Periodo $periodo,
+        ReplicadoDisciplinaOfertadaService $replicadoDisciplinas,
+    ): RedirectResponse {
+        abort_unless(
+            $periodo->inscricoesAbertas(),
+            422,
+            'Somente o período atualmente aberto pode ser sincronizado.',
+        );
 
-            if ($resumo['multiplos_ministrantes'] > 0) {
-                $detalhesDocentes[] = "{$resumo['multiplos_ministrantes']} com múltiplos ministrantes";
-            }
+        $dataInicio = $periodo->data_inicio_inscricao->toDateString();
 
-            if ($resumo['sem_ministrantes'] > 0) {
-                $detalhesDocentes[] = "{$resumo['sem_ministrantes']} sem ministrante";
-            }
-
-            if ($resumo['sem_email'] > 0) {
-                $detalhesDocentes[] = "{$resumo['sem_email']} sem e-mail definido";
-            }
-
-            if ($resumo['manuais_preservadas'] > 0) {
-                $detalhesDocentes[] = "{$resumo['manuais_preservadas']} atribuição(ões) manual(is) preservada(s)";
-            }
+        try {
+            DB::transaction(function () use ($periodo, $replicadoDisciplinas, $dataInicio): void {
+                $replicadoDisciplinas->importarParaPeriodo($periodo, $dataInicio);
+            });
+        } catch (ReplicadoServiceException $exception) {
+            return redirect()
+                ->route('periodo.show', $periodo)
+                ->withErrors(['replicado' => $exception->getMessage()]);
         }
 
         return redirect()->route('periodo.show', $periodo)
             ->with(
                 'success',
-                "Período criado com sucesso. {$totalDisciplinas} disciplina(s) importada(s) do Replicado. Docentes: "
-                    .implode('; ', $detalhesDocentes).'.',
+                $this->mensagemResumoImportacao('Período sincronizado com sucesso.', $periodo, $replicadoDisciplinas),
             );
     }
 
@@ -148,6 +150,41 @@ class PeriodoController extends Controller
 
         return redirect()->route('periodo.index')
             ->with('success', 'Período atualizado com sucesso.');
+    }
+
+    private function mensagemResumoImportacao(
+        string $prefixo,
+        Periodo $periodo,
+        ReplicadoDisciplinaOfertadaService $replicadoDisciplinas,
+    ): string {
+        $totalDisciplinas = $periodo->disciplinasOfertadas()->count();
+        $resumo = $replicadoDisciplinas->resumoUltimaImportacao();
+        $detalhesDocentes = [];
+
+        if ($resumo['sincronizacao_falhou']) {
+            $detalhesDocentes[] = 'não foi possível sincronizar os ministrantes; revise as atribuições';
+        } else {
+            $detalhesDocentes[] = "{$resumo['atribuidas']} atribuição(ões) automática(s)";
+
+            if ($resumo['multiplos_ministrantes'] > 0) {
+                $detalhesDocentes[] = "{$resumo['multiplos_ministrantes']} com múltiplos ministrantes";
+            }
+
+            if ($resumo['sem_ministrantes'] > 0) {
+                $detalhesDocentes[] = "{$resumo['sem_ministrantes']} sem ministrante";
+            }
+
+            if ($resumo['sem_email'] > 0) {
+                $detalhesDocentes[] = "{$resumo['sem_email']} sem e-mail definido";
+            }
+
+            if ($resumo['manuais_preservadas'] > 0) {
+                $detalhesDocentes[] = "{$resumo['manuais_preservadas']} atribuição(ões) manual(is) preservada(s)";
+            }
+        }
+
+        return "{$prefixo} {$totalDisciplinas} disciplina(s) importada(s) do Replicado. Docentes: "
+            .implode('; ', $detalhesDocentes).'.';
     }
 
     /**

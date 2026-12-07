@@ -22,6 +22,16 @@
                 </div>
             @endif
 
+            @if ($errors->any())
+                <div class="rounded-md bg-red-50 p-4 text-red-800">
+                    <ul class="list-disc pl-5">
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6 lg:p-8 text-gray-900">
                     <div class="flex flex-wrap items-center gap-3">
@@ -42,6 +52,27 @@
                     </div>
                 </div>
             </div>
+
+            @if ($periodo->status === 'aberto')
+                <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
+                    <div class="p-6 lg:p-8 text-gray-900 space-y-4">
+                        <div>
+                            <h3 class="text-lg font-semibold">Sincronização com o Replicado</h3>
+                            <p class="mt-1 text-sm text-gray-600">
+                                Atualiza disciplinas e ministrantes do período atual. As atribuições manuais são preservadas.
+                            </p>
+                        </div>
+                        <form method="POST" action="{{ route('periodo.sincronizar', $periodo) }}"
+                              onsubmit="return confirm('Sincronizar disciplinas e ministrantes deste período com o Replicado?')">
+                            @csrf
+                            <button type="submit"
+                                    class="inline-flex items-center rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500">
+                                Sincronizar período atual
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            @endif
 
             @if (auth()->user()?->canDeleteSecretariaResources())
                 <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">

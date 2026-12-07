@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Enums\OrigemAtribuicaoDocente;
 use App\Exceptions\ReplicadoServiceException;
 use App\Models\DisciplinaOfertada;
 use App\Models\Periodo;
+use App\Models\User;
 use Carbon\Carbon;
 use Closure;
 use Illuminate\Support\Facades\Log;
@@ -16,6 +18,10 @@ use Uspdev\Replicado\DB as ReplicadoDB;
 /**
  * @phpstan-type DisciplinaPublica array{sgldis: string, departamento: string, codigo: string, nome: string}
  * @phpstan-type OferecimentoReplicado array{disciplina: DisciplinaPublica, numseqdis: int, numofe: int}
+ *
+ * @phpstan-import-type CandidatoMinistrante from ReplicadoDocenteService
+ *
+ * @phpstan-type ResumoImportacao array{atribuidas: int, multiplos_ministrantes: int, sem_ministrantes: int, sem_email: int, manuais_preservadas: int, sincronizacao_falhou: bool}
  */
 class ReplicadoDisciplinaOfertadaService
 {
@@ -25,12 +31,25 @@ class ReplicadoDisciplinaOfertadaService
     /** @var Closure(string): mixed */
     private readonly Closure $fetchAll;
 
+    private readonly ReplicadoDocenteService $docentes;
+
+    /** @var ResumoImportacao */
+    private array $resumoUltimaImportacao = [
+        'atribuidas' => 0,
+        'multiplos_ministrantes' => 0,
+        'sem_ministrantes' => 0,
+        'sem_email' => 0,
+        'manuais_preservadas' => 0,
+        'sincronizacao_falhou' => false,
+    ];
+
     /**
      * @param  (Closure(string): mixed)|null  $fetchAll
      */
-    public function __construct(?Closure $fetchAll = null)
+    public function __construct(?Closure $fetchAll = null, ?ReplicadoDocenteService $docentes = null)
     {
         $this->fetchAll = $fetchAll ?? static fn (string $sql): mixed => ReplicadoDB::fetchAll($sql);
+        $this->docentes = $docentes ?? new ReplicadoDocenteService;
     }
 
     /**
@@ -68,27 +87,79 @@ class ReplicadoDisciplinaOfertadaService
 
     public function importarParaPeriodo(Periodo $periodo, string $dataInicioInscricao): int
     {
+        $this->resumoUltimaImportacao = $this->resumoImportacaoVazio();
         $disciplinas = $this->listarParaPeriodo($dataInicioInscricao);
+        $sincronizacaoConcluida = true;
+
+        try {
+            $ministrantesPorDisciplina = $this->docentes->listarMinistrantesParaPeriodo($dataInicioInscricao);
+        } catch (ReplicadoServiceException $exception) {
+            $ministrantesPorDisciplina = [];
+            $sincronizacaoConcluida = false;
+            $this->resumoUltimaImportacao['sincronizacao_falhou'] = true;
+
+            Log::warning('Disciplinas importadas sem sincronizar os ministrantes.', [
+                'periodo_id' => $periodo->id,
+                'message' => $exception->getMessage(),
+            ]);
+        }
+
         $importadas = 0;
 
         foreach ($disciplinas as $disciplina) {
-            DisciplinaOfertada::query()->updateOrCreate(
-                [
-                    'periodo_id' => $periodo->id,
-                    'departamento' => $disciplina['departamento'],
-                    'codigo' => $disciplina['codigo'],
-                ],
-                [
-                    // Não sobrescrever professor_nome/professor_email: são preenchidos pela
-                    // secretaria e definem quem pode avaliar a disciplina.
-                    'nome' => $disciplina['nome'],
-                ],
-            );
+            $registro = DisciplinaOfertada::query()->firstOrNew([
+                'periodo_id' => $periodo->id,
+                'departamento' => $disciplina['departamento'],
+                'codigo' => $disciplina['codigo'],
+            ]);
+            $registro->nome = $disciplina['nome'];
 
+            if ($sincronizacaoConcluida) {
+                $candidatos = $ministrantesPorDisciplina[$disciplina['sgldis']] ?? [];
+                $registro->ministrantes_replicado = $candidatos;
+                $registro->docentes_sincronizados_em = now();
+
+                if ($this->temAtribuicaoManual($registro)) {
+                    $registro->professor_atribuicao_origem = OrigemAtribuicaoDocente::Manual;
+                    $this->resumoUltimaImportacao['manuais_preservadas']++;
+                } elseif (count($candidatos) === 1) {
+                    $candidato = $candidatos[0];
+                    $email = $this->resolverEmailDocente($candidato);
+
+                    $registro->professor_codpes = $candidato['codpes'];
+                    $registro->professor_nome = $candidato['nome'];
+                    $registro->professor_email = $email;
+                    $registro->professor_atribuicao_origem = OrigemAtribuicaoDocente::Replicado;
+
+                    $this->resumoUltimaImportacao['atribuidas']++;
+
+                    if ($email === null) {
+                        $this->resumoUltimaImportacao['sem_email']++;
+                    }
+                } else {
+                    $this->limparAtribuicaoReplicado($registro);
+
+                    if ($candidatos === []) {
+                        $this->resumoUltimaImportacao['sem_ministrantes']++;
+                    } else {
+                        $this->resumoUltimaImportacao['multiplos_ministrantes']++;
+                    }
+                }
+            }
+
+            $registro->save();
             $importadas++;
         }
 
         return $importadas;
+    }
+
+    /**
+     * @return ResumoImportacao
+     */
+    public function resumoUltimaImportacao(): array
+    {
+        return $this->resumoUltimaImportacao;
     }
 
     /**
@@ -260,6 +331,128 @@ class ReplicadoDisciplinaOfertadaService
         }
 
         return strcmp($novo['disciplina']['nome'], $atual['disciplina']['nome']) < 0;
+    }
+
+    private function temAtribuicaoManual(DisciplinaOfertada $registro): bool
+    {
+        if ($registro->professor_atribuicao_origem === OrigemAtribuicaoDocente::Manual) {
+            return true;
+        }
+
+        if ($registro->professor_atribuicao_origem === OrigemAtribuicaoDocente::Replicado) {
+            return false;
+        }
+
+        return $registro->professor_codpes !== null
+            || DisciplinaOfertada::normalizarEmail($registro->professor_email) !== null;
+    }
+
+    private function limparAtribuicaoReplicado(DisciplinaOfertada $registro): void
+    {
+        if ($this->temAtribuicaoManual($registro)) {
+            return;
+        }
+
+        $registro->professor_codpes = null;
+        $registro->professor_nome = null;
+        $registro->professor_email = null;
+        $registro->professor_atribuicao_origem = null;
+    }
+
+    /**
+     * @param  CandidatoMinistrante  $candidato
+     */
+    private function resolverEmailDocente(array $candidato): ?string
+    {
+        $usuario = User::query()
+            ->where('codpes', $candidato['codpes'])
+            ->orderBy('id')
+            ->first();
+        $emailUsuario = DisciplinaOfertada::normalizarEmail($usuario?->email);
+
+        if ($emailUsuario !== null && filter_var($emailUsuario, FILTER_VALIDATE_EMAIL) !== false) {
+            return $emailUsuario;
+        }
+
+        $emails = $this->normalizarEmailsDocente($candidato);
+        $correspondencia = array_values(array_filter(
+            $emails,
+            static fn (array $item): bool => $item['correspondencia'],
+        ));
+
+        if (count($correspondencia) === 1) {
+            return $correspondencia[0]['email'];
+        }
+
+        $institucionais = array_values(array_filter(
+            $emails,
+            static fn (array $item): bool => $item['usp'],
+        ));
+
+        if (count($institucionais) === 1) {
+            return $institucionais[0]['email'];
+        }
+
+        return count($emails) === 1 ? $emails[0]['email'] : null;
+    }
+
+    /**
+     * @param  CandidatoMinistrante  $candidato
+     * @return list<array{email: string, correspondencia: bool, usp: bool}>
+     */
+    private function normalizarEmailsDocente(array $candidato): array
+    {
+        $porEmail = [];
+
+        foreach ($candidato['emails'] as $item) {
+            $email = DisciplinaOfertada::normalizarEmail($item['email']);
+
+            if ($email === null || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+                continue;
+            }
+
+            $atual = $porEmail[$email] ?? [
+                'email' => $email,
+                'correspondencia' => false,
+                'usp' => false,
+            ];
+
+            $porEmail[$email] = [
+                'email' => $email,
+                'correspondencia' => $atual['correspondencia'] || $item['correspondencia'],
+                'usp' => $atual['usp'] || $item['usp'] || $this->emailInstitucional($email),
+            ];
+        }
+
+        return array_values($porEmail);
+    }
+
+    private function emailInstitucional(string $email): bool
+    {
+        $posicaoArroba = strrpos($email, '@');
+
+        if ($posicaoArroba === false) {
+            return false;
+        }
+
+        $dominio = substr($email, $posicaoArroba + 1);
+
+        return $dominio === 'usp.br' || str_ends_with($dominio, '.usp.br');
+    }
+
+    /**
+     * @return ResumoImportacao
+     */
+    private function resumoImportacaoVazio(): array
+    {
+        return [
+            'atribuidas' => 0,
+            'multiplos_ministrantes' => 0,
+            'sem_ministrantes' => 0,
+            'sem_email' => 0,
+            'manuais_preservadas' => 0,
+            'sincronizacao_falhou' => false,
+        ];
     }
 
     private function normalizarInteiroPositivo(mixed $valor): ?int

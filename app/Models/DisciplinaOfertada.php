@@ -24,11 +24,15 @@ class DisciplinaOfertada extends Model
         'professor_email',
         'professor_codpes',
         'professor_atribuicao_origem',
+        'ministrantes_replicado',
+        'docentes_sincronizados_em',
     ];
 
     protected $casts = [
         'professor_codpes' => 'integer',
         'professor_atribuicao_origem' => OrigemAtribuicaoDocente::class,
+        'ministrantes_replicado' => 'array',
+        'docentes_sincronizados_em' => 'datetime',
     ];
 
     protected $appends = [

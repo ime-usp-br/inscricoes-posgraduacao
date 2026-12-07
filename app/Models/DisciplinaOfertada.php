@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\OrigemAtribuicaoDocente;
+use App\Enums\SituacaoAtribuicaoDocente;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -88,6 +89,63 @@ class DisciplinaOfertada extends Model
                 $query->orWhereRaw('LOWER(TRIM(professor_email)) = ?', [$email]);
             }
         });
+    }
+
+    public function situacaoAtribuicaoDocente(): SituacaoAtribuicaoDocente
+    {
+        if ($this->professor_codpes !== null && self::normalizarEmail($this->professor_email) === null) {
+            return SituacaoAtribuicaoDocente::EmailPendente;
+        }
+
+        if ($this->professor_atribuicao_origem === OrigemAtribuicaoDocente::Manual) {
+            return SituacaoAtribuicaoDocente::Manual;
+        }
+
+        if ($this->professor_atribuicao_origem === OrigemAtribuicaoDocente::Replicado) {
+            return SituacaoAtribuicaoDocente::Replicado;
+        }
+
+        if ($this->professor_email !== null) {
+            return SituacaoAtribuicaoDocente::Manual;
+        }
+
+        $ministrantes = $this->ministrantes_replicado;
+
+        if ($ministrantes === null) {
+            return SituacaoAtribuicaoDocente::NaoSincronizado;
+        }
+
+        if (count($ministrantes) > 1) {
+            return SituacaoAtribuicaoDocente::MultiplosMinistrantes;
+        }
+
+        if ($ministrantes === []) {
+            return SituacaoAtribuicaoDocente::SemMinistrantes;
+        }
+
+        return SituacaoAtribuicaoDocente::EmailPendente;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function candidatosReplicado(): array
+    {
+        $ministrantes = $this->ministrantes_replicado;
+
+        if (! is_array($ministrantes)) {
+            return [];
+        }
+
+        /** @var list<array<string, mixed>> $candidatos */
+        $candidatos = array_values(array_filter(
+            $ministrantes,
+            fn (mixed $candidato): bool => is_array($candidato)
+                && is_numeric($candidato['codpes'] ?? null)
+                && is_string($candidato['nome'] ?? null),
+        ));
+
+        return $candidatos;
     }
 
     /**

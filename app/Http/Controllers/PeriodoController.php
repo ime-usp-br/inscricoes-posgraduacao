@@ -89,11 +89,36 @@ class PeriodoController extends Controller
         }
 
         $totalDisciplinas = $periodo->disciplinasOfertadas()->count();
+        $resumo = $replicadoDisciplinas->resumoUltimaImportacao();
+        $detalhesDocentes = [];
+
+        if ($resumo['sincronizacao_falhou']) {
+            $detalhesDocentes[] = 'não foi possível sincronizar os ministrantes; revise as atribuições';
+        } else {
+            $detalhesDocentes[] = "{$resumo['atribuidas']} atribuição(ões) automática(s)";
+
+            if ($resumo['multiplos_ministrantes'] > 0) {
+                $detalhesDocentes[] = "{$resumo['multiplos_ministrantes']} com múltiplos ministrantes";
+            }
+
+            if ($resumo['sem_ministrantes'] > 0) {
+                $detalhesDocentes[] = "{$resumo['sem_ministrantes']} sem ministrante";
+            }
+
+            if ($resumo['sem_email'] > 0) {
+                $detalhesDocentes[] = "{$resumo['sem_email']} sem e-mail definido";
+            }
+
+            if ($resumo['manuais_preservadas'] > 0) {
+                $detalhesDocentes[] = "{$resumo['manuais_preservadas']} atribuição(ões) manual(is) preservada(s)";
+            }
+        }
 
         return redirect()->route('periodo.show', $periodo)
             ->with(
                 'success',
-                "Período criado com sucesso. {$totalDisciplinas} disciplina(s) importada(s) do Replicado."
+                "Período criado com sucesso. {$totalDisciplinas} disciplina(s) importada(s) do Replicado. Docentes: "
+                    .implode('; ', $detalhesDocentes).'.',
             );
     }
 

@@ -18,6 +18,7 @@ class DisciplinaOfertadaController extends Controller
     public function index(Request $request): View
     {
         $departamento = $request->string('departamento')->toString();
+        $docente = $request->string('docente')->toString();
         $periodoAtivo = Periodo::ativoParaInscricoes();
         $periodoId = $request->integer('periodo_id');
         $periodoInformado = $request->has('periodo_id');
@@ -63,6 +64,14 @@ class DisciplinaOfertadaController extends Controller
             $query->where('departamento', $departamento);
         }
 
+        if ($docente === 'pendentes') {
+            $query->whereNotNull('ministrantes_replicado')
+                ->where(function (Builder $query): void {
+                    $query->whereNull('professor_codpes')
+                        ->orWhereNull('professor_email');
+                });
+        }
+
         if ($aguardandoSelecaoPeriodo) {
             $query->whereRaw('1 = 0');
         } elseif ($periodoId > 0) {
@@ -96,6 +105,7 @@ class DisciplinaOfertadaController extends Controller
             'disciplinas',
             'periodos',
             'departamento',
+            'docente',
             'periodoId',
             'todosPeriodos',
             'aguardandoSelecaoPeriodo',

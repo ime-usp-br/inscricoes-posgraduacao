@@ -26,7 +26,7 @@
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6 lg:p-8 text-gray-900 space-y-4">
                     <form method="GET" action="{{ route('disciplina-ofertada.index') }}" class="grid grid-cols-1 md:grid-cols-12 gap-3">
-                        <div class="md:col-span-4">
+                        <div class="md:col-span-3">
                             <label class="block text-sm font-medium text-gray-700">Busca</label>
                             <input name="q" value="{{ $search }}"
                                    placeholder="nome, professor, email ou MPM0123..."
@@ -44,7 +44,7 @@
                             </select>
                         </div>
 
-                        <div class="md:col-span-3">
+                        <div class="md:col-span-2">
                             <label class="block text-sm font-medium text-gray-700">Período</label>
                             <select name="periodo_id"
                                     class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
@@ -57,7 +57,7 @@
                             </select>
                         </div>
 
-                        <div class="md:col-span-2">
+                        <div class="md:col-span-1">
                             <label class="block text-sm font-medium text-gray-700">Semestre</label>
                             <select name="semestre"
                                     class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
@@ -67,7 +67,16 @@
                             </select>
                         </div>
 
-                        <div class="md:col-span-1 flex items-end gap-2">
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium text-gray-700">Docente</label>
+                            <select name="docente"
+                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                                <option value="">Todos</option>
+                                <option value="pendentes" @selected($docente === 'pendentes')>Pendências do Replicado</option>
+                            </select>
+                        </div>
+
+                        <div class="md:col-span-2 flex items-end gap-2">
                             <button class="inline-flex w-full justify-center items-center rounded-md bg-gray-900 px-3 py-2 text-sm font-semibold text-white shadow-sm hover:bg-gray-800">
                                 Filtrar
                             </button>
@@ -114,7 +123,31 @@
                                             </a>
                                         </td>
                                         <td class="px-4 py-4">{{ $d->nome }}</td>
-                                        <td class="px-4 py-4">{{ $d->professor_nome ?: '—' }}</td>
+                                        <td class="px-4 py-4">
+                                            @php
+                                                $situacao = $d->situacaoAtribuicaoDocente();
+                                                $classeSituacao = match ($situacao) {
+                                                    \App\Enums\SituacaoAtribuicaoDocente::MultiplosMinistrantes => 'bg-yellow-100 text-yellow-800',
+                                                    \App\Enums\SituacaoAtribuicaoDocente::SemMinistrantes,
+                                                    \App\Enums\SituacaoAtribuicaoDocente::EmailPendente => 'bg-orange-100 text-orange-800',
+                                                    \App\Enums\SituacaoAtribuicaoDocente::Replicado => 'bg-green-100 text-green-800',
+                                                    default => 'bg-gray-100 text-gray-800',
+                                                };
+                                            @endphp
+                                            <div class="space-y-2">
+                                                <div>{{ $d->professor_nome ?: '—' }}</div>
+                                                <span class="inline-flex items-center rounded-full px-2 py-1 text-xs font-semibold {{ $classeSituacao }}">
+                                                    {{ $situacao->label() }}
+                                                </span>
+                                                @if ($situacao === \App\Enums\SituacaoAtribuicaoDocente::MultiplosMinistrantes)
+                                                    <ul class="space-y-1 text-xs text-gray-600">
+                                                        @foreach ($d->candidatosReplicado() as $candidato)
+                                                            <li>{{ $candidato['nome'] }} (cód. {{ $candidato['codpes'] }})</li>
+                                                        @endforeach
+                                                    </ul>
+                                                @endif
+                                            </div>
+                                        </td>
                                         <td class="px-4 py-4">{{ $d->professor_email ?: '—' }}</td>
                                         <td class="px-4 py-4">
                                             {{ $d->periodo?->ano }}/{{ $d->periodo?->semestre }}

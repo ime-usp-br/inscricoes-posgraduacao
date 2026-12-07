@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\OrigemAtribuicaoDocente;
 use App\Http\Requests\StoreDisciplinaOfertadaRequest;
 use App\Http\Requests\UpdateDisciplinaOfertadaRequest;
 use App\Models\DisciplinaOfertada;
 use App\Models\Periodo;
+use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -118,7 +120,7 @@ class DisciplinaOfertadaController extends Controller
 
     public function store(StoreDisciplinaOfertadaRequest $request): RedirectResponse
     {
-        $validated = $request->validated();
+        $validated = $this->comAtribuicaoManual($request->validated());
         $disciplina = DisciplinaOfertada::create($validated);
 
         return redirect()->route('disciplina-ofertada.index')
@@ -142,7 +144,7 @@ class DisciplinaOfertadaController extends Controller
 
     public function update(UpdateDisciplinaOfertadaRequest $request, DisciplinaOfertada $disciplina_ofertada): RedirectResponse
     {
-        $validated = $request->validated();
+        $validated = $this->comAtribuicaoManual($request->validated());
         $disciplina_ofertada->update($validated);
 
         return redirect()->route('disciplina-ofertada.index')
@@ -157,5 +159,34 @@ class DisciplinaOfertadaController extends Controller
 
         return redirect()->route('disciplina-ofertada.index')
             ->with('success', 'Disciplina excluída com sucesso.');
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function comAtribuicaoManual(array $validated): array
+    {
+        $professorEmail = $validated['professor_email'] ?? null;
+        $email = DisciplinaOfertada::normalizarEmail(
+            is_string($professorEmail) ? $professorEmail : null,
+        );
+
+        $validated['professor_atribuicao_origem'] = $email === null
+            ? null
+            : OrigemAtribuicaoDocente::Manual;
+        $validated['professor_codpes'] = null;
+
+        if ($email !== null) {
+            $codpes = User::query()
+                ->whereNotNull('codpes')
+                ->whereRaw('LOWER(TRIM(email)) = ?', [$email])
+                ->orderBy('id')
+                ->value('codpes');
+
+            $validated['professor_codpes'] = is_numeric($codpes) ? (int) $codpes : null;
+        }
+
+        return $validated;
     }
 }

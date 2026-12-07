@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\OrigemAtribuicaoDocente;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -21,6 +22,13 @@ class DisciplinaOfertada extends Model
         'nome',
         'professor_nome',
         'professor_email',
+        'professor_codpes',
+        'professor_atribuicao_origem',
+    ];
+
+    protected $casts = [
+        'professor_codpes' => 'integer',
+        'professor_atribuicao_origem' => OrigemAtribuicaoDocente::class,
     ];
 
     protected $appends = [
@@ -40,18 +48,22 @@ class DisciplinaOfertada extends Model
     }
 
     /**
-     * Único ponto que define "professor responsável": e-mail cadastrado na disciplina
-     * igual ao e-mail do usuário (sem diferenciar maiúsculas/minúsculas).
+     * Define o professor responsável pelo codpes quando disponível nos dois vínculos,
+     * mantendo o e-mail normalizado como fallback para cadastros anteriores.
      */
     public function professorResponsavelPor(User $user): bool
     {
+        if ($this->professor_codpes !== null && $user->codpes !== null) {
+            return (int) $this->professor_codpes === (int) $user->codpes;
+        }
+
         $esperado = self::normalizarEmail($this->professor_email);
 
         return $esperado !== null && $esperado === self::normalizarEmail($user->email);
     }
 
     /**
-     * Mesma regra de {@see professorResponsavelPor()}, para uso em consultas.
+     * Aceita o vínculo por codpes ou por e-mail normalizado, preservando o acesso legado.
      *
      * @param  Builder<DisciplinaOfertada>  $query
      * @return Builder<DisciplinaOfertada>
@@ -59,12 +71,19 @@ class DisciplinaOfertada extends Model
     public function scopeResponsavelPor(Builder $query, User $user): Builder
     {
         $email = self::normalizarEmail($user->email);
+        $codpes = $user->codpes === null ? null : (int) $user->codpes;
 
-        if ($email === null) {
-            return $query->whereRaw('1 = 0');
-        }
+        return $query->where(function (Builder $query) use ($codpes, $email): void {
+            $query->whereRaw('1 = 0');
 
-        return $query->whereRaw('LOWER(TRIM(professor_email)) = ?', [$email]);
+            if ($codpes !== null) {
+                $query->orWhere('professor_codpes', $codpes);
+            }
+
+            if ($email !== null) {
+                $query->orWhereRaw('LOWER(TRIM(professor_email)) = ?', [$email]);
+            }
+        });
     }
 
     /**

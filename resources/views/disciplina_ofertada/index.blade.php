@@ -142,7 +142,18 @@
                                                 @if ($situacao === \App\Enums\SituacaoAtribuicaoDocente::MultiplosMinistrantes)
                                                     <ul class="space-y-1 text-xs text-gray-600">
                                                         @foreach ($d->candidatosReplicado() as $candidato)
-                                                            <li>{{ $candidato['nome'] }} (cód. {{ $candidato['codpes'] }})</li>
+                                                            <li class="flex flex-wrap items-center gap-2">
+                                                                <span>{{ $candidato['nome'] }} (cód. {{ $candidato['codpes'] }})</span>
+                                                                <form method="POST"
+                                                                      action="{{ route('disciplina-ofertada.atribuir-docente', $d) }}">
+                                                                    @csrf
+                                                                    <input type="hidden" name="codpes" value="{{ $candidato['codpes'] }}">
+                                                                    <button type="submit"
+                                                                            class="inline-flex items-center rounded bg-blue-600 px-2 py-1 text-xs font-semibold text-white hover:bg-blue-500">
+                                                                        Selecionar
+                                                                    </button>
+                                                                </form>
+                                                            </li>
                                                         @endforeach
                                                     </ul>
                                                 @endif

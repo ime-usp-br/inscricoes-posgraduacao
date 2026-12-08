@@ -211,7 +211,7 @@ class AtribuicaoDocentesImportacaoTest extends TestCase
         ]);
 
         /** @var ReplicadoDocenteService&MockInterface $docentes */
-        $docentes = Mockery::mock(ReplicadoDocenteService::class);
+        $docentes = Mockery::mock(ReplicadoDocenteService::class)->makePartial();
         /** @var Expectation $expectation */
         $expectation = $docentes->shouldReceive('listarMinistrantesParaPeriodo');
         $expectation->andThrow(new ReplicadoServiceException('Replicado indisponível'));
@@ -236,7 +236,7 @@ class AtribuicaoDocentesImportacaoTest extends TestCase
     private function criarServico(array $oferecimentos, array $ministrantes): ReplicadoDisciplinaOfertadaService
     {
         /** @var ReplicadoDocenteService&MockInterface $docentes */
-        $docentes = Mockery::mock(ReplicadoDocenteService::class);
+        $docentes = Mockery::mock(ReplicadoDocenteService::class)->makePartial();
         /** @var Expectation $expectation */
         $expectation = $docentes->shouldReceive('listarMinistrantesParaPeriodo');
         $expectation->andReturn($ministrantes);

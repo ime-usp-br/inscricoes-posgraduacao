@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Enums\OrigemAtribuicaoDocente;
+use App\Enums\SituacaoAtribuicaoDocente;
 use App\Http\Requests\StoreDisciplinaOfertadaRequest;
 use App\Http\Requests\UpdateDisciplinaOfertadaRequest;
 use App\Models\DisciplinaOfertada;
 use App\Models\Periodo;
 use App\Models\User;
+use App\Services\ReplicadoDocenteService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -136,6 +138,73 @@ class DisciplinaOfertadaController extends Controller
         return redirect()->route('disciplina-ofertada.index')
             ->with('success', 'Disciplina cadastrada com sucesso.')
             ->with('highlight_id', $disciplina->id);
+    }
+
+    public function atribuirDocente(
+        Request $request,
+        DisciplinaOfertada $disciplina_ofertada,
+        ReplicadoDocenteService $docentes,
+    ): RedirectResponse {
+        $request->validate([
+            'codpes' => ['required', 'integer', 'min:1'],
+        ]);
+        $codpes = $request->integer('codpes');
+
+        abort_unless(
+            $disciplina_ofertada->situacaoAtribuicaoDocente() === SituacaoAtribuicaoDocente::MultiplosMinistrantes,
+            422,
+            'A seleção direta só é permitida quando há múltiplos ministrantes.',
+        );
+
+        /** @var array{codpes: int, nome: string, emails: list<array{email: string, correspondencia: bool, usp: bool}>}|null $candidato */
+        $candidato = null;
+
+        foreach ($disciplina_ofertada->candidatosReplicado() as $item) {
+            $itemCodpes = $item['codpes'] ?? null;
+            $nome = $item['nome'] ?? null;
+            $emails = $item['emails'] ?? null;
+
+            if (! is_numeric($itemCodpes) || ! is_string($nome) || ! is_array($emails)) {
+                continue;
+            }
+
+            if ((int) $itemCodpes !== $codpes) {
+                continue;
+            }
+
+            $emailsNormalizados = [];
+            foreach ($emails as $email) {
+                if (! is_array($email) || ! is_string($email['email'] ?? null)) {
+                    continue;
+                }
+
+                $emailsNormalizados[] = [
+                    'email' => $email['email'],
+                    'correspondencia' => (bool) ($email['correspondencia'] ?? false),
+                    'usp' => (bool) ($email['usp'] ?? false),
+                ];
+            }
+
+            $candidato = [
+                'codpes' => (int) $itemCodpes,
+                'nome' => $nome,
+                'emails' => $emailsNormalizados,
+            ];
+            break;
+        }
+
+        abort_unless($candidato !== null, 422, 'O candidato informado não pertence a esta disciplina.');
+
+        $disciplina_ofertada->professor_codpes = $candidato['codpes'];
+        $disciplina_ofertada->professor_nome = $candidato['nome'];
+        $disciplina_ofertada->professor_email = $docentes->resolverEmailDocente($candidato);
+        $disciplina_ofertada->professor_atribuicao_origem = OrigemAtribuicaoDocente::Manual;
+        $disciplina_ofertada->save();
+
+        return redirect()
+            ->route('disciplina-ofertada.index', ['periodo_id' => $disciplina_ofertada->periodo_id])
+            ->with('success', "Professor {$candidato['nome']} atribuído à disciplina {$disciplina_ofertada->codigo_completo}.")
+            ->with('highlight_id', $disciplina_ofertada->id);
     }
 
     public function show(DisciplinaOfertada $disciplina_ofertada): View

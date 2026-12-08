@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Exceptions\ReplicadoServiceException;
+use App\Models\DisciplinaOfertada;
+use App\Models\User;
 use Carbon\Carbon;
 use Closure;
 use Illuminate\Support\Facades\Log;
@@ -320,6 +322,89 @@ class ReplicadoDocenteService
         }
 
         return $emailsPorCodpes;
+    }
+
+    /**
+     * Resolve o contato de um candidato sem alterar a regra de atribuição por codpes.
+     *
+     * @param  CandidatoMinistrante  $candidato
+     */
+    public function resolverEmailDocente(array $candidato): ?string
+    {
+        $usuario = User::query()
+            ->where('codpes', $candidato['codpes'])
+            ->orderBy('id')
+            ->first();
+        $emailUsuario = DisciplinaOfertada::normalizarEmail($usuario?->email);
+
+        if ($emailUsuario !== null && filter_var($emailUsuario, FILTER_VALIDATE_EMAIL) !== false) {
+            return $emailUsuario;
+        }
+
+        $emails = $this->normalizarEmailsDocente($candidato);
+        $correspondencia = array_values(array_filter(
+            $emails,
+            static fn (array $item): bool => $item['correspondencia'],
+        ));
+
+        if (count($correspondencia) === 1) {
+            return $correspondencia[0]['email'];
+        }
+
+        $institucionais = array_values(array_filter(
+            $emails,
+            static fn (array $item): bool => $item['usp'],
+        ));
+
+        if (count($institucionais) === 1) {
+            return $institucionais[0]['email'];
+        }
+
+        return count($emails) === 1 ? $emails[0]['email'] : null;
+    }
+
+    /**
+     * @param  CandidatoMinistrante  $candidato
+     * @return list<array{email: string, correspondencia: bool, usp: bool}>
+     */
+    private function normalizarEmailsDocente(array $candidato): array
+    {
+        $porEmail = [];
+
+        foreach ($candidato['emails'] as $item) {
+            $email = DisciplinaOfertada::normalizarEmail($item['email']);
+
+            if ($email === null || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+                continue;
+            }
+
+            $atual = $porEmail[$email] ?? [
+                'email' => $email,
+                'correspondencia' => false,
+                'usp' => false,
+            ];
+
+            $porEmail[$email] = [
+                'email' => $email,
+                'correspondencia' => $atual['correspondencia'] || $item['correspondencia'],
+                'usp' => $atual['usp'] || $item['usp'] || $this->emailInstitucional($email),
+            ];
+        }
+
+        return array_values($porEmail);
+    }
+
+    private function emailInstitucional(string $email): bool
+    {
+        $posicaoArroba = strrpos($email, '@');
+
+        if ($posicaoArroba === false) {
+            return false;
+        }
+
+        $dominio = substr($email, $posicaoArroba + 1);
+
+        return $dominio === 'usp.br' || str_ends_with($dominio, '.usp.br');
     }
 
     private function normalizarInteiroPositivo(mixed $valor): ?int

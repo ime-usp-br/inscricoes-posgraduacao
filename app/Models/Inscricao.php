@@ -26,6 +26,10 @@ class Inscricao extends Model
     /** @var list<string> */
     public const DEPARTAMENTOS_COM_PAGAMENTO = ['MAC', 'MAE'];
 
+    public const GRUPO_DISCIPLINAS_SEM_TAXA = 'sem_taxa';
+
+    public const GRUPO_DISCIPLINAS_COM_TAXA = 'com_taxa';
+
     /** @var list<string> */
     public const SLOTS_DISCIPLINA = ['obrigatoria', 'opcional_1', 'opcional_2'];
 
@@ -142,6 +146,23 @@ class Inscricao extends Model
         return $result;
     }
 
+    /**
+     * @return list<array{slot: string, disciplina: DisciplinaOfertada, aprovacao: string, justificativa: ?string}>
+     */
+    public function disciplinasParaAprovacaoSecretariaNoGrupo(string $grupo): array
+    {
+        if (! in_array($grupo, [self::GRUPO_DISCIPLINAS_SEM_TAXA, self::GRUPO_DISCIPLINAS_COM_TAXA], true)) {
+            return [];
+        }
+
+        $comTaxa = $grupo === self::GRUPO_DISCIPLINAS_COM_TAXA;
+
+        return array_values(array_filter(
+            $this->disciplinasParaAprovacaoSecretaria(),
+            fn (array $item): bool => $this->requerPagamentoNoSlot($item['slot']) === $comTaxa
+        ));
+    }
+
     public function aprovacaoSecretariaParaSlot(string $slot): ?AprovacaoSecretariaDisciplina
     {
         return match ($slot) {
@@ -169,7 +190,10 @@ class Inscricao extends Model
         }
 
         foreach ($this->disciplinasParaAprovacaoSecretaria() as $item) {
-            if ($this->aprovacaoSecretariaParaSlot($item['slot']) !== AprovacaoSecretariaDisciplina::Aprovado) {
+            if (
+                $this->aprovacaoSecretariaParaSlot($item['slot']) !== AprovacaoSecretariaDisciplina::Aprovado
+                && ! $this->pagamentoEmAbertoNoSlot($item['slot'])
+            ) {
                 return true;
             }
         }
@@ -178,17 +202,38 @@ class Inscricao extends Model
     }
 
     /**
-     * Aprova todas as disciplinas da inscrição que ainda não estão aprovadas pela secretaria.
+     * Aprova todas as disciplinas liberadas que ainda não estão aprovadas pela secretaria.
+     * Disciplinas com pagamento ou isenção em aberto permanecem inalteradas.
      */
     public function aprovarTodasDisciplinasPelaSecretaria(): int
     {
-        if ($this->temPagamentoEmAberto()) {
+        return $this->aprovarDisciplinasLiberadasPelaSecretaria(
+            $this->disciplinasParaAprovacaoSecretaria()
+        );
+    }
+
+    /**
+     * Aprova um bloco inteiro somente quando todas as suas disciplinas estão liberadas.
+     */
+    public function aprovarDisciplinasPelaSecretariaNoGrupo(string $grupo): int
+    {
+        $disciplinas = $this->disciplinasParaAprovacaoSecretariaNoGrupo($grupo);
+
+        if ($disciplinas === [] || $this->temPagamentoEmAbertoNoGrupo($grupo)) {
             return 0;
         }
 
+        return $this->aprovarDisciplinasLiberadasPelaSecretaria($disciplinas);
+    }
+
+    /**
+     * @param  list<array{slot: string, disciplina: DisciplinaOfertada, aprovacao: string, justificativa: ?string}>  $disciplinas
+     */
+    private function aprovarDisciplinasLiberadasPelaSecretaria(array $disciplinas): int
+    {
         $aprovadas = 0;
 
-        foreach ($this->disciplinasParaAprovacaoSecretaria() as $item) {
+        foreach ($disciplinas as $item) {
             $field = match ($item['slot']) {
                 'obrigatoria' => 'aprovacao_obrigatoria_secretaria',
                 'opcional_1' => 'aprovacao_opcional_1_secretaria',
@@ -196,7 +241,11 @@ class Inscricao extends Model
                 default => null,
             };
 
-            if ($field === null || $this->{$field} === AprovacaoSecretariaDisciplina::Aprovado) {
+            if (
+                $field === null
+                || $this->{$field} === AprovacaoSecretariaDisciplina::Aprovado
+                || $this->pagamentoEmAbertoNoSlot($item['slot'])
+            ) {
                 continue;
             }
 
@@ -281,7 +330,7 @@ class Inscricao extends Model
         }
 
         if ($aprovacao === AprovacaoSecretariaDisciplina::Aprovado) {
-            $this->garantirPagamentoQuitadoParaAprovacao();
+            $this->garantirPagamentoQuitadoParaAprovacaoNoSlot($slot);
         }
 
         $this->{$field} = $aprovacao;
@@ -714,6 +763,36 @@ class Inscricao extends Model
         return is_string($status) ? PagamentoDisciplinaStatus::tryFrom($status) : null;
     }
 
+    public function requerPagamentoNoSlot(string $slot): bool
+    {
+        return $this->isCandidatoSujeitoAPagamento()
+            && self::departamentoRequerPagamento($this->disciplinaNoSlot($slot));
+    }
+
+    public function pagamentoEmAbertoNoSlot(string $slot): bool
+    {
+        if (! $this->requerPagamentoNoSlot($slot)) {
+            return false;
+        }
+
+        return in_array(
+            $this->statusPagamentoNoSlot($slot) ?? PagamentoDisciplinaStatus::Pendente,
+            [PagamentoDisciplinaStatus::Pendente, PagamentoDisciplinaStatus::AguardandoIsencao],
+            true
+        );
+    }
+
+    public function temPagamentoEmAbertoNoGrupo(string $grupo): bool
+    {
+        foreach ($this->disciplinasParaAprovacaoSecretariaNoGrupo($grupo) as $item) {
+            if ($this->pagamentoEmAbertoNoSlot($item['slot'])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
      * Disciplinas com taxa que ainda podem receber uma solicitação de isenção.
      *
@@ -861,12 +940,23 @@ class Inscricao extends Model
 
     private function garantirPagamentoQuitadoParaAprovacao(): void
     {
-        if (! $this->temPagamentoEmAberto()) {
+        if (! $this->temPagamentoEmAbertoNoGrupo(self::GRUPO_DISCIPLINAS_COM_TAXA)) {
             return;
         }
 
         throw new RuntimeException(
             'Não é possível aprovar a inscrição enquanto houver pagamento ou isenção pendente.'
+        );
+    }
+
+    private function garantirPagamentoQuitadoParaAprovacaoNoSlot(string $slot): void
+    {
+        if (! $this->pagamentoEmAbertoNoSlot($slot)) {
+            return;
+        }
+
+        throw new RuntimeException(
+            'Não é possível aprovar esta disciplina enquanto seu pagamento ou isenção estiver pendente.'
         );
     }
 

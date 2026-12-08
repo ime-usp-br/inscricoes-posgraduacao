@@ -36,7 +36,12 @@ class WspixHttpClient implements WspixClient
             throw new RuntimeException('Credenciais WSPIX não configuradas (WSPIX_USERNAME / WSPIX_PASSWORD).');
         }
 
-        $url = rtrim((string) config('wspix.base_url'), '/').$path;
+        $baseUrl = config('wspix.base_url');
+        if (! is_string($baseUrl) || $baseUrl === '') {
+            throw new RuntimeException('URL base do WSPIX não configurada (WSPIX_BASE_URL).');
+        }
+
+        $url = rtrim($baseUrl, '/').$path;
         $logContext = [
             'method' => $method,
             'path' => $path,
@@ -85,7 +90,16 @@ class WspixHttpClient implements WspixClient
             throw new RuntimeException('Resposta inválida do WSPIX.');
         }
 
-        return $data;
+        $dados = [];
+        foreach ($data as $chave => $valor) {
+            if (! is_string($chave)) {
+                throw new RuntimeException('Resposta inválida do WSPIX: objeto JSON esperado.');
+            }
+
+            $dados[$chave] = $valor;
+        }
+
+        return $dados;
     }
 
     /**

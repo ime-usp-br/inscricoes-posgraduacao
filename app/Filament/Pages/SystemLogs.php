@@ -18,7 +18,6 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Url;
 use UnitEnum;
@@ -39,9 +38,15 @@ class SystemLogs extends Page implements HasTable
 
     protected static ?string $slug = 'logs-sistema';
 
+    /**
+     * @var array<string, mixed>|null
+     */
     #[Url(as: 'filters')]
     public ?array $tableFilters = null;
 
+    /**
+     * @var ?string
+     */
     #[Url(as: 'search')]
     public $tableSearch = '';
 
@@ -69,33 +74,33 @@ class SystemLogs extends Page implements HasTable
                 int $page,
                 int $recordsPerPage,
             ): LengthAwarePaginator {
-                /** @var Collection<int, array<string, mixed>> $records */
                 $entries = app(LaravelLogParser::class)->parse();
 
-                $level = $filters['level']['value'] ?? null;
+                $levelFilter = $filters['level'] ?? null;
+                $level = is_array($levelFilter) ? ($levelFilter['value'] ?? null) : null;
 
-                $records = $entries
-                    ->when(
-                        filled($level),
-                        fn (Collection $data): Collection => $data->where('level', $level),
-                    )
-                    ->when(
-                        filled($search),
-                        fn (Collection $data): Collection => $data->filter(
-                            fn (array $record): bool => str_contains(
-                                Str::lower($record['body']),
-                                Str::lower($search),
-                            ),
+                $records = $entries;
+
+                if (filled($level)) {
+                    $records = $records->where('level', $level);
+                }
+
+                if ($search !== null && filled($search)) {
+                    $records = $records->filter(
+                        fn (array $record): bool => str_contains(
+                            Str::lower($record['body']),
+                            Str::lower($search),
                         ),
-                    )
-                    ->when(
-                        filled($sortColumn),
-                        fn (Collection $data): Collection => $data->sortBy(
-                            $sortColumn,
-                            SORT_REGULAR,
-                            $sortDirection === 'desc',
-                        )->values(),
                     );
+                }
+
+                if ($sortColumn !== null && filled($sortColumn)) {
+                    $records = $records->sortBy(
+                        $sortColumn,
+                        SORT_REGULAR,
+                        $sortDirection === 'desc',
+                    )->values();
+                }
 
                 $paginated = $records
                     ->forPage($page, $recordsPerPage)

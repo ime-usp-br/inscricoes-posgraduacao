@@ -25,10 +25,19 @@ class WspixWebhookController extends Controller
             return response()->json(['message' => 'Token inválido.'], 401);
         }
 
-        $dados = $request->all();
-        $idfpix = isset($dados['idfpix']) ? (string) $dados['idfpix'] : '';
+        $dados = [];
+        foreach ($request->all() as $chave => $valor) {
+            if (is_string($chave)) {
+                $dados[$chave] = $valor;
+            }
+        }
 
-        if ($idfpix === '') {
+        $idfpix = $dados['idfpix'] ?? null;
+        if (is_int($idfpix) || is_float($idfpix)) {
+            $idfpix = (string) $idfpix;
+        }
+
+        if (! is_string($idfpix) || $idfpix === '') {
             return response()->json(['message' => 'idfpix ausente.'], 422);
         }
 

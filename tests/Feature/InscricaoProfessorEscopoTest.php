@@ -9,9 +9,11 @@ use App\Models\Inscricao;
 use App\Models\Periodo;
 use App\Models\User;
 use App\Services\ReplicadoDisciplinaOfertadaService;
+use App\Services\ReplicadoDocenteService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Mockery;
+use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\Test;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -339,7 +341,12 @@ class InscricaoProfessorEscopoTest extends TestCase
     #[Test]
     public function reimportar_disciplinas_do_replicado_preserva_professor_cadastrado(): void
     {
-        $servico = Mockery::mock(ReplicadoDisciplinaOfertadaService::class)->makePartial();
+        /** @var ReplicadoDocenteService&MockInterface $docentes */
+        $docentes = Mockery::mock(ReplicadoDocenteService::class);
+        $docentes->shouldReceive('listarMinistrantesParaPeriodo')->once()->andReturn([]);
+
+        /** @var ReplicadoDisciplinaOfertadaService&MockInterface $servico */
+        $servico = Mockery::mock(ReplicadoDisciplinaOfertadaService::class, [null, $docentes])->makePartial();
         $servico->shouldReceive('listarParaPeriodo')->once()->andReturn([
             ['sgldis' => 'MAT0101', 'departamento' => 'MAT', 'codigo' => '0101', 'nome' => 'Nome Atualizado'],
             ['sgldis' => 'MAT0303', 'departamento' => 'MAT', 'codigo' => '0303', 'nome' => 'Disciplina Nova'],

@@ -19,7 +19,13 @@ class InscricaoPagamentoService
 
     public function valorPorDisciplina(): float
     {
-        return (float) config('wspix.valor_por_disciplina', 107);
+        $valor = config('wspix.valor_por_disciplina', 107);
+
+        if (! is_int($valor) && ! is_float($valor) && ! (is_string($valor) && is_numeric($valor))) {
+            throw new RuntimeException('Valor por disciplina do WSPIX não configurado corretamente.');
+        }
+
+        return (float) $valor;
     }
 
     public function quantidadeDisciplinasComPagamento(Inscricao $inscricao): int
@@ -58,7 +64,8 @@ class InscricaoPagamentoService
      */
     public function pixAtual(Inscricao $inscricao): ?array
     {
-        if ($inscricao->pix_idfpix === null) {
+        $idfpix = $inscricao->pix_idfpix;
+        if ($idfpix === null) {
             return null;
         }
 
@@ -70,7 +77,7 @@ class InscricaoPagamentoService
 
         $this->garantirGeracaoDePixPermitida($inscricao);
 
-        $dados = $this->wspix->consultar($inscricao->pix_idfpix);
+        $dados = $this->wspix->consultar($idfpix);
 
         $quantidade = $this->quantidadeDisciplinasComPagamento($inscricao);
 
@@ -210,7 +217,7 @@ class InscricaoPagamentoService
     }
 
     /**
-     * @param  array<string, mixed>  $dados
+     * @return array<string, mixed>
      */
     private function gerarNovoPix(Inscricao $inscricao, int $quantidade, float $valor): array
     {
@@ -228,10 +235,15 @@ class InscricaoPagamentoService
             ->map(fn (array $item): string => $item['disciplina']->codigo_completo)
             ->implode(', ');
 
+        $estruturaHierarquica = config('wspix.estrutura_hierarquica');
+        if (! is_string($estruturaHierarquica)) {
+            throw new RuntimeException('Estrutura hierárquica do WSPIX não configurada corretamente.');
+        }
+
         $payload = [
             'tipoPessoa' => 'PF',
             'docPesOrg' => $cpf,
-            'nomePesOrg' => $this->sanitizeForWspix($inscricao->nome_completo, 150),
+            'nomePesOrg' => $this->sanitizeForWspix($inscricao->nome_completo ?? '', 150),
             'valor' => $this->formatValorParaWspix($valor),
             'infoCobranca' => $this->sanitizeForWspix(sprintf(
                 'Inscricao pos-graduacao %s - %d disciplina(s): %s',
@@ -240,19 +252,28 @@ class InscricaoPagamentoService
                 $disciplinas
             ), 140),
             'emailPesOrg' => $inscricao->email,
-            'expiracao' => (int) config('wspix.expiracao_segundos', 86400),
-            'codigoFonteRecurso' => (int) config('wspix.codigo_fonte_recurso'),
-            'codigoUnidadeDespesa' => (int) config('wspix.codigo_unidade_despesa'),
-            'estruturaHierarquica' => (string) config('wspix.estrutura_hierarquica'),
+            'expiracao' => $this->configInt(
+                config('wspix.expiracao_segundos', 86400),
+                'expiracao_segundos'
+            ),
+            'codigoFonteRecurso' => $this->configInt(
+                config('wspix.codigo_fonte_recurso'),
+                'codigo_fonte_recurso'
+            ),
+            'codigoUnidadeDespesa' => $this->configInt(
+                config('wspix.codigo_unidade_despesa'),
+                'codigo_unidade_despesa'
+            ),
+            'estruturaHierarquica' => $estruturaHierarquica,
         ];
 
         $dados = $this->wspix->gerar($payload);
 
-        $inscricao->pix_idfpix = isset($dados['idfpix']) ? (string) $dados['idfpix'] : null;
+        $inscricao->pix_idfpix = $this->stringDoPayloadWspix($dados['idfpix'] ?? null);
         $inscricao->pix_status = 'Ativo';
         $inscricao->pix_valor = $valor;
         $inscricao->pix_quantidade_disciplinas = $quantidade;
-        $inscricao->pix_qr_code = isset($dados['qrCode']) ? (string) $dados['qrCode'] : null;
+        $inscricao->pix_qr_code = $this->stringDoPayloadWspix($dados['qrCode'] ?? null);
         $inscricao->pix_gerado_em = now();
         $inscricao->pix_pago_em = null;
         $inscricao->save();
@@ -269,7 +290,7 @@ class InscricaoPagamentoService
         int $quantidade,
         float $valor,
     ): void {
-        $status = isset($dados['status']) ? (string) $dados['status'] : $inscricao->pix_status;
+        $status = $this->stringDoPayloadWspix($dados['status'] ?? null) ?? $inscricao->pix_status;
 
         $inscricao->pix_status = $status;
         $inscricao->pix_valor = $valor;
@@ -290,6 +311,28 @@ class InscricaoPagamentoService
         $status = $dados['status'] ?? null;
 
         return in_array($status, ['Concluído', 'Pago'], true);
+    }
+
+    private function configInt(mixed $value, string $option): int
+    {
+        if (! is_int($value) && ! is_float($value) && ! (is_string($value) && is_numeric($value))) {
+            throw new RuntimeException("Configuração WSPIX inválida: {$option}.");
+        }
+
+        return (int) $value;
+    }
+
+    private function stringDoPayloadWspix(mixed $value): ?string
+    {
+        if (is_string($value)) {
+            return $value;
+        }
+
+        if (is_int($value) || is_float($value)) {
+            return (string) $value;
+        }
+
+        return null;
     }
 
     private function sanitizeForWspix(string $value, int $maxLength): string
@@ -325,13 +368,18 @@ class InscricaoPagamentoService
         $dataPag = trim($dataPag);
 
         try {
-            return Carbon::createFromFormat('d/m/Y H:i:s', $dataPag, Periodo::BRASILIA_TIMEZONE);
-        } catch (Throwable) {
-            try {
-                return Carbon::parse($dataPag, Periodo::BRASILIA_TIMEZONE);
-            } catch (Throwable) {
-                return now();
+            $data = Carbon::createFromFormat('d/m/Y H:i:s', $dataPag, Periodo::BRASILIA_TIMEZONE);
+            if ($data instanceof Carbon) {
+                return $data;
             }
+        } catch (Throwable) {
+            // Tenta o parser flexível abaixo para preservar formatos já aceitos.
+        }
+
+        try {
+            return Carbon::parse($dataPag, Periodo::BRASILIA_TIMEZONE);
+        } catch (Throwable) {
+            return now();
         }
     }
 }

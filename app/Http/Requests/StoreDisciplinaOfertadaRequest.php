@@ -2,8 +2,8 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class StoreDisciplinaOfertadaRequest extends FormRequest
@@ -65,4 +65,3 @@ class StoreDisciplinaOfertadaRequest extends FormRequest
         ];
     }
 }
-

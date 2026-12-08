@@ -377,16 +377,19 @@ class InscricaoAdminController extends Controller
         $inscricoesAtualizadas = 0;
         $disciplinasAprovadas = 0;
         $semAlteracao = 0;
-        $bloqueadasPorPagamento = 0;
+        $disciplinasBloqueadasPorPagamento = 0;
 
         foreach ($inscricoes as $inscricao) {
-            if ($inscricao->temPagamentoEmAberto()) {
-                $bloqueadasPorPagamento++;
-
-                continue;
-            }
-
             $aprovadas = $inscricao->aprovarTodasDisciplinasPelaSecretaria();
+
+            foreach ($inscricao->disciplinasParaAprovacaoSecretaria() as $item) {
+                if (
+                    $inscricao->aprovacaoSecretariaParaSlot($item['slot']) !== AprovacaoSecretariaDisciplina::Aprovado
+                    && $inscricao->pagamentoEmAbertoNoSlot($item['slot'])
+                ) {
+                    $disciplinasBloqueadasPorPagamento++;
+                }
+            }
 
             if ($aprovadas > 0) {
                 $inscricoesAtualizadas++;
@@ -406,8 +409,8 @@ class InscricaoAdminController extends Controller
         ]));
 
         if ($inscricoesAtualizadas === 0) {
-            $mensagemErro = $bloqueadasPorPagamento > 0
-                ? 'Nenhuma inscrição foi aprovada: há pagamento ou isenção pendente.'
+            $mensagemErro = $disciplinasBloqueadasPorPagamento > 0
+                ? 'Nenhuma disciplina foi aprovada: as disciplinas pendentes estão com pagamento ou isenção em aberto.'
                 : 'Nenhuma disciplina pendente foi aprovada nas inscrições selecionadas.';
 
             return $redirect->withErrors([
@@ -416,17 +419,17 @@ class InscricaoAdminController extends Controller
         }
 
         $mensagem = $inscricoesAtualizadas === 1
-            ? '1 inscrição aprovada pela secretaria'
-            : "{$inscricoesAtualizadas} inscrições aprovadas pela secretaria";
+            ? '1 inscrição teve disciplinas aprovadas pela secretaria'
+            : "{$inscricoesAtualizadas} inscrições tiveram disciplinas aprovadas pela secretaria";
 
         $mensagem .= " ({$disciplinasAprovadas} disciplina(s) no total).";
 
         if ($semAlteracao > 0) {
-            $mensagem .= " {$semAlteracao} inscrição(ões) selecionada(s) já estavam totalmente aprovadas.";
+            $mensagem .= " {$semAlteracao} inscrição(ões) selecionada(s) não tinham disciplinas liberadas para aprovação.";
         }
 
-        if ($bloqueadasPorPagamento > 0) {
-            $mensagem .= " {$bloqueadasPorPagamento} inscrição(ões) ignorada(s) por pagamento ou isenção pendente.";
+        if ($disciplinasBloqueadasPorPagamento > 0) {
+            $mensagem .= " {$disciplinasBloqueadasPorPagamento} disciplina(s) mantida(s) pendente(s) por pagamento ou isenção em aberto.";
         }
 
         $idsNaoEncontrados = count($ids) - $inscricoes->count();
@@ -447,15 +450,44 @@ class InscricaoAdminController extends Controller
                 ->withErrors(['aprovacao' => 'A inscrição ainda não foi concluída pelo candidato.']);
         }
 
-        if ($inscricao->temPagamentoEmAberto()) {
+        $slot = $request->string('disciplina')->toString();
+        $grupo = $request->string('grupo')->toString();
+
+        if ($grupo !== '') {
+            if ($inscricao->disciplinasParaAprovacaoSecretariaNoGrupo($grupo) === []) {
+                return redirect()
+                    ->route('inscricoes.show', $inscricao)
+                    ->withErrors(['aprovacao' => 'Não há disciplinas neste bloco.']);
+            }
+
+            if ($inscricao->temPagamentoEmAbertoNoGrupo($grupo)) {
+                return redirect()
+                    ->route('inscricoes.show', $inscricao)
+                    ->withErrors(['aprovacao' => 'Não é possível aprovar este bloco enquanto houver pagamento ou isenção pendente.']);
+            }
+
+            $aprovadas = $inscricao->aprovarDisciplinasPelaSecretariaNoGrupo($grupo);
+
+            if ($aprovadas === 0) {
+                return redirect()
+                    ->route('inscricoes.show', $inscricao)
+                    ->with('info', 'Todas as disciplinas deste bloco já estão aprovadas pela secretaria.');
+            }
+
+            $descricaoGrupo = $grupo === Inscricao::GRUPO_DISCIPLINAS_COM_TAXA ? 'com taxa' : 'sem taxa';
+
             return redirect()
                 ->route('inscricoes.show', $inscricao)
-                ->withErrors(['aprovacao' => 'Não é possível aprovar a inscrição enquanto houver pagamento ou isenção pendente.']);
+                ->with('success', "{$aprovadas} disciplina(s) {$descricaoGrupo} aprovada(s) pela secretaria.");
         }
 
-        $slot = $request->string('disciplina')->toString();
-
         if ($slot === '') {
+            if ($inscricao->temPagamentoEmAbertoNoGrupo(Inscricao::GRUPO_DISCIPLINAS_COM_TAXA)) {
+                return redirect()
+                    ->route('inscricoes.show', $inscricao)
+                    ->withErrors(['aprovacao' => 'Não é possível aprovar a inscrição enquanto houver pagamento ou isenção pendente.']);
+            }
+
             if ($inscricao->resumoAprovacaoSecretaria() === ResumoAprovacaoInscricao::Aprovada) {
                 return redirect()
                     ->route('inscricoes.show', $inscricao)
@@ -480,6 +512,12 @@ class InscricaoAdminController extends Controller
             return redirect()
                 ->route('inscricoes.show', $inscricao)
                 ->withErrors(['aprovacao' => 'Esta disciplina não está vinculada à inscrição.']);
+        }
+
+        if ($inscricao->pagamentoEmAbertoNoSlot($slot)) {
+            return redirect()
+                ->route('inscricoes.show', $inscricao)
+                ->withErrors(['aprovacao' => 'Não é possível aprovar esta disciplina enquanto seu pagamento ou isenção estiver pendente.']);
         }
 
         if ($inscricao->aprovacaoSecretariaParaSlot($slot) === AprovacaoSecretariaDisciplina::Aprovado) {

@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Enums\AprovacaoSecretariaDisciplina;
 use App\Enums\InscricaoStatus;
+use App\Enums\PagamentoDisciplinaStatus;
+use App\Models\DisciplinaOfertada;
 use App\Models\Inscricao;
 use App\Models\Periodo;
 use App\Models\User;
@@ -293,7 +295,7 @@ class InscricaoAprovacaoSecretariaTest extends TestCase
     }
 
     #[Test]
-    public function show_page_displays_approve_button_with_discipline_code(): void
+    public function show_page_displays_block_and_individual_approve_buttons(): void
     {
         $admin = User::factory()->create();
         $admin->assignRole('Admin');
@@ -309,8 +311,39 @@ class InscricaoAprovacaoSecretariaTest extends TestCase
             ->get(route('inscricoes.show', $inscricao))
             ->assertOk()
             ->assertSee('Aprovação pela Secretaria (1ª etapa)')
-            ->assertSee('Aprovar inscrição', false)
+            ->assertSee('Disciplinas sem taxa')
+            ->assertSee('Disciplinas com taxa')
+            ->assertSee('Aprovar todas sem taxa', false)
+            ->assertSee('Aprovar '.$codigo, false)
             ->assertSee('Reprovar inscrição', false);
+    }
+
+    #[Test]
+    public function mixed_inscricao_disables_only_paid_block_approval_controls(): void
+    {
+        $secretario = User::factory()->create();
+        $secretario->assignRole('Secretario');
+        $inscricao = $this->criarInscricaoComDisciplinasETaxas(['MAT', 'MAC']);
+
+        $response = $this->actingAs($secretario)
+            ->get(route('inscricoes.show', $inscricao))
+            ->assertOk()
+            ->assertSee('Aprovar todas sem taxa', false)
+            ->assertSee('Aprovar todas com taxa', false);
+
+        $dom = new \DOMDocument;
+        libxml_use_internal_errors(true);
+        $dom->loadHTML($response->getContent());
+        libxml_clear_errors();
+        $xpath = new \DOMXPath($dom);
+
+        $botaoSemTaxa = $xpath->query('//section[@data-grupo="sem_taxa"]//button[contains(., "Aprovar todas sem taxa")]')->item(0);
+        $botaoComTaxa = $xpath->query('//section[@data-grupo="com_taxa"]//button[contains(., "Aprovar todas com taxa")]')->item(0);
+
+        $this->assertInstanceOf(\DOMElement::class, $botaoSemTaxa);
+        $this->assertInstanceOf(\DOMElement::class, $botaoComTaxa);
+        $this->assertFalse($botaoSemTaxa->hasAttribute('disabled'));
+        $this->assertTrue($botaoComTaxa->hasAttribute('disabled'));
     }
 
     #[Test]
@@ -390,6 +423,139 @@ class InscricaoAprovacaoSecretariaTest extends TestCase
             ->get(route('inscricoes.index'))
             ->assertOk()
             ->assertSee('Aprovar selecionadas', false);
+    }
+
+    #[Test]
+    public function secretario_can_approve_all_non_paid_disciplines_while_paid_block_is_pending(): void
+    {
+        $secretario = User::factory()->create();
+        $secretario->assignRole('Secretario');
+        $inscricao = $this->criarInscricaoComDisciplinasETaxas(['MAT', 'MAP', 'MAC']);
+
+        $this->actingAs($secretario)
+            ->post(route('inscricoes.aprovar-secretaria', $inscricao), [
+                'grupo' => Inscricao::GRUPO_DISCIPLINAS_SEM_TAXA,
+            ])
+            ->assertRedirect(route('inscricoes.show', $inscricao))
+            ->assertSessionHas('success', '2 disciplina(s) sem taxa aprovada(s) pela secretaria.');
+
+        $inscricao->refresh();
+        $this->assertSame(AprovacaoSecretariaDisciplina::Aprovado, $inscricao->aprovacao_obrigatoria_secretaria);
+        $this->assertSame(AprovacaoSecretariaDisciplina::Aprovado, $inscricao->aprovacao_opcional_1_secretaria);
+        $this->assertNull($inscricao->aprovacao_opcional_2_secretaria);
+    }
+
+    #[Test]
+    public function secretario_can_approve_individual_non_paid_discipline_while_other_discipline_is_unpaid(): void
+    {
+        $secretario = User::factory()->create();
+        $secretario->assignRole('Secretario');
+        $inscricao = $this->criarInscricaoComDisciplinasETaxas(['MAT', 'MAC']);
+
+        $this->actingAs($secretario)
+            ->post(route('inscricoes.aprovar-secretaria', $inscricao), [
+                'disciplina' => 'obrigatoria',
+            ])
+            ->assertRedirect(route('inscricoes.show', $inscricao))
+            ->assertSessionHas('success');
+
+        $inscricao->refresh();
+        $this->assertSame(AprovacaoSecretariaDisciplina::Aprovado, $inscricao->aprovacao_obrigatoria_secretaria);
+        $this->assertNull($inscricao->aprovacao_opcional_1_secretaria);
+    }
+
+    #[Test]
+    public function secretario_cannot_approve_paid_block_or_discipline_while_payment_is_pending(): void
+    {
+        $secretario = User::factory()->create();
+        $secretario->assignRole('Secretario');
+        $inscricao = $this->criarInscricaoComDisciplinasETaxas(['MAT', 'MAC', 'MAE']);
+
+        $this->actingAs($secretario)
+            ->post(route('inscricoes.aprovar-secretaria', $inscricao), [
+                'grupo' => Inscricao::GRUPO_DISCIPLINAS_COM_TAXA,
+            ])
+            ->assertSessionHasErrors('aprovacao');
+
+        $this->actingAs($secretario)
+            ->post(route('inscricoes.aprovar-secretaria', $inscricao), [
+                'disciplina' => 'opcional_1',
+            ])
+            ->assertSessionHasErrors('aprovacao');
+
+        $inscricao->refresh();
+        $this->assertNull($inscricao->aprovacao_obrigatoria_secretaria);
+        $this->assertNull($inscricao->aprovacao_opcional_1_secretaria);
+        $this->assertNull($inscricao->aprovacao_opcional_2_secretaria);
+    }
+
+    #[Test]
+    public function secretario_can_approve_all_paid_disciplines_after_payment_is_settled(): void
+    {
+        $secretario = User::factory()->create();
+        $secretario->assignRole('Secretario');
+        $inscricao = $this->criarInscricaoComDisciplinasETaxas(
+            ['MAT', 'MAC', 'MAE'],
+            PagamentoDisciplinaStatus::Pago->value
+        );
+
+        $this->actingAs($secretario)
+            ->post(route('inscricoes.aprovar-secretaria', $inscricao), [
+                'grupo' => Inscricao::GRUPO_DISCIPLINAS_COM_TAXA,
+            ])
+            ->assertRedirect(route('inscricoes.show', $inscricao))
+            ->assertSessionHas('success', '2 disciplina(s) com taxa aprovada(s) pela secretaria.');
+
+        $inscricao->refresh();
+        $this->assertNull($inscricao->aprovacao_obrigatoria_secretaria);
+        $this->assertSame(AprovacaoSecretariaDisciplina::Aprovado, $inscricao->aprovacao_opcional_1_secretaria);
+        $this->assertSame(AprovacaoSecretariaDisciplina::Aprovado, $inscricao->aprovacao_opcional_2_secretaria);
+    }
+
+    #[Test]
+    public function paid_block_waits_for_exemption_without_blocking_non_paid_block(): void
+    {
+        $secretario = User::factory()->create();
+        $secretario->assignRole('Secretario');
+        $inscricao = $this->criarInscricaoComDisciplinasETaxas(
+            ['MAT', 'MAC'],
+            PagamentoDisciplinaStatus::AguardandoIsencao->value
+        );
+
+        $this->actingAs($secretario)
+            ->post(route('inscricoes.aprovar-secretaria', $inscricao), [
+                'grupo' => Inscricao::GRUPO_DISCIPLINAS_SEM_TAXA,
+            ])
+            ->assertSessionHas('success');
+
+        $this->actingAs($secretario)
+            ->post(route('inscricoes.aprovar-secretaria', $inscricao), [
+                'grupo' => Inscricao::GRUPO_DISCIPLINAS_COM_TAXA,
+            ])
+            ->assertSessionHasErrors('aprovacao');
+
+        $inscricao->refresh();
+        $this->assertSame(AprovacaoSecretariaDisciplina::Aprovado, $inscricao->aprovacao_obrigatoria_secretaria);
+        $this->assertNull($inscricao->aprovacao_opcional_1_secretaria);
+    }
+
+    #[Test]
+    public function bulk_approve_processes_only_liberated_disciplines_in_mixed_inscricao(): void
+    {
+        $secretario = User::factory()->create();
+        $secretario->assignRole('Secretario');
+        $inscricao = $this->criarInscricaoComDisciplinasETaxas(['MAT', 'MAC']);
+
+        $this->actingAs($secretario)
+            ->post(route('inscricoes.aprovar-bloco-secretaria'), [
+                'inscricoes' => [$inscricao->id],
+            ])
+            ->assertRedirect(route('inscricoes.index'))
+            ->assertSessionHas('success');
+
+        $inscricao->refresh();
+        $this->assertSame(AprovacaoSecretariaDisciplina::Aprovado, $inscricao->aprovacao_obrigatoria_secretaria);
+        $this->assertNull($inscricao->aprovacao_opcional_1_secretaria);
     }
 
     #[Test]
@@ -734,5 +900,43 @@ class InscricaoAprovacaoSecretariaTest extends TestCase
         $inscricao->refresh();
         $this->assertNull($inscricao->justificativa_reprovacao_secretaria);
         $this->assertSame(InscricaoStatus::ReprovadoSecretaria, $inscricao->status);
+    }
+
+    /**
+     * @param  list<string>  $departamentos
+     */
+    private function criarInscricaoComDisciplinasETaxas(
+        array $departamentos,
+        string $statusPagamento = PagamentoDisciplinaStatus::Pendente->value,
+    ): Inscricao {
+        $periodo = Periodo::factory()->create();
+        $disciplinas = [];
+        $pagamentos = [];
+
+        foreach ($departamentos as $indice => $departamento) {
+            $slot = Inscricao::SLOTS_DISCIPLINA[$indice];
+            $disciplina = DisciplinaOfertada::factory()->create([
+                'periodo_id' => $periodo->id,
+                'departamento' => $departamento,
+            ]);
+            $disciplinas[$slot] = $disciplina;
+
+            if (Inscricao::departamentoRequerPagamento($disciplina)) {
+                $pagamentos[$slot] = $statusPagamento;
+            }
+        }
+
+        return Inscricao::factory()->concluida()->create([
+            'periodo_id' => $periodo->id,
+            'aluno_usp' => false,
+            'dados_etapa_2' => ['formado_graduacao_usp' => 'nao'],
+            'disciplina_obrigatoria_id' => $disciplinas['obrigatoria']->id,
+            'justificativa_disciplina_obrigatoria' => 'Justificativa da obrigatória.',
+            'disciplina_opcional_1_id' => ($disciplinas['opcional_1'] ?? null)?->id,
+            'justificativa_disciplina_opcional_1' => isset($disciplinas['opcional_1']) ? 'Justificativa da opcional 1.' : null,
+            'disciplina_opcional_2_id' => ($disciplinas['opcional_2'] ?? null)?->id,
+            'justificativa_disciplina_opcional_2' => isset($disciplinas['opcional_2']) ? 'Justificativa da opcional 2.' : null,
+            'pagamentos_disciplinas' => $pagamentos === [] ? null : $pagamentos,
+        ]);
     }
 }

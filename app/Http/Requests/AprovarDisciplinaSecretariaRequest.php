@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Inscricao;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -19,6 +20,11 @@ class AprovarDisciplinaSecretariaRequest extends FormRequest
     {
         return [
             'disciplina' => ['nullable', 'string', Rule::in(['obrigatoria', 'opcional_1', 'opcional_2'])],
+            'grupo' => [
+                'nullable',
+                'string',
+                Rule::in([Inscricao::GRUPO_DISCIPLINAS_SEM_TAXA, Inscricao::GRUPO_DISCIPLINAS_COM_TAXA]),
+            ],
         ];
     }
 }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\AprovacaoProfessorDisciplina;
 use App\Enums\AprovacaoSecretariaDisciplina;
 use App\Enums\ResumoAprovacaoInscricao;
+use App\Enums\ResumoPagamentoInscricao;
 use App\Http\Controllers\Concerns\DownloadsInscricaoPdf;
 use App\Http\Requests\AprovarDisciplinaSecretariaRequest;
 use App\Http\Requests\AprovarInscricoesEmBlocoSecretariaRequest;
@@ -31,9 +32,15 @@ class InscricaoAdminController extends Controller
         $disciplinaId = $request->integer('disciplina_id');
         $filtroAprovacao = $request->string('aprovacao')->toString();
         $filtroPagamento = match ($request->string('pagamento')->toString()) {
-            'pendente' => 'nao_pago',
-            'pago', 'nao_aplicavel' => 'demais',
-            default => $request->string('pagamento')->toString(),
+            'pendente', 'nao_pago' => 'nao_pago',
+            'em_aberto' => 'em_aberto',
+            'pago' => 'pago',
+            'isento' => 'isento',
+            'aguardando_isencao' => 'aguardando_isencao',
+            'pago_ou_isento' => 'pago_ou_isento',
+            'nao_aplicavel' => 'nao_aplicavel',
+            'demais' => 'demais',
+            default => '',
         };
 
         $periodoAtivo = Periodo::ativoParaInscricoes();
@@ -82,7 +89,13 @@ class InscricaoAdminController extends Controller
         };
 
         match ($filtroPagamento) {
-            'nao_pago' => $query->comPagamentoPendente(),
+            'em_aberto' => $query->comPagamentoEmAberto(),
+            'nao_pago' => $query->filtrarResumoPagamento(ResumoPagamentoInscricao::NaoPago),
+            'pago' => $query->filtrarResumoPagamento(ResumoPagamentoInscricao::Pago),
+            'isento' => $query->filtrarResumoPagamento(ResumoPagamentoInscricao::Isento),
+            'aguardando_isencao' => $query->filtrarResumoPagamento(ResumoPagamentoInscricao::AguardandoIsencao),
+            'pago_ou_isento' => $query->filtrarResumoPagamento(ResumoPagamentoInscricao::PagoOuIsento),
+            'nao_aplicavel' => $query->semPagamentoAplicavel(),
             'demais' => $query->comPagamentoPagoOuNaoAplicavel(),
             default => null,
         };

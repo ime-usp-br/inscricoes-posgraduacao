@@ -164,6 +164,30 @@ class InscricaoShowLayoutTest extends TestCase
         $this->assertStringContainsString('Opcional 2', $opcional2->textContent);
         $this->assertStringContainsString('Justificativa da segunda opcional.', $opcional2->textContent);
         $this->assertStringContainsString('Aguardando isenção', $opcional2->textContent);
+
+        $badgePago = $xpath->query('//span[@data-pagamento-slot="obrigatoria"]')->item(0);
+        $badgeIsento = $xpath->query('//span[@data-pagamento-slot="opcional_1"]')->item(0);
+        $badgeAguardando = $xpath->query('//span[@data-pagamento-slot="opcional_2"]')->item(0);
+
+        $this->assertInstanceOf(\DOMElement::class, $badgePago);
+        $this->assertInstanceOf(\DOMElement::class, $badgeIsento);
+        $this->assertInstanceOf(\DOMElement::class, $badgeAguardando);
+        $this->assertSame('Pago', trim($badgePago->textContent));
+        $this->assertSame('Isento', trim($badgeIsento->textContent));
+        $this->assertSame('Aguardando isenção', trim($badgeAguardando->textContent));
+        $this->assertStringContainsString('bg-green-100', $badgePago->getAttribute('class'));
+        $this->assertStringContainsString('bg-emerald-100', $badgeIsento->getAttribute('class'));
+        $this->assertStringContainsString('bg-blue-100', $badgeAguardando->getAttribute('class'));
+
+        $linhaPagamento = $xpath->query('//article[@data-slot="obrigatoria"]//dt[normalize-space(.)="Pagamento:"]/parent::div')->item(0);
+        $linhaSecretaria = $xpath->query('//article[@data-slot="obrigatoria"]//dt[normalize-space(.)="Secretaria:"]/parent::div')->item(0);
+
+        $this->assertInstanceOf(\DOMElement::class, $linhaPagamento);
+        $this->assertInstanceOf(\DOMElement::class, $linhaSecretaria);
+        $this->assertStringContainsString('items-center', $linhaPagamento->getAttribute('class'));
+        $this->assertStringContainsString('justify-between', $linhaPagamento->getAttribute('class'));
+        $this->assertStringContainsString('items-center', $linhaSecretaria->getAttribute('class'));
+        $this->assertStringContainsString('justify-between', $linhaSecretaria->getAttribute('class'));
     }
 
     private function xpathForHtml(string $html): \DOMXPath

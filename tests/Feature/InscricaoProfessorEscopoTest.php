@@ -153,6 +153,70 @@ class InscricaoProfessorEscopoTest extends TestCase
     }
 
     #[Test]
+    public function lista_e_show_concordam_quando_o_codpes_do_usuario_diverge_do_disciplina(): void
+    {
+        $this->professorA->update(['codpes' => 11111]);
+        $this->disciplinaA->update(['professor_codpes' => 22222]);
+        $inscricao = $this->criarInscricao('Candidato Alfa', obrigatoria: $this->disciplinaA);
+
+        // A regra de vínculo é a mesma na listagem (SQL) e no detalhe (PHP):
+        // com codpes nos dois lados, o número prevalece sobre o e-mail.
+        $this->actingAs($this->professorA)
+            ->get(route('professor.inscricoes.index'))
+            ->assertOk()
+            ->assertDontSee($inscricao->nome_completo);
+
+        $this->actingAs($this->professorA)
+            ->get(route('professor.inscricoes.show', $inscricao))
+            ->assertNotFound();
+    }
+
+    #[Test]
+    public function lista_e_show_concordam_quando_o_codpes_coincide_com_email_diferente(): void
+    {
+        $this->professorA->update(['codpes' => 11111]);
+        $this->disciplinaA->update([
+            'professor_codpes' => 11111,
+            'professor_email' => 'outro.alias@ime.usp.br',
+        ]);
+        $inscricao = $this->criarInscricao('Candidato Alfa', obrigatoria: $this->disciplinaA);
+
+        $this->actingAs($this->professorA)
+            ->get(route('professor.inscricoes.index'))
+            ->assertOk()
+            ->assertSee($inscricao->nome_completo);
+
+        $this->actingAs($this->professorA)
+            ->get(route('professor.inscricoes.show', $inscricao))
+            ->assertOk();
+    }
+
+    #[Test]
+    public function filtro_por_disciplina_exige_aprovacao_da_secretaria_no_slot(): void
+    {
+        $disciplinaGama = $this->criarDisciplina('0303', 'Disciplina Gama', $this->professorA->email);
+        $inscricao = $this->criarInscricao(
+            'Candidato Alfa',
+            obrigatoria: $this->disciplinaA,
+            opcional1: $disciplinaGama,
+        );
+        $inscricao->update(['aprovacao_opcional_1_secretaria' => null]);
+
+        $this->actingAs($this->professorA)
+            ->get(route('professor.inscricoes.index', ['disciplina_id' => $this->disciplinaA->id]))
+            ->assertOk()
+            ->assertSee($inscricao->nome_completo);
+
+        // A disciplina está no dropdown do professor, mas o slot ainda não foi
+        // aprovado pela Secretaria: a listagem filtrada não deve exibir a inscrição.
+        $this->actingAs($this->professorA)
+            ->get(route('professor.inscricoes.index', ['disciplina_id' => $disciplinaGama->id]))
+            ->assertOk()
+            ->assertSee('Disciplina Gama')
+            ->assertDontSee($inscricao->nome_completo);
+    }
+
+    #[Test]
     public function email_do_professor_e_comparado_sem_diferenciar_maiusculas_nem_espacos(): void
     {
         $this->disciplinaA->update(['professor_email' => '  PROF.A@IME.USP.BR ']);

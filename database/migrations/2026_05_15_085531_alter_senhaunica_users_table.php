@@ -29,6 +29,6 @@ return new class extends Migration
     public function down()
     {
         // Não vamos remover as colunas para preservar os dados
-        //$table->dropColumn('local');
+        // $table->dropColumn('local');
     }
 };

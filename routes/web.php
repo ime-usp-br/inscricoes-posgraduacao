@@ -59,8 +59,12 @@ Route::middleware(['auth', 'verified', 'role.any:Admin,Secretario'])->group(func
         ->name('periodo.confirmar');
     Route::post('/periodo/salvar', [PeriodoController::class, 'salvar'])
         ->name('periodo.salvar');
+    Route::post('/periodo/{periodo}/sincronizar', [PeriodoController::class, 'sincronizar'])
+        ->name('periodo.sincronizar');
 
     Route::resource('disciplina-ofertada', DisciplinaOfertadaController::class);
+    Route::post('/disciplina-ofertada/{disciplina_ofertada}/atribuir-docente', [DisciplinaOfertadaController::class, 'atribuirDocente'])
+        ->name('disciplina-ofertada.atribuir-docente');
 
     Route::get('/inscricoes', [InscricaoAdminController::class, 'index'])->name('inscricoes.index');
     Route::get('/inscricoes/relatorio', [InscricaoAdminController::class, 'relatorio'])

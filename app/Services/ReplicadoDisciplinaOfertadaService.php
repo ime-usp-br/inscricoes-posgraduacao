@@ -2,38 +2,83 @@
 
 namespace App\Services;
 
+use App\Enums\OrigemAtribuicaoDocente;
 use App\Exceptions\ReplicadoServiceException;
 use App\Models\DisciplinaOfertada;
 use App\Models\Periodo;
 use Carbon\Carbon;
+use Closure;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
+use Stringable;
 use Throwable;
 use Uspdev\Replicado\DB as ReplicadoDB;
 
+/**
+ * @phpstan-type DisciplinaPublica array{sgldis: string, departamento: string, codigo: string, nome: string}
+ * @phpstan-type OferecimentoReplicado array{disciplina: DisciplinaPublica, numseqdis: int, numofe: int}
+ *
+ * @phpstan-import-type CandidatoMinistrante from ReplicadoDocenteService
+ *
+ * @phpstan-type ResumoImportacao array{atribuidas: int, multiplos_ministrantes: int, sem_ministrantes: int, sem_email: int, manuais_preservadas: int, sincronizacao_falhou: bool}
+ */
 class ReplicadoDisciplinaOfertadaService
 {
     /** @var list<string> */
     public const DEPARTAMENTOS_REPLICADO = ['MAT', 'MAC', 'MAP', 'MAE', 'MPM'];
 
+    /** @var Closure(string): mixed */
+    private readonly Closure $fetchAll;
+
+    private readonly ReplicadoDocenteService $docentes;
+
+    /** @var ResumoImportacao */
+    private array $resumoUltimaImportacao = [
+        'atribuidas' => 0,
+        'multiplos_ministrantes' => 0,
+        'sem_ministrantes' => 0,
+        'sem_email' => 0,
+        'manuais_preservadas' => 0,
+        'sincronizacao_falhou' => false,
+    ];
+
     /**
-     * @return list<array{sgldis: string, departamento: string, codigo: string, nome: string}>
+     * @param  (Closure(string): mixed)|null  $fetchAll
+     */
+    public function __construct(?Closure $fetchAll = null, ?ReplicadoDocenteService $docentes = null)
+    {
+        $this->fetchAll = $fetchAll ?? static fn (string $sql): mixed => ReplicadoDB::fetchAll($sql);
+        $this->docentes = $docentes ?? new ReplicadoDocenteService;
+    }
+
+    /**
+     * @return list<DisciplinaPublica>
      */
     public function listarParaPeriodo(string $dataInicioInscricao): array
     {
         $linhas = $this->buscarNoReplicado($dataInicioInscricao);
-        $disciplinas = [];
+
+        /** @var array<string, OferecimentoReplicado> $oferecimentos */
+        $oferecimentos = [];
 
         foreach ($linhas as $linha) {
-            $parsed = $this->parseLinhaReplicado($linha);
-            if ($parsed === null) {
+            $oferecimento = $this->parseLinhaReplicado($linha);
+            if ($oferecimento === null) {
                 continue;
             }
 
-            $disciplinas[$parsed['sgldis']] = $parsed;
+            $sgldis = $oferecimento['disciplina']['sgldis'];
+            $oferecimentoAtual = $oferecimentos[$sgldis] ?? null;
+
+            if ($this->deveSubstituirOferecimento($oferecimento, $oferecimentoAtual)) {
+                $oferecimentos[$sgldis] = $oferecimento;
+            }
         }
 
-        $resultado = array_values($disciplinas);
+        $resultado = array_map(
+            static fn (array $oferecimento): array => $oferecimento['disciplina'],
+            array_values($oferecimentos),
+        );
         usort($resultado, fn (array $a, array $b): int => strcmp($a['sgldis'], $b['sgldis']));
 
         return $resultado;
@@ -41,27 +86,79 @@ class ReplicadoDisciplinaOfertadaService
 
     public function importarParaPeriodo(Periodo $periodo, string $dataInicioInscricao): int
     {
+        $this->resumoUltimaImportacao = $this->resumoImportacaoVazio();
         $disciplinas = $this->listarParaPeriodo($dataInicioInscricao);
+        $sincronizacaoConcluida = true;
+
+        try {
+            $ministrantesPorDisciplina = $this->docentes->listarMinistrantesParaPeriodo($dataInicioInscricao);
+        } catch (ReplicadoServiceException $exception) {
+            $ministrantesPorDisciplina = [];
+            $sincronizacaoConcluida = false;
+            $this->resumoUltimaImportacao['sincronizacao_falhou'] = true;
+
+            Log::warning('Disciplinas importadas sem sincronizar os ministrantes.', [
+                'periodo_id' => $periodo->id,
+                'message' => $exception->getMessage(),
+            ]);
+        }
+
         $importadas = 0;
 
         foreach ($disciplinas as $disciplina) {
-            DisciplinaOfertada::query()->updateOrCreate(
-                [
-                    'periodo_id' => $periodo->id,
-                    'departamento' => $disciplina['departamento'],
-                    'codigo' => $disciplina['codigo'],
-                ],
-                [
-                    // Não sobrescrever professor_nome/professor_email: são preenchidos pela
-                    // secretaria e definem quem pode avaliar a disciplina.
-                    'nome' => $disciplina['nome'],
-                ],
-            );
+            $registro = DisciplinaOfertada::query()->firstOrNew([
+                'periodo_id' => $periodo->id,
+                'departamento' => $disciplina['departamento'],
+                'codigo' => $disciplina['codigo'],
+            ]);
+            $registro->nome = $disciplina['nome'];
 
+            if ($sincronizacaoConcluida) {
+                $candidatos = $ministrantesPorDisciplina[$disciplina['sgldis']] ?? [];
+                $registro->ministrantes_replicado = $candidatos;
+                $registro->docentes_sincronizados_em = now();
+
+                if ($this->temAtribuicaoManual($registro)) {
+                    $registro->professor_atribuicao_origem = OrigemAtribuicaoDocente::Manual;
+                    $this->resumoUltimaImportacao['manuais_preservadas']++;
+                } elseif (count($candidatos) === 1) {
+                    $candidato = $candidatos[0];
+                    $email = $this->docentes->resolverEmailDocente($candidato);
+
+                    $registro->professor_codpes = $candidato['codpes'];
+                    $registro->professor_nome = $candidato['nome'];
+                    $registro->professor_email = $email;
+                    $registro->professor_atribuicao_origem = OrigemAtribuicaoDocente::Replicado;
+
+                    $this->resumoUltimaImportacao['atribuidas']++;
+
+                    if ($email === null) {
+                        $this->resumoUltimaImportacao['sem_email']++;
+                    }
+                } else {
+                    $this->limparAtribuicaoReplicado($registro);
+
+                    if ($candidatos === []) {
+                        $this->resumoUltimaImportacao['sem_ministrantes']++;
+                    } else {
+                        $this->resumoUltimaImportacao['multiplos_ministrantes']++;
+                    }
+                }
+            }
+
+            $registro->save();
             $importadas++;
         }
 
         return $importadas;
+    }
+
+    /**
+     * @return ResumoImportacao
+     */
+    public function resumoUltimaImportacao(): array
+    {
+        return $this->resumoUltimaImportacao;
     }
 
     /**
@@ -104,7 +201,7 @@ class ReplicadoDisciplinaOfertadaService
     }
 
     /**
-     * @return list<array<string, mixed>>
+     * @return list<array{sgldis: mixed, numseqdis: mixed, numofe: mixed, nomdis: mixed}>
      */
     private function buscarNoReplicado(string $dataInicioInscricao): array
     {
@@ -112,9 +209,11 @@ class ReplicadoDisciplinaOfertadaService
 
         // Literal entre aspas: o uspdev/replicado faz bind por :chave e não substitui "?" corretamente.
         $sql = "
-            SELECT DISTINCT o.sgldis, d.nomdis
+            SELECT DISTINCT o.sgldis, o.numseqdis, o.numofe, d.nomdis
             FROM OFERECIMENTO o
-            INNER JOIN DISCIPLINA d ON d.sgldis = o.sgldis
+            INNER JOIN DISCIPLINA d
+                ON d.sgldis = o.sgldis
+                AND d.numseqdis = o.numseqdis
             WHERE o.dtainiofe > '{$dataSql}'
               AND (
                 o.sgldis LIKE 'MAC%'
@@ -123,11 +222,11 @@ class ReplicadoDisciplinaOfertadaService
                 OR o.sgldis LIKE 'MAP%'
                 OR o.sgldis LIKE 'MPM%'
               )
-            ORDER BY o.sgldis
+            ORDER BY o.sgldis, o.numseqdis DESC, o.numofe DESC, d.nomdis
         ";
 
         try {
-            $resultado = ReplicadoDB::fetchAll($sql);
+            $resultado = ($this->fetchAll)($sql);
         } catch (Throwable $exception) {
             Log::error('Erro ao consultar disciplinas no Replicado.', [
                 'data_inicio' => $dataInicioInscricao,
@@ -143,19 +242,37 @@ class ReplicadoDisciplinaOfertadaService
         }
 
         if (! is_array($resultado)) {
+            Log::warning('Resultado inválido ao consultar disciplinas no Replicado.');
+
             return [];
         }
 
-        return $resultado;
+        $linhas = [];
+        foreach ($resultado as $linha) {
+            if (! is_array($linha)) {
+                Log::warning('Linha inválida ignorada na consulta de disciplinas do Replicado.');
+
+                continue;
+            }
+
+            $linhas[] = [
+                'sgldis' => $linha['sgldis'] ?? null,
+                'numseqdis' => $linha['numseqdis'] ?? null,
+                'numofe' => $linha['numofe'] ?? null,
+                'nomdis' => $linha['nomdis'] ?? null,
+            ];
+        }
+
+        return $linhas;
     }
 
     /**
      * @param  array<string, mixed>  $linha
-     * @return array{sgldis: string, departamento: string, codigo: string, nome: string}|null
+     * @return OferecimentoReplicado|null
      */
     private function parseLinhaReplicado(array $linha): ?array
     {
-        $sgldis = isset($linha['sgldis']) ? (string) $linha['sgldis'] : '';
+        $sgldis = $this->normalizarCampoReplicado($linha['sgldis'] ?? null);
         $parsed = $this->parseSgldis($sgldis);
 
         if ($parsed === null) {
@@ -164,16 +281,117 @@ class ReplicadoDisciplinaOfertadaService
             return null;
         }
 
-        $nome = isset($linha['nomdis']) ? trim((string) $linha['nomdis']) : '';
+        $numseqdis = $this->normalizarInteiroPositivo($linha['numseqdis'] ?? null);
+        $numofe = $this->normalizarInteiroPositivo($linha['numofe'] ?? null);
+
+        if ($numseqdis === null || $numofe === null) {
+            Log::warning('Oferecimento inválido de disciplina ignorado no Replicado.', [
+                'sgldis' => $parsed['sgldis'],
+                'numseqdis' => $linha['numseqdis'] ?? null,
+                'numofe' => $linha['numofe'] ?? null,
+            ]);
+
+            return null;
+        }
+
+        $nome = trim($this->normalizarCampoReplicado($linha['nomdis'] ?? null));
         if ($nome === '') {
             $nome = $parsed['sgldis'];
         }
 
         return [
-            'sgldis' => $parsed['sgldis'],
-            'departamento' => $parsed['departamento'],
-            'codigo' => $parsed['codigo'],
-            'nome' => $nome,
+            'disciplina' => [
+                'sgldis' => $parsed['sgldis'],
+                'departamento' => $parsed['departamento'],
+                'codigo' => $parsed['codigo'],
+                'nome' => $nome,
+            ],
+            'numseqdis' => $numseqdis,
+            'numofe' => $numofe,
         ];
+    }
+
+    /**
+     * @param  OferecimentoReplicado  $novo
+     * @param  OferecimentoReplicado|null  $atual
+     */
+    private function deveSubstituirOferecimento(array $novo, ?array $atual): bool
+    {
+        if ($atual === null) {
+            return true;
+        }
+
+        if ($novo['numseqdis'] !== $atual['numseqdis']) {
+            return $novo['numseqdis'] > $atual['numseqdis'];
+        }
+
+        if ($novo['numofe'] !== $atual['numofe']) {
+            return $novo['numofe'] > $atual['numofe'];
+        }
+
+        return strcmp($novo['disciplina']['nome'], $atual['disciplina']['nome']) < 0;
+    }
+
+    private function temAtribuicaoManual(DisciplinaOfertada $registro): bool
+    {
+        if ($registro->professor_atribuicao_origem === OrigemAtribuicaoDocente::Manual) {
+            return true;
+        }
+
+        if ($registro->professor_atribuicao_origem === OrigemAtribuicaoDocente::Replicado) {
+            return false;
+        }
+
+        return $registro->professor_codpes !== null
+            || DisciplinaOfertada::normalizarEmail($registro->professor_email) !== null;
+    }
+
+    private function limparAtribuicaoReplicado(DisciplinaOfertada $registro): void
+    {
+        if ($this->temAtribuicaoManual($registro)) {
+            return;
+        }
+
+        $registro->professor_codpes = null;
+        $registro->professor_nome = null;
+        $registro->professor_email = null;
+        $registro->professor_atribuicao_origem = null;
+    }
+
+    /**
+     * @return ResumoImportacao
+     */
+    private function resumoImportacaoVazio(): array
+    {
+        return [
+            'atribuidas' => 0,
+            'multiplos_ministrantes' => 0,
+            'sem_ministrantes' => 0,
+            'sem_email' => 0,
+            'manuais_preservadas' => 0,
+            'sincronizacao_falhou' => false,
+        ];
+    }
+
+    private function normalizarInteiroPositivo(mixed $valor): ?int
+    {
+        if (is_int($valor)) {
+            return $valor > 0 ? $valor : null;
+        }
+
+        if (! is_string($valor)) {
+            return null;
+        }
+
+        $numero = filter_var(trim($valor), FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1],
+        ]);
+
+        return is_int($numero) ? $numero : null;
+    }
+
+    private function normalizarCampoReplicado(mixed $valor): string
+    {
+        return is_scalar($valor) || $valor instanceof Stringable ? (string) $valor : '';
     }
 }

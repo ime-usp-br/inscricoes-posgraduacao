@@ -70,6 +70,33 @@ class InscricaoShowLayoutTest extends TestCase
     }
 
     #[Test]
+    public function stage_one_uses_two_columns_and_avoids_breaking_email_unnecessarily(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('Admin');
+        $inscricao = Inscricao::factory()->concluida()->create([
+            'aluno_usp' => true,
+            'numero_usp' => '12345678',
+            'email' => 'candidato.com.nome.compeso@example.com',
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->get(route('inscricoes.show', $inscricao))
+            ->assertOk();
+
+        $xpath = $this->xpathForHtml($response->getContent());
+        $grade = $xpath->query('//dl[@aria-label="Identificação do candidato"]')->item(0);
+        $email = $xpath->query('//dl[@aria-label="Identificação do candidato"]//div[dt="E-mail"]/dd')->item(0);
+
+        $this->assertInstanceOf(\DOMElement::class, $grade);
+        $this->assertInstanceOf(\DOMElement::class, $email);
+        $this->assertStringContainsString('sm:grid-cols-2', $grade->getAttribute('class'));
+        $this->assertStringNotContainsString('lg:grid-cols-4', $grade->getAttribute('class'));
+        $this->assertStringContainsString('break-words', $email->getAttribute('class'));
+        $this->assertStringNotContainsString('break-all', $email->getAttribute('class'));
+    }
+
+    #[Test]
     public function secretaria_show_displays_summary_and_a_distinct_card_for_each_discipline(): void
     {
         $admin = User::factory()->create();

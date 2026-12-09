@@ -119,14 +119,14 @@
             <h3 class="text-lg font-semibold">Etapa 1 — Identificação</h3>
             <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">Dados principais do candidato.</p>
         </div>
-        <dl class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+        <dl aria-label="Identificação do candidato" class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
             <div class="rounded-lg bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
                 <dt class="font-medium text-gray-600 dark:text-gray-400">Nome completo</dt>
                 <dd class="mt-1 font-medium break-words">{{ $inscricao->nome_completo }}</dd>
             </div>
             <div class="rounded-lg bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
                 <dt class="font-medium text-gray-600 dark:text-gray-400">E-mail</dt>
-                <dd class="mt-1 font-medium break-all">{{ $inscricao->email }}</dd>
+                <dd class="mt-1 font-medium break-words">{{ $inscricao->email }}</dd>
             </div>
             <div class="rounded-lg bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
                 <dt class="font-medium text-gray-600 dark:text-gray-400">Aluno USP</dt>

@@ -57,12 +57,12 @@
                             <select name="aprovacao" class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-900 shadow-sm">
                                 <option value="">Todas</option>
                                 <optgroup label="Secretaria">
-                                    <option value="secretaria_pendente" @selected($filtroAprovacao === 'secretaria_pendente')>Pendente (secretaria)</option>
-                                    <option value="secretaria_aprovada" @selected($filtroAprovacao === 'secretaria_aprovada')>Aprovada pela secretaria</option>
-                                    <option value="secretaria_reprovada" @selected($filtroAprovacao === 'secretaria_reprovada')>Reprovada pela secretaria</option>
+                                    <option value="secretaria_pendente" @selected($filtroAprovacao === 'secretaria_pendente')>Com pendências na Secretaria</option>
+                                    <option value="secretaria_aprovada" @selected($filtroAprovacao === 'secretaria_aprovada')>Aprovada pela Secretaria</option>
+                                    <option value="secretaria_reprovada" @selected($filtroAprovacao === 'secretaria_reprovada')>Reprovada pela Secretaria</option>
                                 </optgroup>
                                 <optgroup label="Professor">
-                                    <option value="professor_pendente" @selected($filtroAprovacao === 'professor_pendente')>Pendente (professor)</option>
+                                    <option value="professor_pendente" @selected($filtroAprovacao === 'professor_pendente')>Com pendências do professor</option>
                                     <option value="professor_aprovada" @selected($filtroAprovacao === 'professor_aprovada')>Aprovada pelo professor</option>
                                     <option value="professor_reprovada" @selected($filtroAprovacao === 'professor_reprovada')>Reprovada pelo professor</option>
                                 </optgroup>
@@ -72,8 +72,10 @@
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Pagamento</label>
                             <select name="pagamento" class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-900 shadow-sm">
                                 <option value="" @selected($filtroPagamento === '')>Todos</option>
-                                <option value="nao_pago" @selected($filtroPagamento === 'nao_pago')>Não pago</option>
-                                <option value="demais" @selected($filtroPagamento === 'demais')>Pagos e não aplicáveis</option>
+                                <option value="em_aberto" @selected($filtroPagamento === 'em_aberto')>Pagamento/isenção em aberto</option>
+                                <option value="aguardando_isencao" @selected($filtroPagamento === 'aguardando_isencao')>Aguardando isenção</option>
+                                <option value="quitado" @selected($filtroPagamento === 'quitado')>Quitado</option>
+                                <option value="nao_aplicavel" @selected($filtroPagamento === 'nao_aplicavel')>Não aplicável</option>
                             </select>
                         </div>
                         <div class="md:col-span-2 flex items-end">
@@ -82,6 +84,15 @@
                             </button>
                         </div>
                     </form>
+
+                    @if ($limparFiltros)
+                        <div class="flex justify-end">
+                            <a href="{{ route('inscricoes.index') }}"
+                               class="inline-flex items-center rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-1.5 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 transition">
+                                Limpar filtros
+                            </a>
+                        </div>
+                    @endif
 
                     @if (! $aguardandoSelecaoPeriodo)
                     <form

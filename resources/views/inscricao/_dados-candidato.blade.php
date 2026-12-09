@@ -246,7 +246,7 @@
 </div>
 
 @php
-    $disciplinasSelecionadas = [
+    $disciplinasSelecionadas = collect([
         [
             'rotulo' => 'Disciplina obrigatória',
             'slot' => 'obrigatoria',
@@ -265,74 +265,143 @@
             'disciplina' => $inscricao->disciplinaOpcional2,
             'justificativa' => $inscricao->justificativa_disciplina_opcional_2,
         ],
-    ];
-    $pagamentos = is_array($inscricao->pagamentos_disciplinas) ? $inscricao->pagamentos_disciplinas : [];
+    ])->filter(fn (array $item): bool => $item['disciplina'] !== null)->values();
 @endphp
 
 <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
-    <div class="p-6 lg:p-8 text-gray-900 dark:text-gray-100 space-y-4">
-        <h3 class="text-lg font-semibold border-b border-gray-200 dark:border-gray-600 pb-2">Período e disciplinas</h3>
-        <dl class="grid grid-cols-1 gap-3 text-sm">
-            <div>
+    <div class="p-6 lg:p-8 text-gray-900 dark:text-gray-100 space-y-6">
+        <div>
+            <h3 class="text-lg font-semibold">Resumo da inscrição</h3>
+            <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
+                Período, andamento e disciplinas selecionadas.
+            </p>
+        </div>
+
+        <dl class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
+            <div class="rounded-lg bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
+                <dt class="font-medium text-gray-600 dark:text-gray-400">Período</dt>
+                <dd class="mt-1 font-semibold">
+                    {{ $inscricao->periodo ? $inscricao->periodo->ano.'/'.$inscricao->periodo->semestre : '—' }}
+                </dd>
+            </div>
+            <div class="rounded-lg bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
+                <dt class="font-medium text-gray-600 dark:text-gray-400">Concluída em</dt>
+                <dd class="mt-1 font-semibold">{{ optional($inscricao->concluido_em)->format('d/m/Y H:i') ?? '—' }}</dd>
+            </div>
+            <div class="rounded-lg bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
                 <dt class="font-medium text-gray-600 dark:text-gray-400">Secretaria</dt>
-                <dd class="mt-1">
+                <dd class="mt-2">
                     <x-inscricao-resumo-etapa-badge :resumo="$inscricao->resumoAprovacaoSecretaria()" etapa="secretaria" />
                 </dd>
             </div>
-            <div>
+            <div class="rounded-lg bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
                 <dt class="font-medium text-gray-600 dark:text-gray-400">Professor</dt>
-                <dd class="mt-1">
+                <dd class="mt-2">
                     <x-inscricao-resumo-etapa-badge :resumo="$inscricao->resumoAprovacaoProfessor()" etapa="professor" />
                 </dd>
             </div>
-            <div>
-                <dt class="font-medium text-gray-600 dark:text-gray-400">Período</dt>
-                <dd>{{ $inscricao->periodo?->ano }}/{{ $inscricao->periodo?->semestre }}</dd>
-            </div>
-            @foreach ($disciplinasSelecionadas as $item)
-                @if ($item['disciplina'])
+        </dl>
+
+        @if ($inscricao->pix_valor !== null)
+            <section class="rounded-lg border border-gray-200 dark:border-gray-600 p-4" aria-labelledby="pagamento-pix-inscricao">
+                <h4 id="pagamento-pix-inscricao" class="text-sm font-semibold uppercase tracking-wide text-gray-700 dark:text-gray-300">
+                    Pagamento Pix
+                </h4>
+                <dl class="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
                     <div>
-                        <dt class="font-medium text-gray-600 dark:text-gray-400">{{ $item['rotulo'] }}</dt>
-                        <dd class="space-y-2">
-                            <div>{{ $item['disciplina']->codigo_completo }} — {{ $item['disciplina']->nome }}</div>
-                            <div>
-                                <span class="font-medium text-gray-600 dark:text-gray-400">Justificativa:</span>
-                                <p class="mt-1 whitespace-pre-line">{{ $item['justificativa'] ?: '—' }}</p>
-                            </div>
-                            @if (isset($pagamentos[$item['slot']]))
-                                <div>
-                                    <span class="font-medium text-gray-600 dark:text-gray-400">Pagamento:</span>
-                                    {{ match ($pagamentos[$item['slot']] ?? null) {
-                                        \App\Enums\PagamentoDisciplinaStatus::Pago->value => 'Pago',
-                                        \App\Enums\PagamentoDisciplinaStatus::Isento->value => 'Isento',
-                                        default => 'Não pago',
-                                    } }}
-                                </div>
-                            @endif
-                        </dd>
-                    </div>
-                @endif
-            @endforeach
-            @if ($inscricao->pix_valor !== null)
-                <div>
-                    <dt class="font-medium text-gray-600 dark:text-gray-400">Pagamento Pix</dt>
-                    <dd class="space-y-1">
-                        <div>Valor: R$ {{ number_format((float) $inscricao->pix_valor, 2, ',', '.') }}
+                        <dt class="font-medium text-gray-600 dark:text-gray-400">Valor</dt>
+                        <dd class="mt-1">
+                            R$ {{ number_format((float) $inscricao->pix_valor, 2, ',', '.') }}
                             @if ($inscricao->pix_quantidade_disciplinas)
                                 ({{ $inscricao->pix_quantidade_disciplinas }} disciplina(s))
                             @endif
-                        </div>
-                        <div>Status: {{ $inscricao->pix_status ?? '—' }}</div>
-                        @if ($inscricao->pix_pago_em)
-                            <div>Pago em: {{ $inscricao->pix_pago_em->format('d/m/Y H:i') }}</div>
-                        @endif
-                    </dd>
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="font-medium text-gray-600 dark:text-gray-400">Status</dt>
+                        <dd class="mt-1">{{ $inscricao->pix_status ?? '—' }}</dd>
+                    </div>
+                    <div>
+                        <dt class="font-medium text-gray-600 dark:text-gray-400">Pago em</dt>
+                        <dd class="mt-1">{{ $inscricao->pix_pago_em?->format('d/m/Y H:i') ?? '—' }}</dd>
+                    </div>
+                </dl>
+            </section>
+        @endif
+
+        <section class="pt-5 border-t border-gray-200 dark:border-gray-600" aria-labelledby="disciplinas-inscricao">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h4 id="disciplinas-inscricao" class="text-sm font-semibold uppercase tracking-wide text-gray-700 dark:text-gray-300">
+                    Disciplinas selecionadas
+                </h4>
+                <span class="text-xs text-gray-500 dark:text-gray-400">
+                    {{ $disciplinasSelecionadas->count() }} disciplina(s)
+                </span>
+            </div>
+
+            @if ($disciplinasSelecionadas->isEmpty())
+                <p class="mt-3 text-sm text-gray-600 dark:text-gray-400">Nenhuma disciplina selecionada.</p>
+            @else
+                <div class="mt-4 space-y-4">
+                    @foreach ($disciplinasSelecionadas as $item)
+                        @php
+                            $disciplina = $item['disciplina'];
+                            $slot = $item['slot'];
+                            $statusPagamento = $inscricao->statusPagamentoNoSlot($slot)
+                                ?? ($inscricao->requerPagamentoNoSlot($slot) ? \App\Enums\PagamentoDisciplinaStatus::Pendente : null);
+                            $avaliacoesDisciplina = [
+                                ['rotulo' => 'Secretaria', 'aprovacao' => $inscricao->aprovacaoSecretariaParaSlot($slot)],
+                                ['rotulo' => 'Professor', 'aprovacao' => $inscricao->aprovacaoProfessorParaSlot($slot)],
+                            ];
+                        @endphp
+
+                        <article class="overflow-hidden rounded-xl border border-gray-200 dark:border-gray-600"
+                                 data-slot="{{ $slot }}"
+                                 aria-labelledby="disciplina-{{ $slot }}-{{ $inscricao->id }}">
+                            <header class="border-b border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
+                                <span class="text-xs font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-400">
+                                    {{ $item['rotulo'] }}
+                                </span>
+                                <h5 id="disciplina-{{ $slot }}-{{ $inscricao->id }}" class="mt-1 font-semibold text-gray-900 dark:text-gray-100">
+                                    {{ $disciplina->codigo_completo }} — {{ $disciplina->nome }}
+                                </h5>
+                            </header>
+
+                            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 p-4">
+                                <div class="lg:col-span-2 rounded-lg bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
+                                    <h6 class="text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-400">
+                                        Justificativa do candidato
+                                    </h6>
+                                    <p class="mt-2 text-sm whitespace-pre-line break-words">{{ $item['justificativa'] ?: '—' }}</p>
+                                </div>
+
+                                <dl class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-3 text-sm">
+                                    <div>
+                                        <dt class="font-medium text-gray-600 dark:text-gray-400">Pagamento</dt>
+                                        <dd class="mt-1">{{ $statusPagamento?->label() ?? 'Não se aplica' }}</dd>
+                                    </div>
+                                    @foreach ($avaliacoesDisciplina as $avaliacao)
+                                        @php $statusAprovacao = $avaliacao['aprovacao']?->value ?? 'pendente'; @endphp
+                                        <div>
+                                            <dt class="font-medium text-gray-600 dark:text-gray-400">{{ $avaliacao['rotulo'] }}</dt>
+                                            <dd class="mt-1">
+                                                <span @class([
+                                                    'inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1',
+                                                    'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300 ring-green-200 dark:ring-green-800' => $statusAprovacao === 'aprovado',
+                                                    'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300 ring-red-200 dark:ring-red-800' => $statusAprovacao === 'reprovado',
+                                                    'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200 ring-gray-200 dark:ring-gray-600' => $statusAprovacao === 'pendente',
+                                                ])>
+                                                    {{ $avaliacao['aprovacao']?->label() ?? 'Pendente' }}
+                                                </span>
+                                            </dd>
+                                        </div>
+                                    @endforeach
+                                </dl>
+                            </div>
+                        </article>
+                    @endforeach
                 </div>
             @endif
-            <div>
-                <dt class="font-medium text-gray-600 dark:text-gray-400">Concluída em</dt>
-                <dd>{{ optional($inscricao->concluido_em)->format('d/m/Y H:i') ?? '—' }}</dd>
-            </div>
-        </dl>
+        </section>
     </div>
 </div>

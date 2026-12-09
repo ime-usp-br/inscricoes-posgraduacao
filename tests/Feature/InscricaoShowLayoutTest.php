@@ -64,9 +64,65 @@ class InscricaoShowLayoutTest extends TestCase
         $this->assertStringContainsString('12345678901', $detalhes->textContent);
         $this->assertStringContainsString('Valor extra preservado', $detalhes->textContent);
 
+        $endereco = $xpath->query('//details//dt[normalize-space(.)="Endereço completo"]/parent::div')->item(0);
+        $this->assertInstanceOf(\DOMElement::class, $endereco);
+        $this->assertStringNotContainsString('md:col-span-2', $endereco->getAttribute('class'));
+
         $gradeAcademica = $xpath->query('//section[@aria-labelledby="dados-academicos-candidato"]/dl')->item(0);
         $this->assertInstanceOf(\DOMElement::class, $gradeAcademica);
         $this->assertStringContainsString('md:grid-cols-2', $gradeAcademica->getAttribute('class'));
+    }
+
+    #[Test]
+    public function academic_grid_omits_empty_external_program_and_uses_uniform_cards(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('Admin');
+        $inscricao = Inscricao::factory()->concluida()->create([
+            'dados_etapa_2' => [
+                'tipo' => 'nao_usp',
+                'pos_graduacao_externo' => 'nao',
+                'nome_programa_externo' => null,
+                'formado_graduacao_usp' => 'nao',
+                'curso_usp_anterior' => 'sim',
+            ],
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->get(route('inscricoes.show', $inscricao))
+            ->assertOk()
+            ->assertDontSee('Nome do programa externo');
+
+        $xpath = $this->xpathForHtml($response->getContent());
+        $cards = $xpath->query('//section[@aria-labelledby="dados-academicos-candidato"]/dl/div');
+        $this->assertCount(4, $cards);
+
+        foreach ($cards as $card) {
+            $this->assertInstanceOf(\DOMElement::class, $card);
+            $this->assertStringNotContainsString('md:col-span-2', $card->getAttribute('class'));
+        }
+
+        $inscricao->update([
+            'dados_etapa_2' => array_merge($inscricao->dados_etapa_2, [
+                'pos_graduacao_externo' => 'sim',
+                'nome_programa_externo' => 'Programa de Pós-Graduação em Computação',
+            ]),
+        ]);
+
+        $response = $this->actingAs($admin)
+            ->get(route('inscricoes.show', $inscricao))
+            ->assertOk()
+            ->assertSee('Nome do programa externo')
+            ->assertSee('Programa de Pós-Graduação em Computação');
+
+        $xpath = $this->xpathForHtml($response->getContent());
+        $cards = $xpath->query('//section[@aria-labelledby="dados-academicos-candidato"]/dl/div');
+        $this->assertCount(5, $cards);
+
+        foreach ($cards as $card) {
+            $this->assertInstanceOf(\DOMElement::class, $card);
+            $this->assertStringNotContainsString('md:col-span-2', $card->getAttribute('class'));
+        }
     }
 
     #[Test]

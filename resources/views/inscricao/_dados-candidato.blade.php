@@ -76,7 +76,9 @@
         'telefone',
         'estrangeiro',
     ];
-    $camposPrincipais = collect($dados)->only($chavesPrincipais);
+    $camposPrincipais = collect($dados)
+        ->only($chavesPrincipais)
+        ->reject(fn (mixed $valor, string $chave): bool => $chave === 'nome_programa_externo' && blank($valor));
     $camposComplementares = collect($dados)->only($chavesComplementares);
     $camposNaoMapeados = collect($dados)
         ->reject(fn (mixed $valor, string $chave): bool => str_starts_with($chave, 'pdf_'))
@@ -161,10 +163,7 @@
                     </h4>
                     <dl class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
                         @foreach ($camposPrincipais as $chave => $valor)
-                            <div @class([
-                                'rounded-lg border border-gray-200 dark:border-gray-600 px-4 py-3',
-                                'md:col-span-2' => $chave === 'nome_programa_externo',
-                            ])>
+                            <div class="rounded-lg border border-gray-200 dark:border-gray-600 px-4 py-3">
                                 <dt class="font-medium text-gray-600 dark:text-gray-400">{{ $rotulos[$chave] ?? str_replace('_', ' ', $chave) }}</dt>
                                 <dd class="mt-1 break-words">{{ $formatarValor($chave, $valor) }}</dd>
                             </div>
@@ -185,7 +184,7 @@
                         @if ($camposComplementares->isNotEmpty())
                             <dl class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 text-sm">
                                 @foreach ($camposComplementares as $chave => $valor)
-                                    <div @class(['md:col-span-2' => $chave === 'endereco_completo'])>
+                                    <div>
                                         <dt class="font-medium text-gray-600 dark:text-gray-400">{{ $rotulos[$chave] ?? str_replace('_', ' ', $chave) }}</dt>
                                         <dd class="mt-1 break-words">{{ $formatarValor($chave, $valor) }}</dd>
                                     </div>

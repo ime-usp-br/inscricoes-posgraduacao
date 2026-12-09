@@ -2,7 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Enums\AprovacaoProfessorDisciplina;
+use App\Enums\AprovacaoSecretariaDisciplina;
+use App\Enums\PagamentoDisciplinaStatus;
 use App\Models\Inscricao;
+use App\Models\Periodo;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
@@ -63,6 +67,76 @@ class InscricaoShowLayoutTest extends TestCase
         $gradeAcademica = $xpath->query('//section[@aria-labelledby="dados-academicos-candidato"]/dl')->item(0);
         $this->assertInstanceOf(\DOMElement::class, $gradeAcademica);
         $this->assertStringContainsString('md:grid-cols-2', $gradeAcademica->getAttribute('class'));
+    }
+
+    #[Test]
+    public function secretaria_show_displays_summary_and_a_distinct_card_for_each_discipline(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('Admin');
+        $periodo = Periodo::factory()->create(['ano' => 2027, 'semestre' => 1]);
+
+        $inscricao = Inscricao::factory()
+            ->concluida()
+            ->comTresDisciplinas($periodo)
+            ->create([
+                'periodo_id' => $periodo->id,
+                'dados_etapa_2' => ['formado_graduacao_usp' => 'nao'],
+                'justificativa_disciplina_obrigatoria' => 'Justificativa da obrigatória.',
+                'justificativa_disciplina_opcional_1' => 'Justificativa da primeira opcional.',
+                'justificativa_disciplina_opcional_2' => 'Justificativa da segunda opcional.',
+                'aprovacao_obrigatoria_secretaria' => AprovacaoSecretariaDisciplina::Aprovado,
+                'aprovacao_obrigatoria_professor' => AprovacaoProfessorDisciplina::Reprovado,
+                'aprovacao_opcional_1_secretaria' => AprovacaoSecretariaDisciplina::Reprovado,
+                'pagamentos_disciplinas' => [
+                    'obrigatoria' => PagamentoDisciplinaStatus::Pago->value,
+                    'opcional_1' => PagamentoDisciplinaStatus::Isento->value,
+                    'opcional_2' => PagamentoDisciplinaStatus::AguardandoIsencao->value,
+                ],
+                'pix_valor' => 214,
+                'pix_quantidade_disciplinas' => 2,
+                'pix_status' => 'Concluído',
+                'pix_pago_em' => now(),
+            ]);
+
+        $response = $this->actingAs($admin)
+            ->get(route('inscricoes.show', $inscricao))
+            ->assertOk()
+            ->assertSee('Resumo da inscrição')
+            ->assertSee('Disciplinas selecionadas')
+            ->assertSee('Pagamento Pix')
+            ->assertSee('2027/1')
+            ->assertSee('R$ 214,00')
+            ->assertSee('3 disciplina(s)');
+
+        $xpath = $this->xpathForHtml($response->getContent());
+        $cartoes = $xpath->query('//article[@data-slot]');
+
+        $this->assertCount(3, $cartoes);
+
+        $obrigatoria = $xpath->query('//article[@data-slot="obrigatoria"]')->item(0);
+        $opcional1 = $xpath->query('//article[@data-slot="opcional_1"]')->item(0);
+        $opcional2 = $xpath->query('//article[@data-slot="opcional_2"]')->item(0);
+
+        $this->assertInstanceOf(\DOMElement::class, $obrigatoria);
+        $this->assertInstanceOf(\DOMElement::class, $opcional1);
+        $this->assertInstanceOf(\DOMElement::class, $opcional2);
+
+        $this->assertStringContainsString('Disciplina obrigatória', $obrigatoria->textContent);
+        $this->assertStringContainsString('Justificativa da obrigatória.', $obrigatoria->textContent);
+        $this->assertStringContainsString('Pago', $obrigatoria->textContent);
+        $this->assertStringContainsString('Aprovado', $obrigatoria->textContent);
+        $this->assertStringContainsString('Reprovado', $obrigatoria->textContent);
+
+        $this->assertStringContainsString('Opcional 1', $opcional1->textContent);
+        $this->assertStringContainsString('Justificativa da primeira opcional.', $opcional1->textContent);
+        $this->assertStringContainsString('Isento', $opcional1->textContent);
+        $this->assertStringContainsString('Reprovado', $opcional1->textContent);
+        $this->assertStringContainsString('Pendente', $opcional1->textContent);
+
+        $this->assertStringContainsString('Opcional 2', $opcional2->textContent);
+        $this->assertStringContainsString('Justificativa da segunda opcional.', $opcional2->textContent);
+        $this->assertStringContainsString('Aguardando isenção', $opcional2->textContent);
     }
 
     private function xpathForHtml(string $html): \DOMXPath

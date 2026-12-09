@@ -349,6 +349,13 @@
                             $slot = $item['slot'];
                             $statusPagamento = $inscricao->statusPagamentoNoSlot($slot)
                                 ?? ($inscricao->requerPagamentoNoSlot($slot) ? \App\Enums\PagamentoDisciplinaStatus::Pendente : null);
+                            $resumoPagamento = match ($statusPagamento) {
+                                \App\Enums\PagamentoDisciplinaStatus::Pago => \App\Enums\ResumoPagamentoInscricao::Pago,
+                                \App\Enums\PagamentoDisciplinaStatus::Isento => \App\Enums\ResumoPagamentoInscricao::Isento,
+                                \App\Enums\PagamentoDisciplinaStatus::AguardandoIsencao => \App\Enums\ResumoPagamentoInscricao::AguardandoIsencao,
+                                \App\Enums\PagamentoDisciplinaStatus::Pendente => \App\Enums\ResumoPagamentoInscricao::NaoPago,
+                                default => \App\Enums\ResumoPagamentoInscricao::NaoAplicavel,
+                            };
                             $avaliacoesDisciplina = [
                                 ['rotulo' => 'Secretaria', 'aprovacao' => $inscricao->aprovacaoSecretariaParaSlot($slot)],
                                 ['rotulo' => 'Professor', 'aprovacao' => $inscricao->aprovacaoProfessorParaSlot($slot)],
@@ -375,16 +382,21 @@
                                     <p class="mt-2 text-sm whitespace-pre-line break-words">{{ $item['justificativa'] ?: '—' }}</p>
                                 </div>
 
-                                <dl class="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-3 text-sm">
-                                    <div>
-                                        <dt class="font-medium text-gray-600 dark:text-gray-400">Pagamento</dt>
-                                        <dd class="mt-1">{{ $statusPagamento?->label() ?? 'Não se aplica' }}</dd>
+                                <dl class="space-y-3 text-sm">
+                                    <div class="flex items-center justify-between gap-3">
+                                        <dt class="font-medium text-gray-600 dark:text-gray-400">Pagamento:</dt>
+                                        <dd class="shrink-0">
+                                            <x-inscricao-resumo-pagamento-badge
+                                                :resumo="$resumoPagamento"
+                                                data-pagamento-slot="{{ $slot }}"
+                                            />
+                                        </dd>
                                     </div>
                                     @foreach ($avaliacoesDisciplina as $avaliacao)
                                         @php $statusAprovacao = $avaliacao['aprovacao']?->value ?? 'pendente'; @endphp
-                                        <div>
-                                            <dt class="font-medium text-gray-600 dark:text-gray-400">{{ $avaliacao['rotulo'] }}</dt>
-                                            <dd class="mt-1">
+                                        <div class="flex items-center justify-between gap-3">
+                                            <dt class="font-medium text-gray-600 dark:text-gray-400">{{ $avaliacao['rotulo'] }}:</dt>
+                                            <dd class="shrink-0">
                                                 <span @class([
                                                     'inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1',
                                                     'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300 ring-green-200 dark:ring-green-800' => $statusAprovacao === 'aprovado',

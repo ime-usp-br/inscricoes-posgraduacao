@@ -99,10 +99,44 @@ class Inscricao extends Model
      */
     public function scopeComDisciplinaAprovadaPelaSecretaria(Builder $query): Builder
     {
-        return $query->where(function (Builder $q): void {
-            $q->where('aprovacao_obrigatoria_secretaria', AprovacaoSecretariaDisciplina::Aprovado)
-                ->orWhere('aprovacao_opcional_1_secretaria', AprovacaoSecretariaDisciplina::Aprovado)
-                ->orWhere('aprovacao_opcional_2_secretaria', AprovacaoSecretariaDisciplina::Aprovado);
+        $slots = [
+            ['disciplina_obrigatoria_id', 'aprovacao_obrigatoria_secretaria'],
+            ['disciplina_opcional_1_id', 'aprovacao_opcional_1_secretaria'],
+            ['disciplina_opcional_2_id', 'aprovacao_opcional_2_secretaria'],
+        ];
+
+        return $query->where(function (Builder $q) use ($slots): void {
+            foreach ($slots as [$campoDisciplina, $campoAprovacao]) {
+                $q->orWhere(function (Builder $slot) use ($campoDisciplina, $campoAprovacao): void {
+                    $slot->whereNotNull($campoDisciplina)
+                        ->where($campoAprovacao, AprovacaoSecretariaDisciplina::Aprovado);
+                });
+            }
+        });
+    }
+
+    /**
+     * Ao menos uma disciplina elegível e aprovada pelo professor.
+     *
+     * @param  Builder<Inscricao>  $query
+     * @return Builder<Inscricao>
+     */
+    public function scopeComDisciplinaAprovadaPeloProfessor(Builder $query): Builder
+    {
+        $slots = [
+            ['disciplina_obrigatoria_id', 'aprovacao_obrigatoria_secretaria', 'aprovacao_obrigatoria_professor'],
+            ['disciplina_opcional_1_id', 'aprovacao_opcional_1_secretaria', 'aprovacao_opcional_1_professor'],
+            ['disciplina_opcional_2_id', 'aprovacao_opcional_2_secretaria', 'aprovacao_opcional_2_professor'],
+        ];
+
+        return $query->where(function (Builder $q) use ($slots): void {
+            foreach ($slots as [$campoDisciplina, $campoSecretaria, $campoProfessor]) {
+                $q->orWhere(function (Builder $slot) use ($campoDisciplina, $campoSecretaria, $campoProfessor): void {
+                    $slot->whereNotNull($campoDisciplina)
+                        ->where($campoSecretaria, AprovacaoSecretariaDisciplina::Aprovado)
+                        ->where($campoProfessor, AprovacaoProfessorDisciplina::Aprovado);
+                });
+            }
         });
     }
 
@@ -596,37 +630,48 @@ class Inscricao extends Model
      */
     public function scopeFiltrarResumoSecretaria(Builder $query, ResumoAprovacaoInscricao $resumo): Builder
     {
+        $slots = [
+            ['disciplina_obrigatoria_id', 'aprovacao_obrigatoria_secretaria'],
+            ['disciplina_opcional_1_id', 'aprovacao_opcional_1_secretaria'],
+            ['disciplina_opcional_2_id', 'aprovacao_opcional_2_secretaria'],
+        ];
+
         return match ($resumo) {
             ResumoAprovacaoInscricao::Aprovada => $query->comDisciplinaAprovadaPelaSecretaria(),
             ResumoAprovacaoInscricao::Reprovada => $query
-                ->whereNot(function (Builder $sub): void {
-                    $sub->comDisciplinaAprovadaPelaSecretaria();
-                })
                 ->where(function (Builder $q): void {
-                    $q->where(function (Builder $inner): void {
-                        $inner->whereNull('disciplina_obrigatoria_id')
-                            ->orWhere('aprovacao_obrigatoria_secretaria', AprovacaoSecretariaDisciplina::Reprovado);
-                    })
-                        ->where(function (Builder $inner): void {
-                            $inner->whereNull('disciplina_opcional_1_id')
-                                ->orWhere('aprovacao_opcional_1_secretaria', AprovacaoSecretariaDisciplina::Reprovado);
-                        })
-                        ->where(function (Builder $inner): void {
-                            $inner->whereNull('disciplina_opcional_2_id')
-                                ->orWhere('aprovacao_opcional_2_secretaria', AprovacaoSecretariaDisciplina::Reprovado);
-                        })
-                        ->where(function (Builder $inner): void {
-                            $inner->whereNotNull('disciplina_obrigatoria_id')
-                                ->orWhereNotNull('disciplina_opcional_1_id')
-                                ->orWhereNotNull('disciplina_opcional_2_id');
+                    $q->whereNotNull('disciplina_obrigatoria_id')
+                        ->orWhereNotNull('disciplina_opcional_1_id')
+                        ->orWhereNotNull('disciplina_opcional_2_id');
+                })
+                ->where(function (Builder $q) use ($slots): void {
+                    foreach ($slots as [$campoDisciplina, $campoAprovacao]) {
+                        $q->where(function (Builder $slot) use ($campoDisciplina, $campoAprovacao): void {
+                            $slot->whereNull($campoDisciplina)
+                                ->orWhere($campoAprovacao, AprovacaoSecretariaDisciplina::Reprovado);
                         });
+                    }
                 }),
             ResumoAprovacaoInscricao::Pendente => $query
-                ->whereNot(function (Builder $sub): void {
-                    $sub->comDisciplinaAprovadaPelaSecretaria();
+                ->where(function (Builder $q) use ($slots): void {
+                    foreach ($slots as [$campoDisciplina, $campoAprovacao]) {
+                        $q->where(function (Builder $slot) use ($campoDisciplina, $campoAprovacao): void {
+                            $slot->whereNull($campoDisciplina)
+                                ->orWhereNull($campoAprovacao)
+                                ->orWhere($campoAprovacao, '!=', AprovacaoSecretariaDisciplina::Aprovado);
+                        });
+                    }
                 })
-                ->whereNot(function (Builder $sub): void {
-                    $sub->filtrarResumoSecretaria(ResumoAprovacaoInscricao::Reprovada);
+                ->where(function (Builder $q) use ($slots): void {
+                    foreach ($slots as [$campoDisciplina, $campoAprovacao]) {
+                        $q->orWhere(function (Builder $slot) use ($campoDisciplina, $campoAprovacao): void {
+                            $slot->whereNotNull($campoDisciplina)
+                                ->where(function (Builder $aprovacao) use ($campoAprovacao): void {
+                                    $aprovacao->whereNull($campoAprovacao)
+                                        ->orWhere($campoAprovacao, '!=', AprovacaoSecretariaDisciplina::Reprovado);
+                                });
+                        });
+                    }
                 }),
             default => $query,
         };
@@ -638,38 +683,56 @@ class Inscricao extends Model
      */
     public function scopeFiltrarResumoProfessor(Builder $query, ResumoAprovacaoInscricao $resumo): Builder
     {
+        $slots = [
+            ['disciplina_obrigatoria_id', 'aprovacao_obrigatoria_secretaria', 'aprovacao_obrigatoria_professor'],
+            ['disciplina_opcional_1_id', 'aprovacao_opcional_1_secretaria', 'aprovacao_opcional_1_professor'],
+            ['disciplina_opcional_2_id', 'aprovacao_opcional_2_secretaria', 'aprovacao_opcional_2_professor'],
+        ];
+
         return match ($resumo) {
-            ResumoAprovacaoInscricao::Aprovada => $query->where(function (Builder $q): void {
-                $q->where('aprovacao_obrigatoria_professor', AprovacaoProfessorDisciplina::Aprovado)
-                    ->orWhere('aprovacao_opcional_1_professor', AprovacaoProfessorDisciplina::Aprovado)
-                    ->orWhere('aprovacao_opcional_2_professor', AprovacaoProfessorDisciplina::Aprovado);
-            }),
+            ResumoAprovacaoInscricao::Aprovada => $query->comDisciplinaAprovadaPeloProfessor(),
             ResumoAprovacaoInscricao::Reprovada => $query
                 ->comDisciplinaAprovadaPelaSecretaria()
-                ->whereNot(function (Builder $sub): void {
-                    $sub->filtrarResumoProfessor(ResumoAprovacaoInscricao::Aprovada);
-                })
-                ->where(function (Builder $q): void {
-                    $q->where(function (Builder $inner): void {
-                        $inner->where('aprovacao_obrigatoria_secretaria', '!=', AprovacaoSecretariaDisciplina::Aprovado)
-                            ->orWhere('aprovacao_obrigatoria_professor', AprovacaoProfessorDisciplina::Reprovado);
-                    })
-                        ->where(function (Builder $inner): void {
-                            $inner->where('aprovacao_opcional_1_secretaria', '!=', AprovacaoSecretariaDisciplina::Aprovado)
-                                ->orWhere('aprovacao_opcional_1_professor', AprovacaoProfessorDisciplina::Reprovado);
-                        })
-                        ->where(function (Builder $inner): void {
-                            $inner->where('aprovacao_opcional_2_secretaria', '!=', AprovacaoSecretariaDisciplina::Aprovado)
-                                ->orWhere('aprovacao_opcional_2_professor', AprovacaoProfessorDisciplina::Reprovado);
+                ->where(function (Builder $q) use ($slots): void {
+                    foreach ($slots as [$campoDisciplina, $campoSecretaria, $campoProfessor]) {
+                        $q->where(function (Builder $slot) use ($campoDisciplina, $campoSecretaria, $campoProfessor): void {
+                            $slot->whereNull($campoDisciplina)
+                                ->orWhere(function (Builder $secretaria) use ($campoSecretaria): void {
+                                    $secretaria->whereNull($campoSecretaria)
+                                        ->orWhere($campoSecretaria, '!=', AprovacaoSecretariaDisciplina::Aprovado);
+                                })
+                                ->orWhere($campoProfessor, AprovacaoProfessorDisciplina::Reprovado);
                         });
+                    }
                 }),
             ResumoAprovacaoInscricao::Pendente => $query
                 ->comDisciplinaAprovadaPelaSecretaria()
-                ->whereNot(function (Builder $sub): void {
-                    $sub->filtrarResumoProfessor(ResumoAprovacaoInscricao::Aprovada);
+                ->where(function (Builder $q) use ($slots): void {
+                    foreach ($slots as [$campoDisciplina, $campoSecretaria, $campoProfessor]) {
+                        $q->where(function (Builder $slot) use ($campoDisciplina, $campoSecretaria, $campoProfessor): void {
+                            $slot->whereNull($campoDisciplina)
+                                ->orWhere(function (Builder $secretaria) use ($campoSecretaria): void {
+                                    $secretaria->whereNull($campoSecretaria)
+                                        ->orWhere($campoSecretaria, '!=', AprovacaoSecretariaDisciplina::Aprovado);
+                                })
+                                ->orWhere(function (Builder $professor) use ($campoProfessor): void {
+                                    $professor->whereNull($campoProfessor)
+                                        ->orWhere($campoProfessor, '!=', AprovacaoProfessorDisciplina::Aprovado);
+                                });
+                        });
+                    }
                 })
-                ->whereNot(function (Builder $sub): void {
-                    $sub->filtrarResumoProfessor(ResumoAprovacaoInscricao::Reprovada);
+                ->where(function (Builder $q) use ($slots): void {
+                    foreach ($slots as [$campoDisciplina, $campoSecretaria, $campoProfessor]) {
+                        $q->orWhere(function (Builder $slot) use ($campoDisciplina, $campoSecretaria, $campoProfessor): void {
+                            $slot->whereNotNull($campoDisciplina)
+                                ->where($campoSecretaria, AprovacaoSecretariaDisciplina::Aprovado)
+                                ->where(function (Builder $professor) use ($campoProfessor): void {
+                                    $professor->whereNull($campoProfessor)
+                                        ->orWhere($campoProfessor, '!=', AprovacaoProfessorDisciplina::Reprovado);
+                                });
+                        });
+                    }
                 }),
             default => $query,
         };

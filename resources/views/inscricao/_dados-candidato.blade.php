@@ -11,9 +11,7 @@
         'pdf_passaporte',
         'pdf_visto_estudante_mercosul',
     ];
-@endphp
 
-@php
     $rotulos = [
         'tipo' => 'Tipo de cadastro (etapa 2)',
         'unidade' => 'Unidade USP',
@@ -49,7 +47,203 @@
         'pdf_passaporte' => 'Passaporte',
         'pdf_visto_estudante_mercosul' => 'Visto Estudante ou Mercosul (PDF)',
     ];
+
+    $dados = is_array($inscricao->dados_etapa_2) ? $inscricao->dados_etapa_2 : [];
+    $chavesPrincipais = [
+        'tipo',
+        'unidade',
+        'pos_graduacao_externo',
+        'nome_programa_externo',
+        'formado_graduacao_usp',
+        'curso_usp_anterior',
+    ];
+    $chavesComplementares = [
+        'data_nascimento',
+        'genero',
+        'nome_mae',
+        'cpf',
+        'rg_rne_rnm',
+        'visto_estudante_mercosul',
+        'orgao_expedidor',
+        'estado_expedicao',
+        'data_expedicao',
+        'pais_nascimento',
+        'estado_nascimento',
+        'municipio_provincia',
+        'nacionalidade',
+        'endereco_completo',
+        'cep',
+        'telefone',
+        'estrangeiro',
+    ];
+    $camposPrincipais = collect($dados)->only($chavesPrincipais);
+    $camposComplementares = collect($dados)->only($chavesComplementares);
+    $camposNaoMapeados = collect($dados)
+        ->reject(fn (mixed $valor, string $chave): bool => str_starts_with($chave, 'pdf_'))
+        ->except(array_merge($chavesPrincipais, $chavesComplementares));
+
+    $formatarValor = static function (string $chave, mixed $valor): string {
+        if ($chave === 'tipo') {
+            return match ($valor) {
+                'usp' => 'Aluno USP',
+                'nao_usp' => 'Não aluno USP',
+                default => is_scalar($valor) ? (string) $valor : '',
+            };
+        }
+
+        if (in_array($chave, ['pos_graduacao_externo', 'formado_graduacao_usp', 'curso_usp_anterior', 'estrangeiro'], true)) {
+            return match ($valor) {
+                true, 1, '1', 'sim' => 'Sim',
+                false, 0, '0', 'nao', null => 'Não',
+                default => is_scalar($valor) ? (string) $valor : '',
+            };
+        }
+
+        if (is_bool($valor)) {
+            return $valor ? 'Sim' : 'Não';
+        }
+
+        if (is_scalar($valor)) {
+            return (string) $valor;
+        }
+
+        $json = json_encode($valor, JSON_UNESCAPED_UNICODE);
+
+        return $json === false ? '' : $json;
+    };
 @endphp
+
+<div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
+    <div class="p-6 lg:p-8 text-gray-900 dark:text-gray-100 space-y-5">
+        <div>
+            <h3 class="text-lg font-semibold">Etapa 1 — Identificação</h3>
+            <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">Dados principais do candidato.</p>
+        </div>
+        <dl class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+            <div class="rounded-lg bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
+                <dt class="font-medium text-gray-600 dark:text-gray-400">Nome completo</dt>
+                <dd class="mt-1 font-medium break-words">{{ $inscricao->nome_completo }}</dd>
+            </div>
+            <div class="rounded-lg bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
+                <dt class="font-medium text-gray-600 dark:text-gray-400">E-mail</dt>
+                <dd class="mt-1 font-medium break-all">{{ $inscricao->email }}</dd>
+            </div>
+            <div class="rounded-lg bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
+                <dt class="font-medium text-gray-600 dark:text-gray-400">Aluno USP</dt>
+                <dd class="mt-1 font-medium">{{ $inscricao->aluno_usp ? 'Sim' : 'Não' }}</dd>
+            </div>
+            @if ($inscricao->aluno_usp && $inscricao->numero_usp)
+                <div class="rounded-lg bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
+                    <dt class="font-medium text-gray-600 dark:text-gray-400">Número USP</dt>
+                    <dd class="mt-1 font-medium">{{ $inscricao->numero_usp }}</dd>
+                </div>
+            @endif
+        </dl>
+    </div>
+</div>
+
+<div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
+    <div class="p-6 lg:p-8 text-gray-900 dark:text-gray-100 space-y-5">
+        <div>
+            <h3 class="text-lg font-semibold">Etapa 2 — Dados complementares</h3>
+            <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
+                Informações acadêmicas em destaque e dados secundários sob demanda.
+            </p>
+        </div>
+
+        @if ($dados === [])
+            <p class="text-sm text-gray-600 dark:text-gray-400">Nenhum dado complementar registrado.</p>
+        @else
+            @if ($camposPrincipais->isNotEmpty())
+                <section aria-labelledby="dados-academicos-candidato">
+                    <h4 id="dados-academicos-candidato" class="text-sm font-semibold uppercase tracking-wide text-gray-700 dark:text-gray-300">
+                        Dados acadêmicos
+                    </h4>
+                    <dl class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+                        @foreach ($camposPrincipais as $chave => $valor)
+                            <div @class([
+                                'rounded-lg border border-gray-200 dark:border-gray-600 px-4 py-3',
+                                'md:col-span-2' => $chave === 'nome_programa_externo',
+                            ])>
+                                <dt class="font-medium text-gray-600 dark:text-gray-400">{{ $rotulos[$chave] ?? str_replace('_', ' ', $chave) }}</dt>
+                                <dd class="mt-1 break-words">{{ $formatarValor($chave, $valor) }}</dd>
+                            </div>
+                        @endforeach
+                    </dl>
+                </section>
+            @endif
+
+            @if ($camposComplementares->isNotEmpty() || $camposNaoMapeados->isNotEmpty())
+                <details class="rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-900/40">
+                    <summary class="cursor-pointer px-4 py-3 text-sm font-medium text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 rounded-lg">
+                        Exibir dados pessoais, contato e endereço
+                        <span class="ml-1 text-xs font-normal text-gray-500 dark:text-gray-400">
+                            ({{ $camposComplementares->count() + $camposNaoMapeados->count() }} campo(s))
+                        </span>
+                    </summary>
+                    <div class="border-t border-gray-200 dark:border-gray-600 px-4 py-4 space-y-5">
+                        @if ($camposComplementares->isNotEmpty())
+                            <dl class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 text-sm">
+                                @foreach ($camposComplementares as $chave => $valor)
+                                    <div @class(['md:col-span-2' => $chave === 'endereco_completo'])>
+                                        <dt class="font-medium text-gray-600 dark:text-gray-400">{{ $rotulos[$chave] ?? str_replace('_', ' ', $chave) }}</dt>
+                                        <dd class="mt-1 break-words">{{ $formatarValor($chave, $valor) }}</dd>
+                                    </div>
+                                @endforeach
+                            </dl>
+                        @endif
+
+                        @if ($camposNaoMapeados->isNotEmpty())
+                            <section aria-labelledby="outros-dados-candidato">
+                                <h4 id="outros-dados-candidato" class="text-sm font-semibold text-gray-700 dark:text-gray-300">Outros dados</h4>
+                                <dl class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4 text-sm">
+                                    @foreach ($camposNaoMapeados as $chave => $valor)
+                                        <div>
+                                            <dt class="font-medium text-gray-600 dark:text-gray-400">{{ ucfirst(str_replace('_', ' ', $chave)) }}</dt>
+                                            <dd class="mt-1 break-words">{{ $formatarValor($chave, $valor) }}</dd>
+                                        </div>
+                                    @endforeach
+                                </dl>
+                            </section>
+                        @endif
+                    </div>
+                </details>
+            @endif
+
+            @php
+                $pdfsVisiveis = collect($dados)->filter(function ($valor, $chave) use ($ocultarDocumentosIdentidade, $pdfsIdentidadeOcultos) {
+                    if (! str_starts_with($chave, 'pdf_') || ! is_string($valor) || $valor === '') {
+                        return false;
+                    }
+                    if ($ocultarDocumentosIdentidade && in_array($chave, $pdfsIdentidadeOcultos, true)) {
+                        return false;
+                    }
+
+                    return true;
+                });
+            @endphp
+            @if ($pdfsVisiveis->isNotEmpty())
+                <section class="pt-5 border-t border-gray-200 dark:border-gray-600" aria-labelledby="documentos-candidato">
+                    <h4 id="documentos-candidato" class="text-sm font-semibold uppercase tracking-wide text-gray-700 dark:text-gray-300">
+                        Documentos (PDF)
+                    </h4>
+                    <ul class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
+                        @foreach ($pdfsVisiveis as $chave => $valor)
+                            <li>
+                                <a href="{{ route($downloadRoute, [$inscricao, $chave]) }}"
+                                   aria-label="Baixar {{ $pdfRotulos[$chave] ?? $chave }} (PDF)"
+                                   class="flex items-center justify-between gap-3 rounded-lg border border-gray-200 dark:border-gray-600 px-4 py-3 text-blue-700 dark:text-blue-400 hover:border-blue-300 dark:hover:border-blue-700 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition">
+                                    <span>{{ $pdfRotulos[$chave] ?? $chave }}</span>
+                                    <span class="shrink-0 text-xs font-medium">Baixar PDF</span>
+                                </a>
+                            </li>
+                        @endforeach
+                    </ul>
+                </section>
+            @endif
+        @endif
+    </div>
+</div>
 
 @php
     $disciplinasSelecionadas = [
@@ -74,84 +268,6 @@
     ];
     $pagamentos = is_array($inscricao->pagamentos_disciplinas) ? $inscricao->pagamentos_disciplinas : [];
 @endphp
-
-<div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
-    <div class="p-6 lg:p-8 text-gray-900 dark:text-gray-100 space-y-4">
-        <h3 class="text-lg font-semibold border-b border-gray-200 dark:border-gray-600 pb-2">Etapa 1</h3>
-        <dl class="grid grid-cols-1 gap-3 text-sm">
-            <div><dt class="font-medium text-gray-600 dark:text-gray-400">Nome completo</dt><dd>{{ $inscricao->nome_completo }}</dd></div>
-            <div><dt class="font-medium text-gray-600 dark:text-gray-400">E-mail</dt><dd>{{ $inscricao->email }}</dd></div>
-            <div><dt class="font-medium text-gray-600 dark:text-gray-400">Aluno USP</dt><dd>{{ $inscricao->aluno_usp ? 'Sim' : 'Não' }}</dd></div>
-            @if ($inscricao->aluno_usp && $inscricao->numero_usp)
-                <div><dt class="font-medium text-gray-600 dark:text-gray-400">Número USP</dt><dd>{{ $inscricao->numero_usp }}</dd></div>
-            @endif
-        </dl>
-    </div>
-</div>
-
-<div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
-    <div class="p-6 lg:p-8 text-gray-900 dark:text-gray-100 space-y-4">
-        <h3 class="text-lg font-semibold border-b border-gray-200 dark:border-gray-600 pb-2">Etapa 2</h3>
-        @php $dados = $inscricao->dados_etapa_2; @endphp
-        @if (empty($dados) || ! is_array($dados))
-            <p class="text-sm text-gray-600 dark:text-gray-400">Nenhum dado complementar registrado.</p>
-        @else
-            <dl class="grid grid-cols-1 gap-3 text-sm">
-                @foreach ($dados as $chave => $valor)
-                    @if (str_starts_with($chave, 'pdf_'))
-                        @continue
-                    @endif
-                    <div>
-                        <dt class="font-medium text-gray-600 dark:text-gray-400">{{ $rotulos[$chave] ?? str_replace('_', ' ', $chave) }}</dt>
-                        <dd>
-                            @if ($chave === 'tipo')
-                                @if ($valor === 'usp')
-                                    Aluno USP
-                                @elseif ($valor === 'nao_usp')
-                                    Não aluno USP
-                                @else
-                                    {{ is_scalar($valor) ? $valor : json_encode($valor) }}
-                                @endif
-                            @elseif ($chave === 'estrangeiro')
-                                {{ $valor ? 'Sim' : 'Não' }}
-                            @elseif (in_array($chave, ['pos_graduacao_externo', 'formado_graduacao_usp', 'curso_usp_anterior'], true))
-                                {{ $valor === 'sim' ? 'Sim' : ($valor === 'nao' ? 'Não' : $valor) }}
-                            @else
-                                {{ is_scalar($valor) ? $valor : json_encode($valor) }}
-                            @endif
-                        </dd>
-                    </div>
-                @endforeach
-            </dl>
-            @php
-                $pdfsVisiveis = collect($dados)->filter(function ($valor, $chave) use ($ocultarDocumentosIdentidade, $pdfsIdentidadeOcultos) {
-                    if (! str_starts_with($chave, 'pdf_') || ! is_string($valor) || $valor === '') {
-                        return false;
-                    }
-                    if ($ocultarDocumentosIdentidade && in_array($chave, $pdfsIdentidadeOcultos, true)) {
-                        return false;
-                    }
-
-                    return true;
-                });
-            @endphp
-            @if ($pdfsVisiveis->isNotEmpty())
-                <div class="pt-4 border-t border-gray-200 dark:border-gray-600 space-y-2">
-                    <p class="text-sm font-medium text-gray-700 dark:text-gray-300">Documentos (PDF)</p>
-                    <ul class="list-disc pl-5 space-y-1 text-sm">
-                        @foreach ($pdfsVisiveis as $chave => $valor)
-                            <li>
-                                <a href="{{ route($downloadRoute, [$inscricao, $chave]) }}" class="text-blue-700 dark:text-blue-400 hover:underline">
-                                    {{ $pdfRotulos[$chave] ?? $chave }}
-                                </a>
-                            </li>
-                        @endforeach
-                    </ul>
-                </div>
-            @endif
-        @endif
-    </div>
-</div>
 
 <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
     <div class="p-6 lg:p-8 text-gray-900 dark:text-gray-100 space-y-4">

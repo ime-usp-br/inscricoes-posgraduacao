@@ -1112,12 +1112,12 @@ class Inscricao extends Model
     public function scopeSemPagamentoAplicavel(Builder $query): Builder
     {
         return $query->where(function (Builder $q): void {
-            $q->where('aluno_usp', true)
-                ->orWhere(function (Builder $inner): void {
-                    $inner->whereNull('dados_etapa_2')
-                        ->orWhere('dados_etapa_2->formado_graduacao_usp', '!=', 'nao');
-                })
-                ->orWhereNull('pagamentos_disciplinas');
+            $q->whereNull('pagamentos_disciplinas')
+                ->orWhere(function (Builder $vazio): void {
+                    foreach (self::SLOTS_DISCIPLINA as $slot) {
+                        $vazio->whereNull("pagamentos_disciplinas->{$slot}");
+                    }
+                });
         });
     }
 
@@ -1127,37 +1127,50 @@ class Inscricao extends Model
      */
     public function scopeComPagamentoPendente(Builder $query): Builder
     {
-        $pendente = PagamentoDisciplinaStatus::Pendente->value;
-
-        return $query->whereNotNull('pagamentos_disciplinas')
-            ->where(function (Builder $q) use ($pendente): void {
-                $q->where('pagamentos_disciplinas->obrigatoria', $pendente)
-                    ->orWhere('pagamentos_disciplinas->opcional_1', $pendente)
-                    ->orWhere('pagamentos_disciplinas->opcional_2', $pendente);
-            });
+        return $this->exigirAlgumSlotDePagamento($query, [PagamentoDisciplinaStatus::Pendente->value]);
     }
 
     /**
      * @param  Builder<Inscricao>  $query
      * @return Builder<Inscricao>
      */
-    public function scopeComPagamentoConcluido(Builder $query): Builder
+    public function scopeComPagamentoAguardandoIsencao(Builder $query): Builder
     {
-        $pendente = PagamentoDisciplinaStatus::Pendente->value;
-
-        return $query->whereNotNull('pagamentos_disciplinas')
-            ->where(function (Builder $q) use ($pendente): void {
-                foreach (self::SLOTS_DISCIPLINA as $slot) {
-                    $q->where(function (Builder $slotQuery) use ($slot, $pendente): void {
-                        $slotQuery->whereNull("pagamentos_disciplinas->{$slot}")
-                            ->orWhere("pagamentos_disciplinas->{$slot}", '!=', $pendente);
-                    });
-                }
-            });
+        return $this->exigirAlgumSlotDePagamento($query, [PagamentoDisciplinaStatus::AguardandoIsencao->value]);
     }
 
     /**
-     * Pagos e não aplicáveis (tudo que não está com pagamento pendente).
+     * Pagamento ou isenção ainda em aberto em pelo menos um slot.
+     *
+     * @param  Builder<Inscricao>  $query
+     * @return Builder<Inscricao>
+     */
+    public function scopeComPagamentoEmAberto(Builder $query): Builder
+    {
+        return $this->exigirAlgumSlotDePagamento($query, [
+            PagamentoDisciplinaStatus::Pendente->value,
+            PagamentoDisciplinaStatus::AguardandoIsencao->value,
+        ]);
+    }
+
+    /**
+     * Todos os slots informados estão pagos ou isentos, com ao menos um slot presente.
+     *
+     * @param  Builder<Inscricao>  $query
+     * @return Builder<Inscricao>
+     */
+    public function scopeComPagamentoConcluido(Builder $query): Builder
+    {
+        $status = [PagamentoDisciplinaStatus::Pago->value, PagamentoDisciplinaStatus::Isento->value];
+
+        return $this->exigirAlgumSlotDePagamento(
+            $this->restringirPagamentosExistentesA($query, $status),
+            $status
+        );
+    }
+
+    /**
+     * Quitados ou não aplicáveis, mantendo o alias legado "demais".
      *
      * @param  Builder<Inscricao>  $query
      * @return Builder<Inscricao>
@@ -1168,6 +1181,81 @@ class Inscricao extends Model
             $q->semPagamentoAplicavel()
                 ->orWhere(fn (Builder $sub): Builder => $sub->comPagamentoConcluido());
         });
+    }
+
+    /**
+     * @param  Builder<Inscricao>  $query
+     * @return Builder<Inscricao>
+     */
+    public function scopeFiltrarResumoPagamento(Builder $query, ResumoPagamentoInscricao $resumo): Builder
+    {
+        $pago = PagamentoDisciplinaStatus::Pago->value;
+        $isento = PagamentoDisciplinaStatus::Isento->value;
+        $pendente = PagamentoDisciplinaStatus::Pendente->value;
+
+        return match ($resumo) {
+            ResumoPagamentoInscricao::NaoAplicavel => $query->semPagamentoAplicavel(),
+            ResumoPagamentoInscricao::AguardandoIsencao => $query->comPagamentoAguardandoIsencao(),
+            ResumoPagamentoInscricao::NaoPago => $this->exigirAlgumSlotDePagamento(
+                $this->restringirPagamentosExistentesA($query, [$pendente, $pago, $isento]),
+                [$pendente]
+            ),
+            ResumoPagamentoInscricao::Isento => $this->exigirAlgumSlotDePagamento(
+                $this->restringirPagamentosExistentesA($query, [$isento]),
+                [$isento]
+            ),
+            ResumoPagamentoInscricao::Pago => $this->exigirAlgumSlotDePagamento(
+                $this->restringirPagamentosExistentesA($query, [$pago]),
+                [$pago]
+            ),
+            ResumoPagamentoInscricao::PagoOuIsento => $this->exigirAlgumSlotDePagamento(
+                $this->exigirAlgumSlotDePagamento(
+                    $this->restringirPagamentosExistentesA($query, [$pago, $isento]),
+                    [$pago]
+                ),
+                [$isento]
+            ),
+        };
+    }
+
+    /**
+     * @param  Builder<Inscricao>  $query
+     * @param  list<string>  $status
+     * @return Builder<Inscricao>
+     */
+    private function exigirAlgumSlotDePagamento(Builder $query, array $status): Builder
+    {
+        return $query->whereNotNull('pagamentos_disciplinas')
+            ->where(function (Builder $q) use ($status): void {
+                foreach (self::SLOTS_DISCIPLINA as $slot) {
+                    foreach ($status as $valor) {
+                        $q->orWhere("pagamentos_disciplinas->{$slot}", $valor);
+                    }
+                }
+            });
+    }
+
+    /**
+     * Limita os valores dos slots presentes sem exigir que todos existam no JSON.
+     *
+     * @param  Builder<Inscricao>  $query
+     * @param  list<string>  $status
+     * @return Builder<Inscricao>
+     */
+    private function restringirPagamentosExistentesA(Builder $query, array $status): Builder
+    {
+        return $query->whereNotNull('pagamentos_disciplinas')
+            ->where(function (Builder $q) use ($status): void {
+                foreach (self::SLOTS_DISCIPLINA as $slot) {
+                    $q->where(function (Builder $slotQuery) use ($slot, $status): void {
+                        $slotQuery->whereNull("pagamentos_disciplinas->{$slot}");
+
+                        foreach ($status as $valor) {
+                            $slotQuery->orWhere("pagamentos_disciplinas->{$slot}", $valor);
+                        }
+                    });
+                }
+            });
     }
 
     public function temPagamentoPendente(): bool

@@ -84,12 +84,15 @@ class InscricaoProfessorController extends Controller
         $inscricoes = $query->paginate(20)->withQueryString();
         Inscricao::atribuirFlagDuplicataPorEmail($inscricoes);
 
+        $limparFiltros = $search !== '' || $disciplinaId > 0;
+
         return view('inscricao.professor.index', compact(
             'inscricoes',
             'disciplinas',
             'search',
             'disciplinaId',
             'semPeriodoAtivo',
+            'limparFiltros',
         ));
     }
 

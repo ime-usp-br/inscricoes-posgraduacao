@@ -31,12 +31,17 @@ class InscricaoAdminController extends Controller
         $search = trim($request->string('q')->toString());
         $disciplinaId = $request->integer('disciplina_id');
         $filtroAprovacao = $request->string('aprovacao')->toString();
+
+        // Valores canônicos: em_aberto, nao_pago, aguardando_isencao, quitado,
+        // pago, isento, pago_ou_isento, nao_aplicavel. Aliases legados: "pendente"
+        // (histórico de nao_pago) e "demais" (quitado + nao_aplicavel).
         $filtroPagamento = match ($request->string('pagamento')->toString()) {
             'pendente', 'nao_pago' => 'nao_pago',
             'em_aberto' => 'em_aberto',
+            'aguardando_isencao' => 'aguardando_isencao',
+            'quitado' => 'quitado',
             'pago' => 'pago',
             'isento' => 'isento',
-            'aguardando_isencao' => 'aguardando_isencao',
             'pago_ou_isento' => 'pago_ou_isento',
             'nao_aplicavel' => 'nao_aplicavel',
             'demais' => 'demais',
@@ -53,6 +58,25 @@ class InscricaoAdminController extends Controller
         }
 
         $aguardandoSelecaoPeriodo = ! $periodoInformado && $periodoAtivo === null;
+
+        $limparFiltros = $search !== ''
+            || $disciplinaId > 0
+            || $filtroAprovacao !== ''
+            || $filtroPagamento !== ''
+            || ($periodoInformado && $periodoId !== ($periodoAtivo->id ?? 0));
+
+        // Disciplinas do período selecionado: o filtro de disciplina depende do período.
+        $disciplinas = DisciplinaOfertada::query()
+            ->with('periodo')
+            ->when($periodoId > 0, fn (Builder $q) => $q->where('periodo_id', $periodoId))
+            ->orderByDesc('periodo_id')
+            ->orderBy('departamento')
+            ->orderBy('codigo')
+            ->get();
+
+        if ($disciplinaId > 0 && ! $disciplinas->contains('id', $disciplinaId)) {
+            $disciplinaId = 0;
+        }
 
         $query = Inscricao::query()
             ->with(['periodo', 'disciplinaObrigatoria', 'disciplinaOpcional1', 'disciplinaOpcional2', 'solicitacaoIsencao'])
@@ -91,9 +115,10 @@ class InscricaoAdminController extends Controller
         match ($filtroPagamento) {
             'em_aberto' => $query->comPagamentoEmAberto(),
             'nao_pago' => $query->filtrarResumoPagamento(ResumoPagamentoInscricao::NaoPago),
+            'aguardando_isencao' => $query->filtrarResumoPagamento(ResumoPagamentoInscricao::AguardandoIsencao),
+            'quitado' => $query->comPagamentoConcluido(),
             'pago' => $query->filtrarResumoPagamento(ResumoPagamentoInscricao::Pago),
             'isento' => $query->filtrarResumoPagamento(ResumoPagamentoInscricao::Isento),
-            'aguardando_isencao' => $query->filtrarResumoPagamento(ResumoPagamentoInscricao::AguardandoIsencao),
             'pago_ou_isento' => $query->filtrarResumoPagamento(ResumoPagamentoInscricao::PagoOuIsento),
             'nao_aplicavel' => $query->semPagamentoAplicavel(),
             'demais' => $query->comPagamentoPagoOuNaoAplicavel(),
@@ -108,13 +133,6 @@ class InscricaoAdminController extends Controller
             ->orderByDesc('semestre')
             ->get();
 
-        $disciplinas = DisciplinaOfertada::query()
-            ->with('periodo')
-            ->orderByDesc('periodo_id')
-            ->orderBy('departamento')
-            ->orderBy('codigo')
-            ->get();
-
         return view('inscricao.admin.index', compact(
             'inscricoes',
             'periodos',
@@ -126,6 +144,7 @@ class InscricaoAdminController extends Controller
             'disciplinaId',
             'filtroAprovacao',
             'filtroPagamento',
+            'limparFiltros',
         ));
     }
 

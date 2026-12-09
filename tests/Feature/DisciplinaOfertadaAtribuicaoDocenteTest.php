@@ -92,6 +92,48 @@ class DisciplinaOfertadaAtribuicaoDocenteTest extends TestCase
     }
 
     #[Test]
+    public function codpes_divergente_prevalece_sobre_email_igual_e_nao_da_acesso(): void
+    {
+        $professor = User::factory()->create([
+            'codpes' => 99999,
+            'email' => 'professor@ime.usp.br',
+        ]);
+        $disciplina = $this->criarDisciplina([
+            'professor_email' => 'PROFESSOR@IME.USP.BR',
+            'professor_codpes' => 12345,
+        ]);
+
+        $this->assertFalse($disciplina->professorResponsavelPor($professor));
+        $this->assertFalse(
+            DisciplinaOfertada::query()
+                ->whereKey($disciplina->id)
+                ->responsavelPor($professor)
+                ->exists(),
+        );
+    }
+
+    #[Test]
+    public function usuario_sem_codpes_usa_email_mesmo_quando_disciplina_possui_codpes(): void
+    {
+        $professor = User::factory()->create([
+            'codpes' => null,
+            'email' => 'professor@ime.usp.br',
+        ]);
+        $disciplina = $this->criarDisciplina([
+            'professor_email' => '  Professor@ime.usp.br ',
+            'professor_codpes' => 12345,
+        ]);
+
+        $this->assertTrue($disciplina->professorResponsavelPor($professor));
+        $this->assertTrue(
+            DisciplinaOfertada::query()
+                ->whereKey($disciplina->id)
+                ->responsavelPor($professor)
+                ->exists(),
+        );
+    }
+
+    #[Test]
     public function migration_preenche_origem_manual_e_codpes_de_cadastros_existentes(): void
     {
         $migrationPath = 'database/migrations/2026_12_06_000000_add_professor_atribuicao_to_disciplinas_ofertadas_table.php';

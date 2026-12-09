@@ -60,10 +60,24 @@ class InscricaoProfessorController extends Controller
         $query->where('periodo_id', $periodoAtivoId);
 
         if ($disciplinaId > 0) {
-            $query->where(function (Builder $q) use ($disciplinaId): void {
-                $q->where('disciplina_obrigatoria_id', $disciplinaId)
-                    ->orWhere('disciplina_opcional_1_id', $disciplinaId)
-                    ->orWhere('disciplina_opcional_2_id', $disciplinaId);
+            $slots = [
+                ['disciplina_obrigatoria_id', 'aprovacao_obrigatoria_secretaria'],
+                ['disciplina_opcional_1_id', 'aprovacao_opcional_1_secretaria'],
+                ['disciplina_opcional_2_id', 'aprovacao_opcional_2_secretaria'],
+            ];
+
+            $query->where(function (Builder $q) use ($disciplinaId, $slots, $usuario): void {
+                foreach ($slots as [$campoDisciplina, $campoAprovacao]) {
+                    $q->orWhere(function (Builder $slot) use ($disciplinaId, $campoDisciplina, $campoAprovacao, $usuario): void {
+                        $slot->where($campoDisciplina, $disciplinaId);
+
+                        // Para o professor, a disciplina só conta quando o slot está
+                        // aprovado pela Secretaria, ou seja, elegível para avaliação.
+                        if (! $usuario->isAdmin()) {
+                            $slot->where($campoAprovacao, AprovacaoSecretariaDisciplina::Aprovado);
+                        }
+                    });
+                }
             });
         }
 

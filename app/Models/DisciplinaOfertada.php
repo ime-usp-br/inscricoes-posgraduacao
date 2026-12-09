@@ -68,7 +68,9 @@ class DisciplinaOfertada extends Model
     }
 
     /**
-     * Aceita o vínculo por codpes ou por e-mail normalizado, preservando o acesso legado.
+     * Espelha a regra de professorResponsavelPor(): com codpes nos dois vínculos
+     * o número prevalece sobre o e-mail; sem codpes em qualquer lado, usa o
+     * e-mail normalizado como fallback para cadastros anteriores.
      *
      * @param  Builder<DisciplinaOfertada>  $query
      * @return Builder<DisciplinaOfertada>
@@ -82,7 +84,19 @@ class DisciplinaOfertada extends Model
             $query->whereRaw('1 = 0');
 
             if ($codpes !== null) {
-                $query->orWhere('professor_codpes', $codpes);
+                $query->orWhere(function (Builder $vinculo) use ($codpes): void {
+                    $vinculo->whereNotNull('professor_codpes')
+                        ->where('professor_codpes', $codpes);
+                });
+
+                if ($email !== null) {
+                    $query->orWhere(function (Builder $fallback) use ($email): void {
+                        $fallback->whereNull('professor_codpes')
+                            ->whereRaw('LOWER(TRIM(professor_email)) = ?', [$email]);
+                    });
+                }
+
+                return;
             }
 
             if ($email !== null) {

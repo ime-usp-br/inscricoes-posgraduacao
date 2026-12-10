@@ -36,6 +36,16 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  *     filtroPagamento: string,
  *     limparFiltros: bool,
  * }
+ * @phpstan-type FiltrosResolvidos array{
+ *     search: string,
+ *     periodoId: int,
+ *     periodoInformado: bool,
+ *     todosPeriodos: bool,
+ *     aguardandoSelecaoPeriodo: bool,
+ *     disciplinaId: int,
+ *     filtroAprovacao: string,
+ *     filtroPagamento: string,
+ * }
  */
 class InscricaoAdminController extends Controller
 {
@@ -43,6 +53,60 @@ class InscricaoAdminController extends Controller
     use RedirecionaParaShowInscricao;
 
     public function index(Request $request): View
+    {
+        $filtros = $this->resolverFiltros($request);
+
+        $periodoAtivo = Periodo::ativoParaInscricoes();
+
+        $limparFiltros = $filtros['search'] !== ''
+            || $filtros['disciplinaId'] > 0
+            || $filtros['filtroAprovacao'] !== ''
+            || $filtros['filtroPagamento'] !== ''
+            || ($filtros['periodoInformado'] && $filtros['periodoId'] !== ($periodoAtivo->id ?? 0));
+
+        // Disciplinas do período selecionado: o filtro de disciplina depende do período.
+        $disciplinas = DisciplinaOfertada::query()
+            ->with('periodo')
+            ->when($filtros['periodoId'] > 0, fn (Builder $q) => $q->where('periodo_id', $filtros['periodoId']))
+            ->orderByDesc('periodo_id')
+            ->orderBy('departamento')
+            ->orderBy('codigo')
+            ->get();
+
+        $inscricoes = $this->consultarListagem($filtros)
+            ->with(['periodo', 'disciplinaObrigatoria', 'disciplinaOpcional1', 'disciplinaOpcional2', 'solicitacaoIsencao'])
+            ->paginate(20)
+            ->withQueryString();
+        Inscricao::atribuirFlagDuplicataPorEmail($inscricoes);
+
+        $periodos = Periodo::query()
+            ->orderByDesc('ano')
+            ->orderByDesc('semestre')
+            ->get();
+
+        return view('inscricao.admin.index', compact(
+            'inscricoes',
+            'periodos',
+            'disciplinas',
+            'limparFiltros',
+        ) + [
+            'search' => $filtros['search'],
+            'periodoId' => $filtros['periodoId'],
+            'todosPeriodos' => $filtros['todosPeriodos'],
+            'aguardandoSelecaoPeriodo' => $filtros['aguardandoSelecaoPeriodo'],
+            'disciplinaId' => $filtros['disciplinaId'],
+            'filtroAprovacao' => $filtros['filtroAprovacao'],
+            'filtroPagamento' => $filtros['filtroPagamento'],
+        ]);
+    }
+
+    /**
+     * Resolve os parâmetros de filtro da listagem (aliases legados incluídos),
+     * normalizando período e disciplina como o select exibiria.
+     *
+     * @return FiltrosResolvidos
+     */
+    private function resolverFiltros(Request $request): array
     {
         $search = trim($request->string('q')->toString());
         $disciplinaId = $request->integer('disciplina_id');
@@ -75,50 +139,59 @@ class InscricaoAdminController extends Controller
 
         $aguardandoSelecaoPeriodo = ! $periodoInformado && $periodoAtivo === null;
 
-        $limparFiltros = $search !== ''
-            || $disciplinaId > 0
-            || $filtroAprovacao !== ''
-            || $filtroPagamento !== ''
-            || ($periodoInformado && $periodoId !== ($periodoAtivo->id ?? 0));
-
-        // Disciplinas do período selecionado: o filtro de disciplina depende do período.
-        $disciplinas = DisciplinaOfertada::query()
-            ->with('periodo')
+        // Disciplina fora do período selecionado é ignorada, como no reset do select.
+        if ($disciplinaId > 0 && ! DisciplinaOfertada::query()
             ->when($periodoId > 0, fn (Builder $q) => $q->where('periodo_id', $periodoId))
-            ->orderByDesc('periodo_id')
-            ->orderBy('departamento')
-            ->orderBy('codigo')
-            ->get();
-
-        if ($disciplinaId > 0 && ! $disciplinas->contains('id', $disciplinaId)) {
+            ->whereKey($disciplinaId)
+            ->exists()) {
             $disciplinaId = 0;
         }
 
+        return [
+            'search' => $search,
+            'periodoId' => $periodoId,
+            'periodoInformado' => $periodoInformado,
+            'todosPeriodos' => $todosPeriodos,
+            'aguardandoSelecaoPeriodo' => $aguardandoSelecaoPeriodo,
+            'disciplinaId' => $disciplinaId,
+            'filtroAprovacao' => $filtroAprovacao,
+            'filtroPagamento' => $filtroPagamento,
+        ];
+    }
+
+    /**
+     * Monta a consulta da listagem (sem paginação) na ordenação canônica
+     * (concluido_em DESC, id DESC), reaproveitada pela navegação Anterior/Próxima.
+     *
+     * @param  FiltrosResolvidos  $filtros
+     * @return Builder<Inscricao>
+     */
+    private function consultarListagem(array $filtros): Builder
+    {
         $query = Inscricao::query()
-            ->with(['periodo', 'disciplinaObrigatoria', 'disciplinaOpcional1', 'disciplinaOpcional2', 'solicitacaoIsencao'])
             ->where('etapa_concluida', '>=', 3)
             ->orderByDesc('concluido_em')
             ->orderByDesc('id');
 
-        if ($search !== '') {
-            $query->where('nome_completo', 'like', '%'.$search.'%');
+        if ($filtros['search'] !== '') {
+            $query->where('nome_completo', 'like', '%'.$filtros['search'].'%');
         }
 
-        if ($aguardandoSelecaoPeriodo) {
+        if ($filtros['aguardandoSelecaoPeriodo']) {
             $query->whereRaw('1 = 0');
-        } elseif ($periodoId > 0) {
-            $query->where('periodo_id', $periodoId);
+        } elseif ($filtros['periodoId'] > 0) {
+            $query->where('periodo_id', $filtros['periodoId']);
         }
 
-        if ($disciplinaId > 0) {
-            $query->where(function (Builder $q) use ($disciplinaId): void {
-                $q->where('disciplina_obrigatoria_id', $disciplinaId)
-                    ->orWhere('disciplina_opcional_1_id', $disciplinaId)
-                    ->orWhere('disciplina_opcional_2_id', $disciplinaId);
+        if ($filtros['disciplinaId'] > 0) {
+            $query->where(function (Builder $q) use ($filtros): void {
+                $q->where('disciplina_obrigatoria_id', $filtros['disciplinaId'])
+                    ->orWhere('disciplina_opcional_1_id', $filtros['disciplinaId'])
+                    ->orWhere('disciplina_opcional_2_id', $filtros['disciplinaId']);
             });
         }
 
-        match ($filtroAprovacao) {
+        match ($filtros['filtroAprovacao']) {
             'secretaria_pendente' => $query->filtrarResumoSecretaria(ResumoAprovacaoInscricao::Pendente),
             'secretaria_aprovada' => $query->filtrarResumoSecretaria(ResumoAprovacaoInscricao::Aprovada),
             'secretaria_reprovada' => $query->filtrarResumoSecretaria(ResumoAprovacaoInscricao::Reprovada),
@@ -128,7 +201,7 @@ class InscricaoAdminController extends Controller
             default => null,
         };
 
-        match ($filtroPagamento) {
+        match ($filtros['filtroPagamento']) {
             'em_aberto' => $query->comPagamentoEmAberto(),
             'nao_pago' => $query->filtrarResumoPagamento(ResumoPagamentoInscricao::NaoPago),
             'aguardando_isencao' => $query->filtrarResumoPagamento(ResumoPagamentoInscricao::AguardandoIsencao),
@@ -141,30 +214,64 @@ class InscricaoAdminController extends Controller
             default => null,
         };
 
-        $inscricoes = $query->paginate(20)->withQueryString();
-        Inscricao::atribuirFlagDuplicataPorEmail($inscricoes);
-
-        $periodos = Periodo::query()
-            ->orderByDesc('ano')
-            ->orderByDesc('semestre')
-            ->get();
-
-        return view('inscricao.admin.index', compact(
-            'inscricoes',
-            'periodos',
-            'disciplinas',
-            'search',
-            'periodoId',
-            'todosPeriodos',
-            'aguardandoSelecaoPeriodo',
-            'disciplinaId',
-            'filtroAprovacao',
-            'filtroPagamento',
-            'limparFiltros',
-        ));
+        return $query;
     }
 
-    public function show(Inscricao $inscricao): View
+    /**
+     * Vizinhas da inscrição na ordenação da listagem (concluido_em DESC, id DESC),
+     * restritas aos filtros ativos. "anterior" é a linha acima (mais recente) e
+     * "proxima" a linha abaixo (mais antiga); null nas pontas do conjunto.
+     *
+     * @return array{anterior: string|null, proxima: string|null}
+     */
+    private function vizinhasDaInscricao(Inscricao $inscricao, Request $request): array
+    {
+        $em = $inscricao->concluido_em;
+
+        if ($em === null) {
+            return ['anterior' => null, 'proxima' => null];
+        }
+
+        $filtros = $this->resolverFiltros($request);
+        $contexto = $this->contextoListagem($request);
+
+        $anterior = $this->consultarListagem($filtros)
+            ->where(function (Builder $q) use ($em, $inscricao): void {
+                $q->where('concluido_em', '>', $em)
+                    ->orWhere(function (Builder $igual) use ($em, $inscricao): void {
+                        $igual->where('concluido_em', $em)->where('id', '>', $inscricao->id);
+                    });
+            })
+            // reorder(): descarta a ordenação DESC da listagem antes de
+            // procurar a linha imediatamente acima (a mais próxima mais nova).
+            ->reorder()
+            ->orderBy('concluido_em')
+            ->orderBy('id')
+            ->first(['id']);
+
+        $proxima = $this->consultarListagem($filtros)
+            ->where(function (Builder $q) use ($em, $inscricao): void {
+                $q->where('concluido_em', '<', $em)
+                    ->orWhere(function (Builder $igual) use ($em, $inscricao): void {
+                        $igual->where('concluido_em', $em)->where('id', '<', $inscricao->id);
+                    });
+            })
+            ->reorder()
+            ->orderByDesc('concluido_em')
+            ->orderByDesc('id')
+            ->first(['id']);
+
+        return [
+            'anterior' => $anterior === null
+                ? null
+                : route('inscricoes.show', array_merge(['inscricao' => $anterior->id], $contexto)),
+            'proxima' => $proxima === null
+                ? null
+                : route('inscricoes.show', array_merge(['inscricao' => $proxima->id], $contexto)),
+        ];
+    }
+
+    public function show(Inscricao $inscricao, Request $request): View
     {
         $inscricao->load([
             'periodo',
@@ -176,7 +283,9 @@ class InscricaoAdminController extends Controller
         ]);
         Inscricao::atribuirFlagDuplicataPorEmail([$inscricao]);
 
-        return view('inscricao.admin.show', compact('inscricao'));
+        $vizinhas = $this->vizinhasDaInscricao($inscricao, $request);
+
+        return view('inscricao.admin.show', compact('inscricao', 'vizinhas'));
     }
 
     public function relatorio(): StreamedResponse

@@ -28,13 +28,23 @@ trait RedirecionaParaShowInscricao
     ];
 
     /**
+     * Filtros e página da listagem presentes na requisição atual.
+     *
      * @return array<string, mixed>
      */
-    protected function parametrosShowInscricao(Inscricao $inscricao, Request $request): array
+    protected function contextoListagem(Request $request): array
     {
         /** @var array<string, mixed> $contexto */
         $contexto = $request->only(self::PARAMS_LISTAGEM);
 
-        return array_merge(['inscricao' => $inscricao], $contexto);
+        return $contexto;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function parametrosShowInscricao(Inscricao $inscricao, Request $request): array
+    {
+        return array_merge(['inscricao' => $inscricao], $this->contextoListagem($request));
     }
 }

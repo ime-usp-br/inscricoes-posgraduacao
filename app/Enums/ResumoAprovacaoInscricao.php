@@ -13,8 +13,8 @@ enum ResumoAprovacaoInscricao: string
     {
         return match ($this) {
             self::Pendente => 'Pendente',
-            self::Aprovada => $etapa === 'professor' ? 'Aprovada pelo Professor' : 'Aprovada pela Secretaria',
-            self::Reprovada => $etapa === 'professor' ? 'Reprovada pelo Professor' : 'Reprovada pela Secretaria',
+            self::Aprovada => 'Aprovada',
+            self::Reprovada => 'Reprovada',
             self::NaoAplicavel => '—',
         };
     }

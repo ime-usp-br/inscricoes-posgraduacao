@@ -7,10 +7,34 @@
                 </h2>
                 <x-inscricao-duplicata-badge :inscricao="$inscricao" />
             </div>
-            <x-back-link
-                :href="route('professor.inscricoes.index', request()->only(['q', 'periodo_id', 'disciplina_id']))"
-                label="Voltar à lista"
-            />
+            <div class="flex flex-wrap items-center gap-2">
+                <x-back-link
+                    :href="route('professor.inscricoes.index', request()->only(['q', 'disciplina_id', 'page']))"
+                    label="Voltar à lista"
+                />
+                @if($vizinhas['anterior'] !== null)
+                    <a data-nav="anterior" href="{{ $vizinhas['anterior'] }}"
+                       class="inline-flex items-center gap-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900 transition">
+                        <span aria-hidden="true">←</span> Anterior
+                    </a>
+                @else
+                    <span data-nav="anterior" aria-disabled="true"
+                          class="inline-flex items-center gap-1.5 rounded-md border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/40 px-3 py-2 text-sm font-semibold text-gray-400 dark:text-gray-600 cursor-not-allowed">
+                        <span aria-hidden="true">←</span> Anterior
+                    </span>
+                @endif
+                @if($vizinhas['proxima'] !== null)
+                    <a data-nav="proxima" href="{{ $vizinhas['proxima'] }}"
+                       class="inline-flex items-center gap-1.5 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-gray-900 transition">
+                        Próxima <span aria-hidden="true">→</span>
+                    </a>
+                @else
+                    <span data-nav="proxima" aria-disabled="true"
+                          class="inline-flex items-center gap-1.5 rounded-md border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/40 px-3 py-2 text-sm font-semibold text-gray-400 dark:text-gray-600 cursor-not-allowed">
+                        Próxima <span aria-hidden="true">→</span>
+                    </span>
+                @endif
+            </div>
         </div>
     </x-slot>
 

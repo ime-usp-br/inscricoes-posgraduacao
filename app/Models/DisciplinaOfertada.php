@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\OrigemAtribuicaoDocente;
+use App\Enums\SituacaoAtribuicaoDocente;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -21,6 +23,17 @@ class DisciplinaOfertada extends Model
         'nome',
         'professor_nome',
         'professor_email',
+        'professor_codpes',
+        'professor_atribuicao_origem',
+        'ministrantes_replicado',
+        'docentes_sincronizados_em',
+    ];
+
+    protected $casts = [
+        'professor_codpes' => 'integer',
+        'professor_atribuicao_origem' => OrigemAtribuicaoDocente::class,
+        'ministrantes_replicado' => 'array',
+        'docentes_sincronizados_em' => 'datetime',
     ];
 
     protected $appends = [
@@ -40,18 +53,24 @@ class DisciplinaOfertada extends Model
     }
 
     /**
-     * Único ponto que define "professor responsável": e-mail cadastrado na disciplina
-     * igual ao e-mail do usuário (sem diferenciar maiúsculas/minúsculas).
+     * Define o professor responsável pelo codpes quando disponível nos dois vínculos,
+     * mantendo o e-mail normalizado como fallback para cadastros anteriores.
      */
     public function professorResponsavelPor(User $user): bool
     {
+        if ($this->professor_codpes !== null && $user->codpes !== null) {
+            return (int) $this->professor_codpes === (int) $user->codpes;
+        }
+
         $esperado = self::normalizarEmail($this->professor_email);
 
         return $esperado !== null && $esperado === self::normalizarEmail($user->email);
     }
 
     /**
-     * Mesma regra de {@see professorResponsavelPor()}, para uso em consultas.
+     * Espelha a regra de professorResponsavelPor(): com codpes nos dois vínculos
+     * o número prevalece sobre o e-mail; sem codpes em qualquer lado, usa o
+     * e-mail normalizado como fallback para cadastros anteriores.
      *
      * @param  Builder<DisciplinaOfertada>  $query
      * @return Builder<DisciplinaOfertada>
@@ -59,12 +78,88 @@ class DisciplinaOfertada extends Model
     public function scopeResponsavelPor(Builder $query, User $user): Builder
     {
         $email = self::normalizarEmail($user->email);
+        $codpes = $user->codpes === null ? null : (int) $user->codpes;
 
-        if ($email === null) {
-            return $query->whereRaw('1 = 0');
+        return $query->where(function (Builder $query) use ($codpes, $email): void {
+            $query->whereRaw('1 = 0');
+
+            if ($codpes !== null) {
+                $query->orWhere(function (Builder $vinculo) use ($codpes): void {
+                    $vinculo->whereNotNull('professor_codpes')
+                        ->where('professor_codpes', $codpes);
+                });
+
+                if ($email !== null) {
+                    $query->orWhere(function (Builder $fallback) use ($email): void {
+                        $fallback->whereNull('professor_codpes')
+                            ->whereRaw('LOWER(TRIM(professor_email)) = ?', [$email]);
+                    });
+                }
+
+                return;
+            }
+
+            if ($email !== null) {
+                $query->orWhereRaw('LOWER(TRIM(professor_email)) = ?', [$email]);
+            }
+        });
+    }
+
+    public function situacaoAtribuicaoDocente(): SituacaoAtribuicaoDocente
+    {
+        if ($this->professor_codpes !== null && self::normalizarEmail($this->professor_email) === null) {
+            return SituacaoAtribuicaoDocente::EmailPendente;
         }
 
-        return $query->whereRaw('LOWER(TRIM(professor_email)) = ?', [$email]);
+        if ($this->professor_atribuicao_origem === OrigemAtribuicaoDocente::Manual) {
+            return SituacaoAtribuicaoDocente::Manual;
+        }
+
+        if ($this->professor_atribuicao_origem === OrigemAtribuicaoDocente::Replicado) {
+            return SituacaoAtribuicaoDocente::Replicado;
+        }
+
+        if ($this->professor_email !== null) {
+            return SituacaoAtribuicaoDocente::Manual;
+        }
+
+        $ministrantes = $this->ministrantes_replicado;
+
+        if ($ministrantes === null) {
+            return SituacaoAtribuicaoDocente::NaoSincronizado;
+        }
+
+        if (count($ministrantes) > 1) {
+            return SituacaoAtribuicaoDocente::MultiplosMinistrantes;
+        }
+
+        if ($ministrantes === []) {
+            return SituacaoAtribuicaoDocente::SemMinistrantes;
+        }
+
+        return SituacaoAtribuicaoDocente::EmailPendente;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function candidatosReplicado(): array
+    {
+        $ministrantes = $this->ministrantes_replicado;
+
+        if (! is_array($ministrantes)) {
+            return [];
+        }
+
+        /** @var list<array<string, mixed>> $candidatos */
+        $candidatos = array_values(array_filter(
+            $ministrantes,
+            fn (mixed $candidato): bool => is_array($candidato)
+                && is_numeric($candidato['codpes'] ?? null)
+                && is_string($candidato['nome'] ?? null),
+        ));
+
+        return $candidatos;
     }
 
     /**
@@ -75,4 +170,3 @@ class DisciplinaOfertada extends Model
         return $this->belongsTo(Periodo::class);
     }
 }
-

@@ -151,6 +151,16 @@ class PeriodoEDisciplinaCadastroTest extends TestCase
         $mock->shouldReceive('listarParaPeriodo')
             ->andReturn($disciplinas);
 
+        $mock->shouldReceive('resumoUltimaImportacao')
+            ->andReturn([
+                'atribuidas' => 0,
+                'multiplos_ministrantes' => 0,
+                'sem_ministrantes' => 0,
+                'sem_email' => 0,
+                'manuais_preservadas' => 0,
+                'sincronizacao_falhou' => false,
+            ]);
+
         $mock->shouldReceive('importarParaPeriodo')
             ->andReturnUsing(function (Periodo $periodo) use ($disciplinas): int {
                 foreach ($disciplinas as $disciplina) {

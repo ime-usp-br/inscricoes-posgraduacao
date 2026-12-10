@@ -4,7 +4,6 @@ namespace App\Providers;
 
 use App\Contracts\WspixClient;
 use App\Models\EmailLog;
-use App\Services\WspixHttpClient;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
@@ -15,6 +14,7 @@ use App\Policies\EmailLogPolicy;
 use App\Policies\PermissionPolicy;
 use App\Policies\RolePolicy;
 use App\Policies\UserPolicy;
+use App\Services\WspixHttpClient;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;

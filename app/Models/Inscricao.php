@@ -10,12 +10,12 @@ use App\Enums\ResumoAprovacaoInscricao;
 use App\Enums\ResumoPagamentoInscricao;
 use App\Enums\SolicitacaoIsencaoStatus;
 use Carbon\CarbonInterface;
-use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -25,6 +25,10 @@ class Inscricao extends Model
 {
     /** @var list<string> */
     public const DEPARTAMENTOS_COM_PAGAMENTO = ['MAC', 'MAE'];
+
+    public const GRUPO_DISCIPLINAS_SEM_TAXA = 'sem_taxa';
+
+    public const GRUPO_DISCIPLINAS_COM_TAXA = 'com_taxa';
 
     /** @var list<string> */
     public const SLOTS_DISCIPLINA = ['obrigatoria', 'opcional_1', 'opcional_2'];
@@ -95,10 +99,44 @@ class Inscricao extends Model
      */
     public function scopeComDisciplinaAprovadaPelaSecretaria(Builder $query): Builder
     {
-        return $query->where(function (Builder $q): void {
-            $q->where('aprovacao_obrigatoria_secretaria', AprovacaoSecretariaDisciplina::Aprovado)
-                ->orWhere('aprovacao_opcional_1_secretaria', AprovacaoSecretariaDisciplina::Aprovado)
-                ->orWhere('aprovacao_opcional_2_secretaria', AprovacaoSecretariaDisciplina::Aprovado);
+        $slots = [
+            ['disciplina_obrigatoria_id', 'aprovacao_obrigatoria_secretaria'],
+            ['disciplina_opcional_1_id', 'aprovacao_opcional_1_secretaria'],
+            ['disciplina_opcional_2_id', 'aprovacao_opcional_2_secretaria'],
+        ];
+
+        return $query->where(function (Builder $q) use ($slots): void {
+            foreach ($slots as [$campoDisciplina, $campoAprovacao]) {
+                $q->orWhere(function (Builder $slot) use ($campoDisciplina, $campoAprovacao): void {
+                    $slot->whereNotNull($campoDisciplina)
+                        ->where($campoAprovacao, AprovacaoSecretariaDisciplina::Aprovado);
+                });
+            }
+        });
+    }
+
+    /**
+     * Ao menos uma disciplina elegível e aprovada pelo professor.
+     *
+     * @param  Builder<Inscricao>  $query
+     * @return Builder<Inscricao>
+     */
+    public function scopeComDisciplinaAprovadaPeloProfessor(Builder $query): Builder
+    {
+        $slots = [
+            ['disciplina_obrigatoria_id', 'aprovacao_obrigatoria_secretaria', 'aprovacao_obrigatoria_professor'],
+            ['disciplina_opcional_1_id', 'aprovacao_opcional_1_secretaria', 'aprovacao_opcional_1_professor'],
+            ['disciplina_opcional_2_id', 'aprovacao_opcional_2_secretaria', 'aprovacao_opcional_2_professor'],
+        ];
+
+        return $query->where(function (Builder $q) use ($slots): void {
+            foreach ($slots as [$campoDisciplina, $campoSecretaria, $campoProfessor]) {
+                $q->orWhere(function (Builder $slot) use ($campoDisciplina, $campoSecretaria, $campoProfessor): void {
+                    $slot->whereNotNull($campoDisciplina)
+                        ->where($campoSecretaria, AprovacaoSecretariaDisciplina::Aprovado)
+                        ->where($campoProfessor, AprovacaoProfessorDisciplina::Aprovado);
+                });
+            }
         });
     }
 
@@ -142,6 +180,23 @@ class Inscricao extends Model
         return $result;
     }
 
+    /**
+     * @return list<array{slot: string, disciplina: DisciplinaOfertada, aprovacao: string, justificativa: ?string}>
+     */
+    public function disciplinasParaAprovacaoSecretariaNoGrupo(string $grupo): array
+    {
+        if (! in_array($grupo, [self::GRUPO_DISCIPLINAS_SEM_TAXA, self::GRUPO_DISCIPLINAS_COM_TAXA], true)) {
+            return [];
+        }
+
+        $comTaxa = $grupo === self::GRUPO_DISCIPLINAS_COM_TAXA;
+
+        return array_values(array_filter(
+            $this->disciplinasParaAprovacaoSecretaria(),
+            fn (array $item): bool => $this->requerPagamentoNoSlot($item['slot']) === $comTaxa
+        ));
+    }
+
     public function aprovacaoSecretariaParaSlot(string $slot): ?AprovacaoSecretariaDisciplina
     {
         return match ($slot) {
@@ -169,7 +224,10 @@ class Inscricao extends Model
         }
 
         foreach ($this->disciplinasParaAprovacaoSecretaria() as $item) {
-            if ($this->aprovacaoSecretariaParaSlot($item['slot']) !== AprovacaoSecretariaDisciplina::Aprovado) {
+            if (
+                $this->aprovacaoSecretariaParaSlot($item['slot']) !== AprovacaoSecretariaDisciplina::Aprovado
+                && ! $this->pagamentoEmAbertoNoSlot($item['slot'])
+            ) {
                 return true;
             }
         }
@@ -178,17 +236,38 @@ class Inscricao extends Model
     }
 
     /**
-     * Aprova todas as disciplinas da inscrição que ainda não estão aprovadas pela secretaria.
+     * Aprova todas as disciplinas liberadas que ainda não estão aprovadas pela secretaria.
+     * Disciplinas com pagamento ou isenção em aberto permanecem inalteradas.
      */
     public function aprovarTodasDisciplinasPelaSecretaria(): int
     {
-        if ($this->temPagamentoEmAberto()) {
+        return $this->aprovarDisciplinasLiberadasPelaSecretaria(
+            $this->disciplinasParaAprovacaoSecretaria()
+        );
+    }
+
+    /**
+     * Aprova um bloco inteiro somente quando todas as suas disciplinas estão liberadas.
+     */
+    public function aprovarDisciplinasPelaSecretariaNoGrupo(string $grupo): int
+    {
+        $disciplinas = $this->disciplinasParaAprovacaoSecretariaNoGrupo($grupo);
+
+        if ($disciplinas === [] || $this->temPagamentoEmAbertoNoGrupo($grupo)) {
             return 0;
         }
 
+        return $this->aprovarDisciplinasLiberadasPelaSecretaria($disciplinas);
+    }
+
+    /**
+     * @param  list<array{slot: string, disciplina: DisciplinaOfertada, aprovacao: string, justificativa: ?string}>  $disciplinas
+     */
+    private function aprovarDisciplinasLiberadasPelaSecretaria(array $disciplinas): int
+    {
         $aprovadas = 0;
 
-        foreach ($this->disciplinasParaAprovacaoSecretaria() as $item) {
+        foreach ($disciplinas as $item) {
             $field = match ($item['slot']) {
                 'obrigatoria' => 'aprovacao_obrigatoria_secretaria',
                 'opcional_1' => 'aprovacao_opcional_1_secretaria',
@@ -196,7 +275,11 @@ class Inscricao extends Model
                 default => null,
             };
 
-            if ($field === null || $this->{$field} === AprovacaoSecretariaDisciplina::Aprovado) {
+            if (
+                $field === null
+                || $this->{$field} === AprovacaoSecretariaDisciplina::Aprovado
+                || $this->pagamentoEmAbertoNoSlot($item['slot'])
+            ) {
                 continue;
             }
 
@@ -281,7 +364,7 @@ class Inscricao extends Model
         }
 
         if ($aprovacao === AprovacaoSecretariaDisciplina::Aprovado) {
-            $this->garantirPagamentoQuitadoParaAprovacao();
+            $this->garantirPagamentoQuitadoParaAprovacaoNoSlot($slot);
         }
 
         $this->{$field} = $aprovacao;
@@ -547,37 +630,48 @@ class Inscricao extends Model
      */
     public function scopeFiltrarResumoSecretaria(Builder $query, ResumoAprovacaoInscricao $resumo): Builder
     {
+        $slots = [
+            ['disciplina_obrigatoria_id', 'aprovacao_obrigatoria_secretaria'],
+            ['disciplina_opcional_1_id', 'aprovacao_opcional_1_secretaria'],
+            ['disciplina_opcional_2_id', 'aprovacao_opcional_2_secretaria'],
+        ];
+
         return match ($resumo) {
             ResumoAprovacaoInscricao::Aprovada => $query->comDisciplinaAprovadaPelaSecretaria(),
             ResumoAprovacaoInscricao::Reprovada => $query
-                ->whereNot(function (Builder $sub): void {
-                    $sub->comDisciplinaAprovadaPelaSecretaria();
-                })
                 ->where(function (Builder $q): void {
-                    $q->where(function (Builder $inner): void {
-                        $inner->whereNull('disciplina_obrigatoria_id')
-                            ->orWhere('aprovacao_obrigatoria_secretaria', AprovacaoSecretariaDisciplina::Reprovado);
-                    })
-                        ->where(function (Builder $inner): void {
-                            $inner->whereNull('disciplina_opcional_1_id')
-                                ->orWhere('aprovacao_opcional_1_secretaria', AprovacaoSecretariaDisciplina::Reprovado);
-                        })
-                        ->where(function (Builder $inner): void {
-                            $inner->whereNull('disciplina_opcional_2_id')
-                                ->orWhere('aprovacao_opcional_2_secretaria', AprovacaoSecretariaDisciplina::Reprovado);
-                        })
-                        ->where(function (Builder $inner): void {
-                            $inner->whereNotNull('disciplina_obrigatoria_id')
-                                ->orWhereNotNull('disciplina_opcional_1_id')
-                                ->orWhereNotNull('disciplina_opcional_2_id');
+                    $q->whereNotNull('disciplina_obrigatoria_id')
+                        ->orWhereNotNull('disciplina_opcional_1_id')
+                        ->orWhereNotNull('disciplina_opcional_2_id');
+                })
+                ->where(function (Builder $q) use ($slots): void {
+                    foreach ($slots as [$campoDisciplina, $campoAprovacao]) {
+                        $q->where(function (Builder $slot) use ($campoDisciplina, $campoAprovacao): void {
+                            $slot->whereNull($campoDisciplina)
+                                ->orWhere($campoAprovacao, AprovacaoSecretariaDisciplina::Reprovado);
                         });
+                    }
                 }),
             ResumoAprovacaoInscricao::Pendente => $query
-                ->whereNot(function (Builder $sub): void {
-                    $sub->comDisciplinaAprovadaPelaSecretaria();
+                ->where(function (Builder $q) use ($slots): void {
+                    foreach ($slots as [$campoDisciplina, $campoAprovacao]) {
+                        $q->where(function (Builder $slot) use ($campoDisciplina, $campoAprovacao): void {
+                            $slot->whereNull($campoDisciplina)
+                                ->orWhereNull($campoAprovacao)
+                                ->orWhere($campoAprovacao, '!=', AprovacaoSecretariaDisciplina::Aprovado);
+                        });
+                    }
                 })
-                ->whereNot(function (Builder $sub): void {
-                    $sub->filtrarResumoSecretaria(ResumoAprovacaoInscricao::Reprovada);
+                ->where(function (Builder $q) use ($slots): void {
+                    foreach ($slots as [$campoDisciplina, $campoAprovacao]) {
+                        $q->orWhere(function (Builder $slot) use ($campoDisciplina, $campoAprovacao): void {
+                            $slot->whereNotNull($campoDisciplina)
+                                ->where(function (Builder $aprovacao) use ($campoAprovacao): void {
+                                    $aprovacao->whereNull($campoAprovacao)
+                                        ->orWhere($campoAprovacao, '!=', AprovacaoSecretariaDisciplina::Reprovado);
+                                });
+                        });
+                    }
                 }),
             default => $query,
         };
@@ -589,38 +683,56 @@ class Inscricao extends Model
      */
     public function scopeFiltrarResumoProfessor(Builder $query, ResumoAprovacaoInscricao $resumo): Builder
     {
+        $slots = [
+            ['disciplina_obrigatoria_id', 'aprovacao_obrigatoria_secretaria', 'aprovacao_obrigatoria_professor'],
+            ['disciplina_opcional_1_id', 'aprovacao_opcional_1_secretaria', 'aprovacao_opcional_1_professor'],
+            ['disciplina_opcional_2_id', 'aprovacao_opcional_2_secretaria', 'aprovacao_opcional_2_professor'],
+        ];
+
         return match ($resumo) {
-            ResumoAprovacaoInscricao::Aprovada => $query->where(function (Builder $q): void {
-                $q->where('aprovacao_obrigatoria_professor', AprovacaoProfessorDisciplina::Aprovado)
-                    ->orWhere('aprovacao_opcional_1_professor', AprovacaoProfessorDisciplina::Aprovado)
-                    ->orWhere('aprovacao_opcional_2_professor', AprovacaoProfessorDisciplina::Aprovado);
-            }),
+            ResumoAprovacaoInscricao::Aprovada => $query->comDisciplinaAprovadaPeloProfessor(),
             ResumoAprovacaoInscricao::Reprovada => $query
                 ->comDisciplinaAprovadaPelaSecretaria()
-                ->whereNot(function (Builder $sub): void {
-                    $sub->filtrarResumoProfessor(ResumoAprovacaoInscricao::Aprovada);
-                })
-                ->where(function (Builder $q): void {
-                    $q->where(function (Builder $inner): void {
-                        $inner->where('aprovacao_obrigatoria_secretaria', '!=', AprovacaoSecretariaDisciplina::Aprovado)
-                            ->orWhere('aprovacao_obrigatoria_professor', AprovacaoProfessorDisciplina::Reprovado);
-                    })
-                        ->where(function (Builder $inner): void {
-                            $inner->where('aprovacao_opcional_1_secretaria', '!=', AprovacaoSecretariaDisciplina::Aprovado)
-                                ->orWhere('aprovacao_opcional_1_professor', AprovacaoProfessorDisciplina::Reprovado);
-                        })
-                        ->where(function (Builder $inner): void {
-                            $inner->where('aprovacao_opcional_2_secretaria', '!=', AprovacaoSecretariaDisciplina::Aprovado)
-                                ->orWhere('aprovacao_opcional_2_professor', AprovacaoProfessorDisciplina::Reprovado);
+                ->where(function (Builder $q) use ($slots): void {
+                    foreach ($slots as [$campoDisciplina, $campoSecretaria, $campoProfessor]) {
+                        $q->where(function (Builder $slot) use ($campoDisciplina, $campoSecretaria, $campoProfessor): void {
+                            $slot->whereNull($campoDisciplina)
+                                ->orWhere(function (Builder $secretaria) use ($campoSecretaria): void {
+                                    $secretaria->whereNull($campoSecretaria)
+                                        ->orWhere($campoSecretaria, '!=', AprovacaoSecretariaDisciplina::Aprovado);
+                                })
+                                ->orWhere($campoProfessor, AprovacaoProfessorDisciplina::Reprovado);
                         });
+                    }
                 }),
             ResumoAprovacaoInscricao::Pendente => $query
                 ->comDisciplinaAprovadaPelaSecretaria()
-                ->whereNot(function (Builder $sub): void {
-                    $sub->filtrarResumoProfessor(ResumoAprovacaoInscricao::Aprovada);
+                ->where(function (Builder $q) use ($slots): void {
+                    foreach ($slots as [$campoDisciplina, $campoSecretaria, $campoProfessor]) {
+                        $q->where(function (Builder $slot) use ($campoDisciplina, $campoSecretaria, $campoProfessor): void {
+                            $slot->whereNull($campoDisciplina)
+                                ->orWhere(function (Builder $secretaria) use ($campoSecretaria): void {
+                                    $secretaria->whereNull($campoSecretaria)
+                                        ->orWhere($campoSecretaria, '!=', AprovacaoSecretariaDisciplina::Aprovado);
+                                })
+                                ->orWhere(function (Builder $professor) use ($campoProfessor): void {
+                                    $professor->whereNull($campoProfessor)
+                                        ->orWhere($campoProfessor, '!=', AprovacaoProfessorDisciplina::Aprovado);
+                                });
+                        });
+                    }
                 })
-                ->whereNot(function (Builder $sub): void {
-                    $sub->filtrarResumoProfessor(ResumoAprovacaoInscricao::Reprovada);
+                ->where(function (Builder $q) use ($slots): void {
+                    foreach ($slots as [$campoDisciplina, $campoSecretaria, $campoProfessor]) {
+                        $q->orWhere(function (Builder $slot) use ($campoDisciplina, $campoSecretaria, $campoProfessor): void {
+                            $slot->whereNotNull($campoDisciplina)
+                                ->where($campoSecretaria, AprovacaoSecretariaDisciplina::Aprovado)
+                                ->where(function (Builder $professor) use ($campoProfessor): void {
+                                    $professor->whereNull($campoProfessor)
+                                        ->orWhere($campoProfessor, '!=', AprovacaoProfessorDisciplina::Reprovado);
+                                });
+                        });
+                    }
                 }),
             default => $query,
         };
@@ -628,7 +740,11 @@ class Inscricao extends Model
 
     public function statusLabel(): string
     {
-        return $this->status?->label() ?? InscricaoStatus::Inscrito->label();
+        $status = $this->getAttribute('status');
+
+        return $status instanceof InscricaoStatus
+            ? $status->label()
+            : InscricaoStatus::Inscrito->label();
     }
 
     public function justificativaParaSlot(string $slot): ?string
@@ -708,6 +824,36 @@ class Inscricao extends Model
         $status = $this->pagamentos_disciplinas[$slot] ?? null;
 
         return is_string($status) ? PagamentoDisciplinaStatus::tryFrom($status) : null;
+    }
+
+    public function requerPagamentoNoSlot(string $slot): bool
+    {
+        return $this->isCandidatoSujeitoAPagamento()
+            && self::departamentoRequerPagamento($this->disciplinaNoSlot($slot));
+    }
+
+    public function pagamentoEmAbertoNoSlot(string $slot): bool
+    {
+        if (! $this->requerPagamentoNoSlot($slot)) {
+            return false;
+        }
+
+        return in_array(
+            $this->statusPagamentoNoSlot($slot) ?? PagamentoDisciplinaStatus::Pendente,
+            [PagamentoDisciplinaStatus::Pendente, PagamentoDisciplinaStatus::AguardandoIsencao],
+            true
+        );
+    }
+
+    public function temPagamentoEmAbertoNoGrupo(string $grupo): bool
+    {
+        foreach ($this->disciplinasParaAprovacaoSecretariaNoGrupo($grupo) as $item) {
+            if ($this->pagamentoEmAbertoNoSlot($item['slot'])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -857,12 +1003,23 @@ class Inscricao extends Model
 
     private function garantirPagamentoQuitadoParaAprovacao(): void
     {
-        if (! $this->temPagamentoEmAberto()) {
+        if (! $this->temPagamentoEmAbertoNoGrupo(self::GRUPO_DISCIPLINAS_COM_TAXA)) {
             return;
         }
 
         throw new RuntimeException(
             'Não é possível aprovar a inscrição enquanto houver pagamento ou isenção pendente.'
+        );
+    }
+
+    private function garantirPagamentoQuitadoParaAprovacaoNoSlot(string $slot): void
+    {
+        if (! $this->pagamentoEmAbertoNoSlot($slot)) {
+            return;
+        }
+
+        throw new RuntimeException(
+            'Não é possível aprovar esta disciplina enquanto seu pagamento ou isenção estiver pendente.'
         );
     }
 
@@ -955,12 +1112,12 @@ class Inscricao extends Model
     public function scopeSemPagamentoAplicavel(Builder $query): Builder
     {
         return $query->where(function (Builder $q): void {
-            $q->where('aluno_usp', true)
-                ->orWhere(function (Builder $inner): void {
-                    $inner->whereNull('dados_etapa_2')
-                        ->orWhere('dados_etapa_2->formado_graduacao_usp', '!=', 'nao');
-                })
-                ->orWhereNull('pagamentos_disciplinas');
+            $q->whereNull('pagamentos_disciplinas')
+                ->orWhere(function (Builder $vazio): void {
+                    foreach (self::SLOTS_DISCIPLINA as $slot) {
+                        $vazio->whereNull("pagamentos_disciplinas->{$slot}");
+                    }
+                });
         });
     }
 
@@ -970,37 +1127,50 @@ class Inscricao extends Model
      */
     public function scopeComPagamentoPendente(Builder $query): Builder
     {
-        $pendente = PagamentoDisciplinaStatus::Pendente->value;
-
-        return $query->whereNotNull('pagamentos_disciplinas')
-            ->where(function (Builder $q) use ($pendente): void {
-                $q->where('pagamentos_disciplinas->obrigatoria', $pendente)
-                    ->orWhere('pagamentos_disciplinas->opcional_1', $pendente)
-                    ->orWhere('pagamentos_disciplinas->opcional_2', $pendente);
-            });
+        return $this->exigirAlgumSlotDePagamento($query, [PagamentoDisciplinaStatus::Pendente->value]);
     }
 
     /**
      * @param  Builder<Inscricao>  $query
      * @return Builder<Inscricao>
      */
-    public function scopeComPagamentoConcluido(Builder $query): Builder
+    public function scopeComPagamentoAguardandoIsencao(Builder $query): Builder
     {
-        $pendente = PagamentoDisciplinaStatus::Pendente->value;
-
-        return $query->whereNotNull('pagamentos_disciplinas')
-            ->where(function (Builder $q) use ($pendente): void {
-                foreach (self::SLOTS_DISCIPLINA as $slot) {
-                    $q->where(function (Builder $slotQuery) use ($slot, $pendente): void {
-                        $slotQuery->whereNull("pagamentos_disciplinas->{$slot}")
-                            ->orWhere("pagamentos_disciplinas->{$slot}", '!=', $pendente);
-                    });
-                }
-            });
+        return $this->exigirAlgumSlotDePagamento($query, [PagamentoDisciplinaStatus::AguardandoIsencao->value]);
     }
 
     /**
-     * Pagos e não aplicáveis (tudo que não está com pagamento pendente).
+     * Pagamento ou isenção ainda em aberto em pelo menos um slot.
+     *
+     * @param  Builder<Inscricao>  $query
+     * @return Builder<Inscricao>
+     */
+    public function scopeComPagamentoEmAberto(Builder $query): Builder
+    {
+        return $this->exigirAlgumSlotDePagamento($query, [
+            PagamentoDisciplinaStatus::Pendente->value,
+            PagamentoDisciplinaStatus::AguardandoIsencao->value,
+        ]);
+    }
+
+    /**
+     * Todos os slots informados estão pagos ou isentos, com ao menos um slot presente.
+     *
+     * @param  Builder<Inscricao>  $query
+     * @return Builder<Inscricao>
+     */
+    public function scopeComPagamentoConcluido(Builder $query): Builder
+    {
+        $status = [PagamentoDisciplinaStatus::Pago->value, PagamentoDisciplinaStatus::Isento->value];
+
+        return $this->exigirAlgumSlotDePagamento(
+            $this->restringirPagamentosExistentesA($query, $status),
+            $status
+        );
+    }
+
+    /**
+     * Quitados ou não aplicáveis, mantendo o alias legado "demais".
      *
      * @param  Builder<Inscricao>  $query
      * @return Builder<Inscricao>
@@ -1011,6 +1181,81 @@ class Inscricao extends Model
             $q->semPagamentoAplicavel()
                 ->orWhere(fn (Builder $sub): Builder => $sub->comPagamentoConcluido());
         });
+    }
+
+    /**
+     * @param  Builder<Inscricao>  $query
+     * @return Builder<Inscricao>
+     */
+    public function scopeFiltrarResumoPagamento(Builder $query, ResumoPagamentoInscricao $resumo): Builder
+    {
+        $pago = PagamentoDisciplinaStatus::Pago->value;
+        $isento = PagamentoDisciplinaStatus::Isento->value;
+        $pendente = PagamentoDisciplinaStatus::Pendente->value;
+
+        return match ($resumo) {
+            ResumoPagamentoInscricao::NaoAplicavel => $query->semPagamentoAplicavel(),
+            ResumoPagamentoInscricao::AguardandoIsencao => $query->comPagamentoAguardandoIsencao(),
+            ResumoPagamentoInscricao::NaoPago => $this->exigirAlgumSlotDePagamento(
+                $this->restringirPagamentosExistentesA($query, [$pendente, $pago, $isento]),
+                [$pendente]
+            ),
+            ResumoPagamentoInscricao::Isento => $this->exigirAlgumSlotDePagamento(
+                $this->restringirPagamentosExistentesA($query, [$isento]),
+                [$isento]
+            ),
+            ResumoPagamentoInscricao::Pago => $this->exigirAlgumSlotDePagamento(
+                $this->restringirPagamentosExistentesA($query, [$pago]),
+                [$pago]
+            ),
+            ResumoPagamentoInscricao::PagoOuIsento => $this->exigirAlgumSlotDePagamento(
+                $this->exigirAlgumSlotDePagamento(
+                    $this->restringirPagamentosExistentesA($query, [$pago, $isento]),
+                    [$pago]
+                ),
+                [$isento]
+            ),
+        };
+    }
+
+    /**
+     * @param  Builder<Inscricao>  $query
+     * @param  list<string>  $status
+     * @return Builder<Inscricao>
+     */
+    private function exigirAlgumSlotDePagamento(Builder $query, array $status): Builder
+    {
+        return $query->whereNotNull('pagamentos_disciplinas')
+            ->where(function (Builder $q) use ($status): void {
+                foreach (self::SLOTS_DISCIPLINA as $slot) {
+                    foreach ($status as $valor) {
+                        $q->orWhere("pagamentos_disciplinas->{$slot}", $valor);
+                    }
+                }
+            });
+    }
+
+    /**
+     * Limita os valores dos slots presentes sem exigir que todos existam no JSON.
+     *
+     * @param  Builder<Inscricao>  $query
+     * @param  list<string>  $status
+     * @return Builder<Inscricao>
+     */
+    private function restringirPagamentosExistentesA(Builder $query, array $status): Builder
+    {
+        return $query->whereNotNull('pagamentos_disciplinas')
+            ->where(function (Builder $q) use ($status): void {
+                foreach (self::SLOTS_DISCIPLINA as $slot) {
+                    $q->where(function (Builder $slotQuery) use ($slot, $status): void {
+                        $slotQuery->whereNull("pagamentos_disciplinas->{$slot}");
+
+                        foreach ($status as $valor) {
+                            $slotQuery->orWhere("pagamentos_disciplinas->{$slot}", $valor);
+                        }
+                    });
+                }
+            });
     }
 
     public function temPagamentoPendente(): bool
@@ -1088,7 +1333,7 @@ class Inscricao extends Model
             return null;
         }
 
-        $digits = preg_replace('/\D/', '', (string) $cpf);
+        $digits = preg_replace('/\D/', '', (string) $cpf) ?? '';
 
         return strlen($digits) === 11 ? $digits : null;
     }
@@ -1117,7 +1362,7 @@ class Inscricao extends Model
             ->whereRaw('LOWER(TRIM(email)) = ?', [$email])
             ->max('id');
 
-        if ($idMaisRecente === null) {
+        if (! is_numeric($idMaisRecente)) {
             return false;
         }
 
@@ -1131,11 +1376,11 @@ class Inscricao extends Model
     /**
      * Marca inscrições mais antigas com o mesmo e-mail como duplicata (a mais recente por id não é duplicata).
      *
-     * @param  iterable<int, self>  $inscricoes
+     * @param  iterable<int, self>|LengthAwarePaginator<int, self>  $inscricoes
      */
     public static function atribuirFlagDuplicataPorEmail(iterable $inscricoes): void
     {
-        if ($inscricoes instanceof Paginator) {
+        if ($inscricoes instanceof LengthAwarePaginator) {
             $colecao = $inscricoes->getCollection();
         } elseif ($inscricoes instanceof Collection) {
             $colecao = $inscricoes;
@@ -1143,13 +1388,15 @@ class Inscricao extends Model
             $colecao = collect($inscricoes);
         }
 
+        /** @var Collection<int, self> $colecao */
         $colecao = $colecao
             ->filter(fn (mixed $item): bool => $item instanceof self)
             ->values();
 
+        /** @var Collection<int, string> $emails */
         $emails = $colecao
             ->map(fn (self $inscricao): ?string => $inscricao->emailNormalizado())
-            ->filter()
+            ->filter(fn (?string $email): bool => $email !== null)
             ->unique()
             ->values();
 
@@ -1170,13 +1417,20 @@ class Inscricao extends Model
             ->havingRaw('COUNT(*) > 1')
             ->pluck('latest_id', 'email_norm');
 
+        $idsMaisRecentes = [];
+        foreach ($idMaisRecentePorEmail as $email => $id) {
+            if (is_string($email) && is_numeric($id)) {
+                $idsMaisRecentes[$email] = (int) $id;
+            }
+        }
+
         foreach ($colecao as $inscricao) {
             $email = $inscricao->emailNormalizado();
+            $idMaisRecente = $email === null ? null : ($idsMaisRecentes[$email] ?? null);
+
             $inscricao->setAttribute(
                 'eh_duplicata',
-                $email !== null
-                    && $idMaisRecentePorEmail->has($email)
-                    && (int) $idMaisRecentePorEmail->get($email) !== (int) $inscricao->id
+                $idMaisRecente !== null && $idMaisRecente !== (int) $inscricao->id
             );
         }
     }

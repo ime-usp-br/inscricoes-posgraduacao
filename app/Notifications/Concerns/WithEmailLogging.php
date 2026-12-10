@@ -47,7 +47,16 @@ trait WithEmailLogging
         $this->emailLogUuid = (string) Str::uuid();
         $this->emailNotificationType = static::class;
         $this->emailNotifiableType = get_class($notifiable);
-        $this->emailNotifiableId = property_exists($notifiable, 'id') ? (string) $notifiable->id : null;
+        $this->emailNotifiableId = null;
+        $notifiableProperties = get_object_vars($notifiable);
+
+        if (array_key_exists('id', $notifiableProperties)) {
+            $notifiableId = $notifiableProperties['id'];
+
+            if (is_scalar($notifiableId) || $notifiableId instanceof \Stringable || $notifiableId === null) {
+                $this->emailNotifiableId = (string) $notifiableId;
+            }
+        }
 
         // Add as Symfony headers when the message is being built
         $message->withSymfonyMessage(function ($email): void {

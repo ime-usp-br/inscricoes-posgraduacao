@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\AprovacaoProfessorDisciplina;
 use App\Enums\AprovacaoSecretariaDisciplina;
 use App\Http\Controllers\Concerns\DownloadsInscricaoPdf;
+use App\Http\Controllers\Concerns\RedirecionaParaShowInscricao;
 use App\Http\Requests\AprovarDisciplinaProfessorRequest;
 use App\Models\DisciplinaOfertada;
 use App\Models\Inscricao;
@@ -21,65 +22,180 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class InscricaoProfessorController extends Controller
 {
     use DownloadsInscricaoPdf;
+    use RedirecionaParaShowInscricao;
 
     public function index(Request $request): View
     {
         $usuario = $this->usuario();
-        $search = trim($request->string('q')->toString());
-        $disciplinaId = $request->integer('disciplina_id');
-
-        $periodoAtivo = Periodo::ativoParaInscricoes();
+        $filtros = $this->resolverFiltros($request, $usuario);
 
         $disciplinas = DisciplinaOfertada::query()
             ->with('periodo')
+            ->where('periodo_id', $filtros['periodoAtivoId'])
             ->when(! $usuario->isAdmin(), fn (Builder $q) => $q->responsavelPor($usuario))
             ->orderByDesc('periodo_id')
             ->orderBy('departamento')
             ->orderBy('codigo')
             ->get();
 
-        // Ignora filtro por disciplina que o usuário não pode avaliar.
-        if ($disciplinaId > 0 && ! $disciplinas->contains('id', $disciplinaId)) {
+        $inscricoes = $this->consultarListagem($filtros, $usuario)
+            ->with(['periodo', 'disciplinaObrigatoria', 'disciplinaOpcional1', 'disciplinaOpcional2'])
+            ->paginate(20)
+            ->withQueryString();
+        Inscricao::atribuirFlagDuplicataPorEmail($inscricoes);
+
+        $limparFiltros = $filtros['search'] !== '' || $filtros['disciplinaId'] > 0;
+
+        return view('inscricao.professor.index', compact(
+            'inscricoes',
+            'disciplinas',
+            'limparFiltros',
+        ) + [
+            'search' => $filtros['search'],
+            'disciplinaId' => $filtros['disciplinaId'],
+            'semPeriodoAtivo' => $filtros['semPeriodoAtivo'],
+        ]);
+    }
+
+    /**
+     * Resolve os filtros da listagem do professor, ignorando disciplina que o
+     * usuário não pode avaliar (mesmo reset do select).
+     *
+     * @return array{search: string, disciplinaId: int, periodoAtivoId: int, semPeriodoAtivo: bool}
+     */
+    private function resolverFiltros(Request $request, User $usuario): array
+    {
+        $search = trim($request->string('q')->toString());
+        $disciplinaId = $request->integer('disciplina_id');
+
+        $periodoAtivo = Periodo::ativoParaInscricoes();
+        $semPeriodoAtivo = $periodoAtivo === null;
+        $periodoAtivoId = $periodoAtivo === null ? 0 : $periodoAtivo->id;
+
+        if ($disciplinaId > 0 && ! DisciplinaOfertada::query()
+            ->where('periodo_id', $periodoAtivoId)
+            ->when(! $usuario->isAdmin(), fn (Builder $q) => $q->responsavelPor($usuario))
+            ->whereKey($disciplinaId)
+            ->exists()) {
             $disciplinaId = 0;
         }
 
+        return [
+            'search' => $search,
+            'disciplinaId' => $disciplinaId,
+            'periodoAtivoId' => $periodoAtivoId,
+            'semPeriodoAtivo' => $semPeriodoAtivo,
+        ];
+    }
+
+    /**
+     * Monta a consulta da listagem (sem paginação) na ordenação canônica
+     * (concluido_em DESC, id DESC), reaproveitada pela navegação Anterior/Próxima:
+     * só período ativo e inscrições sob responsabilidade do usuário.
+     *
+     * @param  array{search: string, disciplinaId: int, periodoAtivoId: int, semPeriodoAtivo: bool}  $filtros
+     * @return Builder<Inscricao>
+     */
+    private function consultarListagem(array $filtros, User $usuario): Builder
+    {
         $query = Inscricao::query()
-            ->with(['periodo', 'disciplinaObrigatoria', 'disciplinaOpcional1', 'disciplinaOpcional2'])
             ->where('etapa_concluida', '>=', 3)
             ->avaliavelPeloProfessor($usuario)
             ->orderByDesc('concluido_em')
             ->orderByDesc('id');
 
-        if ($search !== '') {
-            $query->where('nome_completo', 'like', '%'.$search.'%');
+        if ($filtros['search'] !== '') {
+            $query->where('nome_completo', 'like', '%'.$filtros['search'].'%');
         }
 
-        if ($periodoAtivo) {
-            $query->where('periodo_id', $periodoAtivo->id);
-        }
+        $query->where('periodo_id', $filtros['periodoAtivoId']);
 
-        if ($disciplinaId > 0) {
-            $query->where(function (Builder $q) use ($disciplinaId): void {
-                $q->where('disciplina_obrigatoria_id', $disciplinaId)
-                    ->orWhere('disciplina_opcional_1_id', $disciplinaId)
-                    ->orWhere('disciplina_opcional_2_id', $disciplinaId);
+        if ($filtros['disciplinaId'] > 0) {
+            $slots = [
+                ['disciplina_obrigatoria_id', 'aprovacao_obrigatoria_secretaria'],
+                ['disciplina_opcional_1_id', 'aprovacao_opcional_1_secretaria'],
+                ['disciplina_opcional_2_id', 'aprovacao_opcional_2_secretaria'],
+            ];
+
+            $query->where(function (Builder $q) use ($filtros, $slots, $usuario): void {
+                foreach ($slots as [$campoDisciplina, $campoAprovacao]) {
+                    $q->orWhere(function (Builder $slot) use ($filtros, $campoDisciplina, $campoAprovacao, $usuario): void {
+                        $slot->where($campoDisciplina, $filtros['disciplinaId']);
+
+                        // Para o professor, a disciplina só conta quando o slot está
+                        // aprovado pela Secretaria, ou seja, elegível para avaliação.
+                        if (! $usuario->isAdmin()) {
+                            $slot->where($campoAprovacao, AprovacaoSecretariaDisciplina::Aprovado);
+                        }
+                    });
+                }
             });
         }
 
-        $inscricoes = $query->paginate(20)->withQueryString();
-        Inscricao::atribuirFlagDuplicataPorEmail($inscricoes);
-
-        return view('inscricao.professor.index', compact(
-            'inscricoes',
-            'disciplinas',
-            'search',
-            'disciplinaId',
-        ));
+        return $query;
     }
 
-    public function show(Inscricao $inscricao): View
+    /**
+     * Vizinhas da inscrição na ordenação da listagem (concluido_em DESC, id DESC),
+     * restritas aos filtros ativos e ao escopo do professor. "anterior" é a linha
+     * acima (mais recente) e "proxima" a de baixo (mais antiga); null nas pontas.
+     *
+     * @return array{anterior: string|null, proxima: string|null}
+     */
+    private function vizinhasDaInscricao(Inscricao $inscricao, Request $request, User $usuario): array
     {
-        if ($inscricao->disciplinasParaAprovacaoProfessorDe($this->usuario()) === []) {
+        $em = $inscricao->concluido_em;
+
+        if ($em === null) {
+            return ['anterior' => null, 'proxima' => null];
+        }
+
+        $filtros = $this->resolverFiltros($request, $usuario);
+        $contexto = $this->contextoListagem($request);
+
+        $anterior = $this->consultarListagem($filtros, $usuario)
+            ->where(function (Builder $q) use ($em, $inscricao): void {
+                $q->where('concluido_em', '>', $em)
+                    ->orWhere(function (Builder $igual) use ($em, $inscricao): void {
+                        $igual->where('concluido_em', $em)->where('id', '>', $inscricao->id);
+                    });
+            })
+            // reorder(): descarta a ordenação DESC da listagem antes de
+            // procurar a linha imediatamente acima (a mais próxima mais nova).
+            ->reorder()
+            ->orderBy('concluido_em')
+            ->orderBy('id')
+            ->first(['id']);
+
+        $proxima = $this->consultarListagem($filtros, $usuario)
+            ->where(function (Builder $q) use ($em, $inscricao): void {
+                $q->where('concluido_em', '<', $em)
+                    ->orWhere(function (Builder $igual) use ($em, $inscricao): void {
+                        $igual->where('concluido_em', $em)->where('id', '<', $inscricao->id);
+                    });
+            })
+            ->reorder()
+            ->orderByDesc('concluido_em')
+            ->orderByDesc('id')
+            ->first(['id']);
+
+        return [
+            'anterior' => $anterior === null
+                ? null
+                : route('professor.inscricoes.show', array_merge(['inscricao' => $anterior->id], $contexto)),
+            'proxima' => $proxima === null
+                ? null
+                : route('professor.inscricoes.show', array_merge(['inscricao' => $proxima->id], $contexto)),
+        ];
+    }
+
+    public function show(Inscricao $inscricao, Request $request): View
+    {
+        $this->garantirInscricaoDoPeriodoAtivo($inscricao);
+
+        $usuario = $this->usuario();
+
+        if ($inscricao->disciplinasParaAprovacaoProfessorDe($usuario) === []) {
             abort(404);
         }
 
@@ -91,11 +207,15 @@ class InscricaoProfessorController extends Controller
         ]);
         Inscricao::atribuirFlagDuplicataPorEmail([$inscricao]);
 
-        return view('inscricao.professor.show', compact('inscricao'));
+        $vizinhas = $this->vizinhasDaInscricao($inscricao, $request, $usuario);
+
+        return view('inscricao.professor.show', compact('inscricao', 'vizinhas'));
     }
 
     public function download(Inscricao $inscricao, string $campo): StreamedResponse
     {
+        $this->garantirInscricaoDoPeriodoAtivo($inscricao);
+
         if ($inscricao->disciplinasParaAprovacaoProfessorDe($this->usuario()) === []) {
             abort(404);
         }
@@ -126,19 +246,21 @@ class InscricaoProfessorController extends Controller
         Inscricao $inscricao,
         bool $aprovar,
     ): RedirectResponse {
+        $this->garantirInscricaoDoPeriodoAtivo($inscricao);
+
         $slot = $request->string('disciplina')->toString();
 
         Gate::authorize('avaliarDisciplinaComoProfessor', [$inscricao, $slot]);
 
         if ($inscricao->etapa_concluida < 3) {
             return redirect()
-                ->route('professor.inscricoes.show', $inscricao)
+                ->route('professor.inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
                 ->withErrors(['aprovacao' => 'A inscrição ainda não foi concluída pelo candidato.']);
         }
 
         if ($inscricao->aprovacaoSecretariaParaSlot($slot) !== AprovacaoSecretariaDisciplina::Aprovado) {
             return redirect()
-                ->route('professor.inscricoes.show', $inscricao)
+                ->route('professor.inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
                 ->withErrors(['aprovacao' => 'Esta disciplina ainda não está disponível para avaliação nesta etapa.']);
         }
 
@@ -146,13 +268,13 @@ class InscricaoProfessorController extends Controller
 
         if ($aprovar && $aprovacaoAtual === AprovacaoProfessorDisciplina::Aprovado) {
             return redirect()
-                ->route('professor.inscricoes.show', $inscricao)
+                ->route('professor.inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
                 ->with('info', 'Esta disciplina já está aprovada pelo professor.');
         }
 
         if (! $aprovar && $aprovacaoAtual === AprovacaoProfessorDisciplina::Reprovado) {
             return redirect()
-                ->route('professor.inscricoes.show', $inscricao)
+                ->route('professor.inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
                 ->with('info', 'Esta disciplina já está reprovada pelo professor.');
         }
 
@@ -178,8 +300,18 @@ class InscricaoProfessorController extends Controller
         };
 
         return redirect()
-            ->route('professor.inscricoes.show', $inscricao)
+            ->route('professor.inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
             ->with('success', "Disciplina {$codigo} {$mensagem} pelo professor.");
+    }
+
+    private function garantirInscricaoDoPeriodoAtivo(Inscricao $inscricao): void
+    {
+        $periodoAtivo = Periodo::ativoParaInscricoes();
+
+        abort_unless(
+            $periodoAtivo !== null && (int) $inscricao->periodo_id === (int) $periodoAtivo->id,
+            404,
+        );
     }
 
     private function usuario(): User

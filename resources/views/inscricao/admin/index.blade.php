@@ -167,7 +167,7 @@
                                         </td>
                                         <td class="px-4 py-4">
                                             <div class="flex flex-wrap items-center gap-2">
-                                                <a href="{{ route('inscricoes.show', $i) }}" class="font-medium text-blue-700 dark:text-blue-400 hover:underline">
+                                                <a href="{{ route('inscricoes.show', array_merge(['inscricao' => $i], request()->only(['q', 'periodo_id', 'disciplina_id', 'aprovacao', 'pagamento', 'page']))) }}" class="font-medium text-blue-700 dark:text-blue-400 hover:underline">
                                                     {{ $i->nome_completo }}
                                                 </a>
                                                 <x-inscricao-duplicata-badge :inscricao="$i" />

@@ -78,6 +78,7 @@
             @if ($podeRevisar)
                 <form method="POST" action="{{ route('inscricoes.isencao.decidir', $inscricao) }}" class="space-y-4 border-t border-gray-200 dark:border-gray-600 pt-6">
                     @csrf
+                    @include('inscricao._contexto-listagem')
                     <div class="flex flex-wrap gap-3">
                         <label class="inline-flex items-center gap-2 text-sm">
                             <input type="radio" name="decisao" value="aprovar" required>
@@ -109,6 +110,7 @@
             @if (in_array($solicitacao->status, [\App\Enums\SolicitacaoIsencaoStatus::Aprovada, \App\Enums\SolicitacaoIsencaoStatus::Reprovada], true))
                 <form method="POST" action="{{ route('inscricoes.isencao.estender', $inscricao) }}" class="flex flex-wrap items-end gap-3 border-t border-gray-200 dark:border-gray-600 pt-6">
                     @csrf
+                    @include('inscricao._contexto-listagem')
                     <div>
                         <label class="block text-sm font-medium">Estender prazo de pagamento</label>
                         <input type="datetime-local" name="prazo_pagamento" required class="mt-1 rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-900 text-sm">

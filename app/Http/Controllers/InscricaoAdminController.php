@@ -7,6 +7,7 @@ use App\Enums\AprovacaoSecretariaDisciplina;
 use App\Enums\ResumoAprovacaoInscricao;
 use App\Enums\ResumoPagamentoInscricao;
 use App\Http\Controllers\Concerns\DownloadsInscricaoPdf;
+use App\Http\Controllers\Concerns\RedirecionaParaShowInscricao;
 use App\Http\Requests\AprovarDisciplinaSecretariaRequest;
 use App\Http\Requests\AprovarInscricoesEmBlocoSecretariaRequest;
 use App\Http\Requests\ReprovarInscricaoSecretariaRequest;
@@ -15,6 +16,7 @@ use App\Models\Inscricao;
 use App\Models\Periodo;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
@@ -22,9 +24,23 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
+/**
+ * @phpstan-type FiltrosListagemAdmin array{
+ *     search: string,
+ *     periodoId: int,
+ *     todosPeriodos: bool,
+ *     aguardandoSelecaoPeriodo: bool,
+ *     disciplinas: Collection<int, DisciplinaOfertada>,
+ *     disciplinaId: int,
+ *     filtroAprovacao: string,
+ *     filtroPagamento: string,
+ *     limparFiltros: bool,
+ * }
+ */
 class InscricaoAdminController extends Controller
 {
     use DownloadsInscricaoPdf;
+    use RedirecionaParaShowInscricao;
 
     public function index(Request $request): View
     {
@@ -478,7 +494,7 @@ class InscricaoAdminController extends Controller
     ): RedirectResponse {
         if ($inscricao->etapa_concluida < 3) {
             return redirect()
-                ->route('inscricoes.show', $inscricao)
+                ->route('inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
                 ->withErrors(['aprovacao' => 'A inscrição ainda não foi concluída pelo candidato.']);
         }
 
@@ -488,13 +504,13 @@ class InscricaoAdminController extends Controller
         if ($grupo !== '') {
             if ($inscricao->disciplinasParaAprovacaoSecretariaNoGrupo($grupo) === []) {
                 return redirect()
-                    ->route('inscricoes.show', $inscricao)
+                    ->route('inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
                     ->withErrors(['aprovacao' => 'Não há disciplinas neste bloco.']);
             }
 
             if ($inscricao->temPagamentoEmAbertoNoGrupo($grupo)) {
                 return redirect()
-                    ->route('inscricoes.show', $inscricao)
+                    ->route('inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
                     ->withErrors(['aprovacao' => 'Não é possível aprovar este bloco enquanto houver pagamento ou isenção pendente.']);
             }
 
@@ -502,34 +518,34 @@ class InscricaoAdminController extends Controller
 
             if ($aprovadas === 0) {
                 return redirect()
-                    ->route('inscricoes.show', $inscricao)
+                    ->route('inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
                     ->with('info', 'Todas as disciplinas deste bloco já estão aprovadas pela secretaria.');
             }
 
             $descricaoGrupo = $grupo === Inscricao::GRUPO_DISCIPLINAS_COM_TAXA ? 'com taxa' : 'sem taxa';
 
             return redirect()
-                ->route('inscricoes.show', $inscricao)
+                ->route('inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
                 ->with('success', "{$aprovadas} disciplina(s) {$descricaoGrupo} aprovada(s) pela secretaria.");
         }
 
         if ($slot === '') {
             if ($inscricao->temPagamentoEmAbertoNoGrupo(Inscricao::GRUPO_DISCIPLINAS_COM_TAXA)) {
                 return redirect()
-                    ->route('inscricoes.show', $inscricao)
+                    ->route('inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
                     ->withErrors(['aprovacao' => 'Não é possível aprovar a inscrição enquanto houver pagamento ou isenção pendente.']);
             }
 
             if ($inscricao->resumoAprovacaoSecretaria() === ResumoAprovacaoInscricao::Aprovada) {
                 return redirect()
-                    ->route('inscricoes.show', $inscricao)
+                    ->route('inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
                     ->with('info', 'Esta inscrição já está aprovada pela secretaria.');
             }
 
             $inscricao->aprovarPelaSecretaria();
 
             return redirect()
-                ->route('inscricoes.show', $inscricao)
+                ->route('inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
                 ->with('success', 'Inscrição aprovada pela secretaria.');
         }
 
@@ -542,19 +558,19 @@ class InscricaoAdminController extends Controller
 
         if ($disciplinaId === null) {
             return redirect()
-                ->route('inscricoes.show', $inscricao)
+                ->route('inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
                 ->withErrors(['aprovacao' => 'Esta disciplina não está vinculada à inscrição.']);
         }
 
         if ($inscricao->pagamentoEmAbertoNoSlot($slot)) {
             return redirect()
-                ->route('inscricoes.show', $inscricao)
+                ->route('inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
                 ->withErrors(['aprovacao' => 'Não é possível aprovar esta disciplina enquanto seu pagamento ou isenção estiver pendente.']);
         }
 
         if ($inscricao->aprovacaoSecretariaParaSlot($slot) === AprovacaoSecretariaDisciplina::Aprovado) {
             return redirect()
-                ->route('inscricoes.show', $inscricao)
+                ->route('inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
                 ->with('info', 'Esta disciplina já está aprovada pela secretaria.');
         }
 
@@ -574,7 +590,7 @@ class InscricaoAdminController extends Controller
         };
 
         return redirect()
-            ->route('inscricoes.show', $inscricao)
+            ->route('inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
             ->with('success', "Disciplina {$codigo} aprovada pela secretaria.");
     }
 
@@ -584,7 +600,7 @@ class InscricaoAdminController extends Controller
     ): RedirectResponse {
         if ($inscricao->etapa_concluida < 3) {
             return redirect()
-                ->route('inscricoes.show', $inscricao)
+                ->route('inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
                 ->withErrors(['aprovacao' => 'A inscrição ainda não foi concluída pelo candidato.']);
         }
 
@@ -597,7 +613,7 @@ class InscricaoAdminController extends Controller
             $inscricao->reprovarPelaSecretaria($justificativa);
 
             return redirect()
-                ->route('inscricoes.show', $inscricao)
+                ->route('inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
                 ->with('success', $jaReprovada
                     ? 'Reprovação atualizada pela secretaria.'
                     : 'Inscrição reprovada pela secretaria.');
@@ -612,13 +628,13 @@ class InscricaoAdminController extends Controller
 
         if ($disciplinaId === null) {
             return redirect()
-                ->route('inscricoes.show', $inscricao)
+                ->route('inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
                 ->withErrors(['aprovacao' => 'Esta disciplina não está vinculada à inscrição.']);
         }
 
         if ($inscricao->aprovacaoSecretariaParaSlot($slot) === AprovacaoSecretariaDisciplina::Reprovado) {
             return redirect()
-                ->route('inscricoes.show', $inscricao)
+                ->route('inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
                 ->with('info', 'Esta disciplina já está reprovada pela secretaria.');
         }
 
@@ -638,7 +654,7 @@ class InscricaoAdminController extends Controller
         };
 
         return redirect()
-            ->route('inscricoes.show', $inscricao)
+            ->route('inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
             ->with('success', "Disciplina {$codigo} reprovada pela secretaria.");
     }
 

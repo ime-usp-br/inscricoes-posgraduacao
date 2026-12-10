@@ -53,6 +53,7 @@
                             @if ($haDisciplinasParaAprovar)
                                 <form method="POST" action="{{ route('inscricoes.aprovar-secretaria', $inscricao) }}" class="m-0">
                                     @csrf
+                                    @include('inscricao._contexto-listagem')
                                     <input type="hidden" name="grupo" value="{{ $grupo }}">
                                     <button type="submit"
                                             @disabled($bloqueadoGrupo)
@@ -128,6 +129,7 @@
                                         @if ($editavel && ! $jaAprovada)
                                             <form method="POST" action="{{ route('inscricoes.aprovar-secretaria', $inscricao) }}" class="m-0">
                                                 @csrf
+                                                @include('inscricao._contexto-listagem')
                                                 <input type="hidden" name="disciplina" value="{{ $slot }}">
                                                 <button type="submit"
                                                         @disabled($bloqueadoDisciplina)
@@ -174,6 +176,7 @@
                 <x-modal name="reprovar-inscricao-secretaria" :show="$errors->has('justificativa')" focusable>
                     <form method="POST" action="{{ route('inscricoes.reprovar-secretaria', $inscricao) }}" class="p-6">
                         @csrf
+                        @include('inscricao._contexto-listagem')
 
                         <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">
                             {{ $jaReprovada ? 'Editar reprovação' : 'Reprovar inscrição' }}

@@ -63,6 +63,7 @@
                             @if ($editavel && ! $jaAprovada)
                                 <form method="POST" action="{{ route('professor.inscricoes.aprovar', $inscricao) }}">
                                     @csrf
+                                    @include('inscricao._contexto-listagem')
                                     <input type="hidden" name="disciplina" value="{{ $slot }}">
                                     <button type="submit"
                                             class="inline-flex items-center rounded-md bg-green-600 px-4 py-2 text-sm font-semibold text-white shadow-sm ring-1 ring-green-700/30 hover:bg-green-500 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 transition">
@@ -74,6 +75,7 @@
                             @if ($editavel && ! $jaReprovada)
                                 <form method="POST" action="{{ route('professor.inscricoes.reprovar', $inscricao) }}">
                                     @csrf
+                                    @include('inscricao._contexto-listagem')
                                     <input type="hidden" name="disciplina" value="{{ $slot }}">
                                     <button type="submit"
                                             class="inline-flex items-center rounded-md bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm ring-1 ring-red-700/30 hover:bg-red-500 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 transition">

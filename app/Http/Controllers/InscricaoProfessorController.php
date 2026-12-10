@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\AprovacaoProfessorDisciplina;
 use App\Enums\AprovacaoSecretariaDisciplina;
 use App\Http\Controllers\Concerns\DownloadsInscricaoPdf;
+use App\Http\Controllers\Concerns\RedirecionaParaShowInscricao;
 use App\Http\Requests\AprovarDisciplinaProfessorRequest;
 use App\Models\DisciplinaOfertada;
 use App\Models\Inscricao;
@@ -21,6 +22,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class InscricaoProfessorController extends Controller
 {
     use DownloadsInscricaoPdf;
+    use RedirecionaParaShowInscricao;
 
     public function index(Request $request): View
     {
@@ -157,13 +159,13 @@ class InscricaoProfessorController extends Controller
 
         if ($inscricao->etapa_concluida < 3) {
             return redirect()
-                ->route('professor.inscricoes.show', $inscricao)
+                ->route('professor.inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
                 ->withErrors(['aprovacao' => 'A inscrição ainda não foi concluída pelo candidato.']);
         }
 
         if ($inscricao->aprovacaoSecretariaParaSlot($slot) !== AprovacaoSecretariaDisciplina::Aprovado) {
             return redirect()
-                ->route('professor.inscricoes.show', $inscricao)
+                ->route('professor.inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
                 ->withErrors(['aprovacao' => 'Esta disciplina ainda não está disponível para avaliação nesta etapa.']);
         }
 
@@ -171,13 +173,13 @@ class InscricaoProfessorController extends Controller
 
         if ($aprovar && $aprovacaoAtual === AprovacaoProfessorDisciplina::Aprovado) {
             return redirect()
-                ->route('professor.inscricoes.show', $inscricao)
+                ->route('professor.inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
                 ->with('info', 'Esta disciplina já está aprovada pelo professor.');
         }
 
         if (! $aprovar && $aprovacaoAtual === AprovacaoProfessorDisciplina::Reprovado) {
             return redirect()
-                ->route('professor.inscricoes.show', $inscricao)
+                ->route('professor.inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
                 ->with('info', 'Esta disciplina já está reprovada pelo professor.');
         }
 
@@ -203,7 +205,7 @@ class InscricaoProfessorController extends Controller
         };
 
         return redirect()
-            ->route('professor.inscricoes.show', $inscricao)
+            ->route('professor.inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
             ->with('success', "Disciplina {$codigo} {$mensagem} pelo professor.");
     }
 

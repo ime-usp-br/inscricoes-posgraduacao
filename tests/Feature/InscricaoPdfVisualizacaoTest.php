@@ -63,6 +63,19 @@ class InscricaoPdfVisualizacaoTest extends TestCase
     }
 
     #[Test]
+    public function detalhe_da_secretaria_expoe_botao_visualizar_e_visualizador(): void
+    {
+        $inscricao = $this->criarInscricaoComPdf('pdf_historico_escolar');
+
+        $this->actingAs($this->criarSecretario())
+            ->get(route('inscricoes.show', $inscricao))
+            ->assertOk()
+            ->assertSee(route('inscricoes.arquivo.visualizar', [$inscricao, 'pdf_historico_escolar']), false)
+            ->assertSee('abrir-visualizador-pdf', false)
+            ->assertSee('Visualizar');
+    }
+
+    #[Test]
     public function secretaria_visualiza_documento_da_isencao_inline(): void
     {
         $inscricao = Inscricao::factory()->concluida()->comTresDisciplinas()->create();
@@ -81,6 +94,20 @@ class InscricaoPdfVisualizacaoTest extends TestCase
 
         $download->assertOk();
         $this->assertStringContainsString('attachment', (string) $download->headers->get('Content-Disposition'));
+    }
+
+    #[Test]
+    public function detalhe_da_secretaria_expoe_documentos_da_isencao_visualizaveis(): void
+    {
+        $inscricao = Inscricao::factory()->concluida()->comTresDisciplinas()->create();
+        $documento = $this->criarDocumentoIsencao($inscricao);
+
+        $this->actingAs($this->criarSecretario())
+            ->get(route('inscricoes.show', $inscricao))
+            ->assertOk()
+            ->assertSee(route('inscricoes.isencao.documento.visualizar', [$inscricao, $documento]), false)
+            ->assertSee(route('inscricoes.isencao.documento', [$inscricao, $documento]), false)
+            ->assertSee($documento->nome_original);
     }
 
     #[Test]
@@ -134,6 +161,19 @@ class InscricaoPdfVisualizacaoTest extends TestCase
 
         $response->assertOk();
         $this->assertStringContainsString('inline', (string) $response->headers->get('Content-Disposition'));
+    }
+
+    #[Test]
+    public function detalhe_do_professor_usa_rota_de_visualizacao_do_professor(): void
+    {
+        [$professor, $inscricao] = $this->criarCenarioProfessor();
+        $this->anexarPdf($inscricao, 'pdf_historico_escolar');
+
+        $this->actingAs($professor)
+            ->get(route('professor.inscricoes.show', $inscricao))
+            ->assertOk()
+            ->assertSee(route('professor.inscricoes.arquivo.visualizar', [$inscricao, 'pdf_historico_escolar']), false)
+            ->assertDontSee(route('inscricoes.arquivo.visualizar', [$inscricao, 'pdf_historico_escolar']), false);
     }
 
     #[Test]

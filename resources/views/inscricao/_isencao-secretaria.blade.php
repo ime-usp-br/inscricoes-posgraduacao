@@ -35,13 +35,15 @@
                 </div>
                 <div>
                     <p class="font-medium">Documentos</p>
-                    <ul class="mt-2 space-y-1">
+                    <ul class="mt-2 space-y-2">
                         @forelse ($solicitacao->documentos as $documento)
-                            <li>
-                                <a href="{{ route('inscricao.isencao.documento', $documento) }}"
-                                   class="text-indigo-600 dark:text-indigo-400 hover:underline">
-                                    {{ $documento->nome_original }}
-                                </a>
+                            <li class="flex flex-wrap items-center justify-between gap-3">
+                                <span class="min-w-0 break-words">{{ $documento->nome_original }}</span>
+                                <x-pdf-acoes
+                                    :visualizar="route('inscricoes.isencao.documento.visualizar', [$inscricao, $documento])"
+                                    :baixar="route('inscricoes.isencao.documento', [$inscricao, $documento])"
+                                    :titulo="$documento->nome_original"
+                                />
                             </li>
                         @empty
                             <li class="text-gray-600 dark:text-gray-400">Nenhum documento.</li>

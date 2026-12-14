@@ -45,6 +45,7 @@
             @include('inscricao._dados-candidato', [
                 'inscricao' => $inscricao,
                 'downloadRoute' => 'professor.inscricoes.download',
+                'visualizarRoute' => 'professor.inscricoes.arquivo.visualizar',
                 'ocultarDocumentosIdentidade' => true,
             ])
 
@@ -55,4 +56,6 @@
             @include('inscricao._aprovacao-professor', ['inscricao' => $inscricao, 'editavel' => true, 'usuario' => auth()->user()])
         </div>
     </div>
+
+    <x-pdf-viewer />
 </x-app-layout>

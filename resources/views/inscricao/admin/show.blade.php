@@ -51,4 +51,6 @@
             @include('inscricao._aprovacao-professor', ['inscricao' => $inscricao, 'editavel' => false])
         </div>
     </div>
+
+    <x-pdf-viewer />
 </x-app-layout>

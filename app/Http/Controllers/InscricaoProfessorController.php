@@ -11,6 +11,7 @@ use App\Models\DisciplinaOfertada;
 use App\Models\Inscricao;
 use App\Models\Periodo;
 use App\Models\User;
+use App\Services\AceiteInscricaoService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -246,21 +247,24 @@ class InscricaoProfessorController extends Controller
     public function aprovarDisciplinaProfessor(
         AprovarDisciplinaProfessorRequest $request,
         Inscricao $inscricao,
+        AceiteInscricaoService $aceiteService,
     ): RedirectResponse {
-        return $this->processarAprovacaoProfessor($request, $inscricao, true);
+        return $this->processarAprovacaoProfessor($request, $inscricao, true, $aceiteService);
     }
 
     public function reprovarDisciplinaProfessor(
         AprovarDisciplinaProfessorRequest $request,
         Inscricao $inscricao,
+        AceiteInscricaoService $aceiteService,
     ): RedirectResponse {
-        return $this->processarAprovacaoProfessor($request, $inscricao, false);
+        return $this->processarAprovacaoProfessor($request, $inscricao, false, $aceiteService);
     }
 
     private function processarAprovacaoProfessor(
         AprovarDisciplinaProfessorRequest $request,
         Inscricao $inscricao,
         bool $aprovar,
+        AceiteInscricaoService $aceiteService,
     ): RedirectResponse {
         $this->garantirInscricaoDoPeriodoAtivo($inscricao);
 
@@ -301,6 +305,8 @@ class InscricaoProfessorController extends Controller
             $inscricao->marcarDisciplinaReprovadaPeloProfessor($slot);
             $mensagem = 'reprovada';
         }
+
+        $aceiteService->sincronizarDecisoesComAprovacoes($inscricao);
 
         $inscricao->load([
             'disciplinaObrigatoria',

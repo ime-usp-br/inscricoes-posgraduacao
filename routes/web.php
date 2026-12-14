@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\DisciplinaOfertadaController;
+use App\Http\Controllers\InscricaoAceiteController;
 use App\Http\Controllers\InscricaoAdminController;
 use App\Http\Controllers\InscricaoController;
 use App\Http\Controllers\InscricaoPagamentoController;
@@ -35,6 +36,12 @@ Route::get('/inscricao/isencao/documento/{documento}', [SolicitacaoIsencaoContro
 Route::get('/inscricao/isencao/documento/assinado/{documento}', [SolicitacaoIsencaoController::class, 'documentoAssinado'])
     ->middleware('signed')
     ->name('inscricao.isencao.documento.assinado');
+Route::get('/inscricao/{inscricao}/aceite', [InscricaoAceiteController::class, 'show'])
+    ->middleware('signed')
+    ->name('inscricao.aceite.show');
+Route::post('/inscricao/{inscricao}/aceite', [InscricaoAceiteController::class, 'store'])
+    ->middleware('signed')
+    ->name('inscricao.aceite.store');
 Route::get('/inscricao/pagamento/{slot}', [InscricaoPagamentoController::class, 'redirectLegado'])
     ->whereIn('slot', ['obrigatoria', 'opcional_1', 'opcional_2']);
 Route::post('/webhooks/wspix', WspixWebhookController::class)->name('webhooks.wspix');
@@ -53,7 +60,6 @@ require __DIR__.'/auth.php';
 
 Route::middleware(['auth', 'verified', 'role.any:Admin,Secretario'])->group(function (): void {
     Route::view('/secretaria', 'secretaria.index')->name('secretaria');
-
     Route::resource('periodo', PeriodoController::class);
     Route::post('/periodo/confirmar', [PeriodoController::class, 'confirmar'])
         ->name('periodo.confirmar');

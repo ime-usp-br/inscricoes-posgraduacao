@@ -14,6 +14,7 @@ use App\Http\Requests\ReprovarInscricaoSecretariaRequest;
 use App\Models\DisciplinaOfertada;
 use App\Models\Inscricao;
 use App\Models\Periodo;
+use App\Services\AceiteInscricaoService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -280,6 +281,7 @@ class InscricaoAdminController extends Controller
             'disciplinaOpcional2',
             'solicitacaoIsencao.documentos',
             'solicitacaoIsencao.decididaPor',
+            'aceiteInscricao.disciplinas',
         ]);
         Inscricao::atribuirFlagDuplicataPorEmail([$inscricao]);
 
@@ -526,8 +528,10 @@ class InscricaoAdminController extends Controller
         return $this->visualizarInscricaoPdf($inscricao, $campo);
     }
 
-    public function aprovarEmBlocoSecretaria(AprovarInscricoesEmBlocoSecretariaRequest $request): RedirectResponse
-    {
+    public function aprovarEmBlocoSecretaria(
+        AprovarInscricoesEmBlocoSecretariaRequest $request,
+        AceiteInscricaoService $aceiteService,
+    ): RedirectResponse {
         /** @var list<int> $ids */
         $ids = $request->validated('inscricoes');
 
@@ -543,6 +547,7 @@ class InscricaoAdminController extends Controller
 
         foreach ($inscricoes as $inscricao) {
             $aprovadas = $inscricao->aprovarTodasDisciplinasPelaSecretaria();
+            $aceiteService->sincronizarDecisoesComAprovacoes($inscricao);
 
             foreach ($inscricao->disciplinasParaAprovacaoSecretaria() as $item) {
                 if (
@@ -605,6 +610,7 @@ class InscricaoAdminController extends Controller
     public function aprovarDisciplinaSecretaria(
         AprovarDisciplinaSecretariaRequest $request,
         Inscricao $inscricao,
+        AceiteInscricaoService $aceiteService,
     ): RedirectResponse {
         if ($inscricao->etapa_concluida < 3) {
             return redirect()
@@ -629,6 +635,7 @@ class InscricaoAdminController extends Controller
             }
 
             $aprovadas = $inscricao->aprovarDisciplinasPelaSecretariaNoGrupo($grupo);
+            $aceiteService->sincronizarDecisoesComAprovacoes($inscricao);
 
             if ($aprovadas === 0) {
                 return redirect()
@@ -657,6 +664,7 @@ class InscricaoAdminController extends Controller
             }
 
             $inscricao->aprovarPelaSecretaria();
+            $aceiteService->sincronizarDecisoesComAprovacoes($inscricao);
 
             return redirect()
                 ->route('inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
@@ -689,6 +697,7 @@ class InscricaoAdminController extends Controller
         }
 
         $inscricao->marcarDisciplinaAprovadaPelaSecretaria($slot);
+        $aceiteService->sincronizarDecisoesComAprovacoes($inscricao);
 
         $inscricao->load([
             'disciplinaObrigatoria',
@@ -711,6 +720,7 @@ class InscricaoAdminController extends Controller
     public function reprovarDisciplinaSecretaria(
         ReprovarInscricaoSecretariaRequest $request,
         Inscricao $inscricao,
+        AceiteInscricaoService $aceiteService,
     ): RedirectResponse {
         if ($inscricao->etapa_concluida < 3) {
             return redirect()
@@ -725,6 +735,7 @@ class InscricaoAdminController extends Controller
             $jaReprovada = $inscricao->resumoAprovacaoSecretaria() === ResumoAprovacaoInscricao::Reprovada;
 
             $inscricao->reprovarPelaSecretaria($justificativa);
+            $aceiteService->sincronizarDecisoesComAprovacoes($inscricao);
 
             return redirect()
                 ->route('inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
@@ -753,6 +764,7 @@ class InscricaoAdminController extends Controller
         }
 
         $inscricao->marcarDisciplinaReprovadaPelaSecretaria($slot, $justificativa);
+        $aceiteService->sincronizarDecisoesComAprovacoes($inscricao);
 
         $inscricao->load([
             'disciplinaObrigatoria',

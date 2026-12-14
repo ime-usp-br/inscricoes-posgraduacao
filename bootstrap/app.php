@@ -4,6 +4,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Exceptions\InvalidSignatureException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withProviders([
@@ -35,5 +36,11 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        // This is where custom exception handling might be configured.
+        $exceptions->render(function (InvalidSignatureException $exception, Request $request) {
+            if ($request->is('inscricao/*/aceite')) {
+                return response()->view('inscricao.aceite.link-expirado', [], 403);
+            }
+
+            return null;
+        });
     })->create();

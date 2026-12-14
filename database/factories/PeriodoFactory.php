@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\PeriodoTipo;
 use App\Models\Periodo;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -24,8 +25,38 @@ class PeriodoFactory extends Factory
         return [
             'ano' => (int) date('Y') + intdiv($suffix, 2),
             'semestre' => ($suffix % 2) + 1,
+            'tipo' => PeriodoTipo::Regular,
+            'nome' => null,
             'data_inicio_inscricao' => now()->subWeek(),
             'data_fim_inscricao' => now()->addMonth(),
         ];
+    }
+
+    public function verao(): static
+    {
+        return $this->state(fn (): array => [
+            'tipo' => PeriodoTipo::Verao,
+        ]);
+    }
+
+    public function inverno(): static
+    {
+        return $this->state(fn (): array => [
+            'tipo' => PeriodoTipo::Inverno,
+        ]);
+    }
+
+    public function especial(): static
+    {
+        return $this->state(fn (): array => [
+            'tipo' => PeriodoTipo::Especial,
+        ]);
+    }
+
+    public function comNome(string $nome): static
+    {
+        return $this->state(fn (): array => [
+            'nome' => $nome,
+        ]);
     }
 }

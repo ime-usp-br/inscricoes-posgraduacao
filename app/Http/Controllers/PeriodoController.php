@@ -46,7 +46,7 @@ class PeriodoController extends Controller
         StorePeriodoRequest $request,
         ReplicadoDisciplinaOfertadaService $replicadoDisciplinas,
     ): View|RedirectResponse {
-        /** @var array{ano:int,semestre:int,data_inicio_inscricao:string,data_fim_inscricao:string} $validated */
+        /** @var array{ano:int,semestre:int,tipo:string,nome:?string,data_inicio_inscricao:string,data_fim_inscricao:string} $validated */
         $validated = $request->validated();
 
         try {
@@ -67,7 +67,7 @@ class PeriodoController extends Controller
         StorePeriodoRequest $request,
         ReplicadoDisciplinaOfertadaService $replicadoDisciplinas,
     ): RedirectResponse {
-        /** @var array{ano:int,semestre:int,data_inicio_inscricao:string,data_fim_inscricao:string} $validated */
+        /** @var array{ano:int,semestre:int,tipo:string,nome:?string,data_inicio_inscricao:string,data_fim_inscricao:string} $validated */
         $validated = $request->validated();
 
         try {

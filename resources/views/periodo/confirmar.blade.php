@@ -22,6 +22,10 @@
             <ul class="mb-4">
                 <li><strong>Ano:</strong> {{ $validated['ano'] }}</li>
                 <li><strong>Semestre:</strong> {{ $validated['semestre'] }}</li>
+                <li><strong>Tipo:</strong> {{ \App\Enums\PeriodoTipo::tryFrom($validated['tipo'])?->label() ?? $validated['tipo'] }}</li>
+                @if (filled($validated['nome'] ?? null))
+                    <li><strong>Nome:</strong> {{ $validated['nome'] }}</li>
+                @endif
                 <li><strong>Início das Inscrições:</strong> {{ \Carbon\Carbon::parse($validated['data_inicio_inscricao'])->format('d/m/Y') }}</li>
                 <li><strong>Fim das Inscrições:</strong> {{ \Carbon\Carbon::parse($validated['data_fim_inscricao'])->format('d/m/Y') }}</li>
                 <li>

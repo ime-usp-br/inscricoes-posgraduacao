@@ -43,7 +43,7 @@
                                         <tr class="bg-white shadow-sm ring-1 ring-gray-200 {{ $p->status === 'aberto' ? '!bg-green-50 !ring-green-200' : '' }}">
                                             <td class="px-4 py-4 font-semibold rounded-l-lg">
                                                 <a class="text-blue-700 hover:underline" href="{{ route('periodo.show', $p) }}">
-                                                    {{ $p->ano }}/{{ $p->semestre }}
+                                                    {{ $p->nomeExibicao() }}
                                                 </a>
                                             </td>
                                             <td class="px-4 py-4">

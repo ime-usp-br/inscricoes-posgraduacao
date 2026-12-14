@@ -23,7 +23,7 @@
                 <div class="p-6 lg:p-8 text-gray-900 space-y-3">
                     <div class="text-sm text-gray-700">
                         <span class="font-semibold">Período:</span>
-                        {{ $disciplina->periodo?->ano }}/{{ $disciplina->periodo?->semestre }}
+                        {{ $disciplina->periodo?->nomeExibicao() ?? '—' }}
                     </div>
                     <div class="text-sm text-gray-700">
                         <span class="font-semibold">Departamento:</span> {{ $disciplina->departamento }}

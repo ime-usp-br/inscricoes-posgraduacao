@@ -50,7 +50,7 @@ class ReprovarPagamentosVencidosCommand extends Command
         foreach ($periodos as $periodo) {
             $resultado = $service->reprovar($periodo, $dryRun);
 
-            $this->info("Período {$periodo->ano}/{$periodo->semestre}");
+            $this->info("Período {$periodo->nomeExibicao()}");
 
             $this->table(
                 ['Métrica', 'Quantidade'],

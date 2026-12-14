@@ -228,7 +228,7 @@ class InscricaoPagamentoService
 
         $periodo = $inscricao->periodo;
         $periodoLabel = $periodo !== null
-            ? $periodo->ano.'/'.$periodo->semestre
+            ? $periodo->nomeExibicao()
             : 'período atual';
 
         $disciplinas = collect($inscricao->disciplinasComPagamentoPendente())

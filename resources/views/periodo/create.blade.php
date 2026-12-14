@@ -61,6 +61,29 @@
 
                     </div>
 
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                        <div>
+                            <label for="tipo" class="block font-medium text-sm text-gray-700">Tipo do período</label>
+                            <select name="tipo" id="tipo" required
+                                    class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                                @foreach (\App\Enums\PeriodoTipo::cases() as $tipo)
+                                    <option value="{{ $tipo->value }}" @selected(old('tipo', \App\Enums\PeriodoTipo::Regular->value) === $tipo->value)>
+                                        {{ $tipo->label() }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            @error('tipo')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
+                        </div>
+                        <div>
+                            <label for="nome" class="block font-medium text-sm text-gray-700">Nome do período (opcional)</label>
+                            <input type="text" name="nome" id="nome" maxlength="100"
+                                   value="{{ old('nome') }}"
+                                   placeholder="Ex.: Verão 2027, Alunos especiais..."
+                                   class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-blue-500 focus:ring-blue-500">
+                            @error('nome')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
+                        </div>
+                    </div>
+
                         {{-- Início das Inscrições --}}
                         <div>
                             <label for="inicio" class="block font-medium text-gray-700">

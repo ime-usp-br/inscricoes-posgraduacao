@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Inscricao;
+use App\Support\NomePessoa;
 use Illuminate\Foundation\Http\FormRequest;
 
 class InscricaoEtapa2Request extends FormRequest
@@ -13,6 +14,15 @@ class InscricaoEtapa2Request extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $nomeMae = $this->input('nome_mae');
+
+        if (is_string($nomeMae)) {
+            $this->merge(['nome_mae' => NomePessoa::normalizar($nomeMae)]);
+        }
     }
 
     public function withValidator(\Illuminate\Validation\Validator $validator): void

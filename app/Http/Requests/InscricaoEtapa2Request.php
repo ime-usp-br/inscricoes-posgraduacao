@@ -3,8 +3,10 @@
 namespace App\Http\Requests;
 
 use App\Models\Inscricao;
+use App\Support\Localidades;
 use App\Support\NomePessoa;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class InscricaoEtapa2Request extends FormRequest
 {
@@ -67,10 +69,10 @@ class InscricaoEtapa2Request extends FormRequest
             'orgao_expedidor' => 'required|string|max:128',
             'estado_expedicao' => 'required|string|max:64',
             'data_expedicao' => 'required|date',
-            'pais_nascimento' => 'required|string|max:128',
-            'estado_nascimento' => 'required|string|max:128',
+            'pais_nascimento' => ['required', 'string', Rule::in(Localidades::paises())],
+            'estado_nascimento' => $this->regraEstadoNascimento(),
             'municipio_provincia' => 'required|string|max:128',
-            'nacionalidade' => 'required|string|max:128',
+            'nacionalidade' => ['required', 'string', Rule::in(Localidades::paises())],
             'endereco_completo' => 'required|string|max:500',
             'cep' => 'required|string|max:20',
             'telefone' => 'required|string|max:40',
@@ -84,6 +86,20 @@ class InscricaoEtapa2Request extends FormRequest
         ];
 
         return $rules;
+    }
+
+    /**
+     * @return list<string|Rule>
+     */
+    private function regraEstadoNascimento(): array
+    {
+        $pais = $this->input('pais_nascimento');
+
+        if (! Localidades::ehBrasil(is_string($pais) ? $pais : null)) {
+            return ['prohibited'];
+        }
+
+        return ['required', 'string', Rule::in(Localidades::estadosBrasileiros())];
     }
 
     private function regraPdfObrigatoria(): string

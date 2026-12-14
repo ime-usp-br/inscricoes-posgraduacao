@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\NomePessoa;
 use Illuminate\Foundation\Http\FormRequest;
 
 class InscricaoEtapa1Request extends FormRequest
@@ -9,6 +10,15 @@ class InscricaoEtapa1Request extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $nome = $this->input('nome_completo');
+
+        if (is_string($nome)) {
+            $this->merge(['nome_completo' => NomePessoa::normalizar($nome)]);
+        }
     }
 
     /**

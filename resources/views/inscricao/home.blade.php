@@ -242,12 +242,24 @@
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>
                                     <label class="block text-sm font-medium">País de nascimento</label>
-                                    <input type="text" name="pais_nascimento" required value="{{ old('pais_nascimento') }}" class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-900 shadow-sm" />
+                                    <select name="pais_nascimento" required class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-900 shadow-sm">
+                                        <option value="">Selecione</option>
+                                        @foreach ($paises as $pais)
+                                            <option value="{{ $pais }}" @selected(old('pais_nascimento') === $pais)>{{ $pais }}</option>
+                                        @endforeach
+                                    </select>
                                     @error('pais_nascimento')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
                                 </div>
-                                <div>
+                                <div id="wrap-estado-nascimento" class="{{ \App\Support\Localidades::ehBrasil(old('pais_nascimento')) ? '' : 'hidden' }}">
                                     <label class="block text-sm font-medium">Estado de nascimento</label>
-                                    <input type="text" name="estado_nascimento" required value="{{ old('estado_nascimento') }}" class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-900 shadow-sm" />
+                                    <select id="estado_nascimento" name="estado_nascimento"
+                                            class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-900 shadow-sm"
+                                            {{ \App\Support\Localidades::ehBrasil(old('pais_nascimento')) ? 'required' : '' }}>
+                                        <option value="">Selecione</option>
+                                        @foreach ($estadosBrasileiros as $estado)
+                                            <option value="{{ $estado }}" @selected(old('estado_nascimento') === $estado)>{{ $estado }}</option>
+                                        @endforeach
+                                    </select>
                                     @error('estado_nascimento')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
                                 </div>
                             </div>
@@ -258,7 +270,12 @@
                             </div>
                             <div>
                                 <label class="block text-sm font-medium">Nacionalidade</label>
-                                <input type="text" name="nacionalidade" required value="{{ old('nacionalidade') }}" class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-900 shadow-sm" />
+                                <select name="nacionalidade" required class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-900 shadow-sm">
+                                    <option value="">Selecione</option>
+                                    @foreach ($paises as $pais)
+                                        <option value="{{ $pais }}" @selected(old('nacionalidade') === $pais)>{{ $pais }}</option>
+                                    @endforeach
+                                </select>
                                 @error('nacionalidade')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
                             </div>
                             <div>
@@ -323,6 +340,28 @@
                                 }
                                 form.querySelectorAll('.js-estrangeiro').forEach(function (r) { r.addEventListener('change', sync); });
                                 sync();
+                            })();
+
+                            (function () {
+                                const form = document.getElementById('form-etapa2-externo');
+                                if (!form) return;
+                                const pais = form.querySelector('select[name="pais_nascimento"]');
+                                const wrap = document.getElementById('wrap-estado-nascimento');
+                                const estado = document.getElementById('estado_nascimento');
+                                if (!pais || !wrap || !estado) return;
+
+                                function syncEstado() {
+                                    const brasil = pais.value === 'Brasil';
+                                    wrap.classList.toggle('hidden', !brasil);
+                                    estado.required = brasil;
+
+                                    if (!brasil) {
+                                        estado.value = '';
+                                    }
+                                }
+
+                                pais.addEventListener('change', syncEstado);
+                                syncEstado();
                             })();
                         </script>
                     </div>

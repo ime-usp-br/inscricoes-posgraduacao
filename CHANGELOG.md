@@ -35,6 +35,13 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
     *   A etapa 2 adapta os campos para ex-alunos, dispensando as perguntas de formação e curso USP anteriores.
     *   Registros antigos são migrados para o perfil correspondente e continuam funcionando.
 
+*   **Tipos e nomes de período:**
+    *   Períodos passam a ter tipo (`regular`, `verão`, `inverno` e `especial`) e nome opcional.
+    *   O rótulo de períodos regulares antigos continua sendo exibido como `ano/semestre`; os demais tipos recebem um descritor, como `2026/1 — Verão`.
+    *   A unicidade passa a considerar ano, semestre e tipo, permitindo mais de um período no mesmo semestre.
+    *   Inscrições com janelas sobrepostas são rejeitadas, garantindo que dois períodos não fiquem abertos ao mesmo tempo.
+    *   O cadastro, a edição, a listagem, os detalhes e os relatórios usam o novo rótulo do período.
+
 *   **Reprovação automática por pagamento não identificado:**
     *   Inscrições com pagamento em aberto após o prazo efetivo de pagamento são reprovadas automaticamente pela Secretaria.
     *   O prazo considera extensões concedidas por decisões de isenção.

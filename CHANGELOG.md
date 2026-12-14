@@ -22,6 +22,12 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
     *   A normalização preserva partículas (`de`, `da`, `do`, `das`, `dos`, `e`), apóstrofos e hífens, e não altera nomes que já possuem capitalização intencional.
     *   Comando `nomes:normalizar` para corrigir registros existentes, com opção `--dry-run`.
 
+*   **Países e estados em listas estáticas:**
+    *   Os campos `pais_nascimento` e `nacionalidade` passam a usar uma lista de países previamente processada, sem consultas externas.
+    *   O campo `estado_nascimento` só é exibido, exigido e persistido quando o país de nascimento é o Brasil.
+    *   Os estados brasileiros também usam uma lista fixa das 27 unidades federativas.
+    *   Registros antigos com valores em texto livre continuam sendo exibidos normalmente.
+
 *   **Justificativa opcional na reprovação pela secretaria:**
     *   A secretaria pode registrar um motivo (opcional) ao reprovar uma inscrição individual na página de detalhe.
     *   Após a reprovação, o botão "Reprovar inscrição" passa a "Editar reprovação" (visual em vermelho claro, no estilo das badges) e permite alterar ou limpar o motivo.

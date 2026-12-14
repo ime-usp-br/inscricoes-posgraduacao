@@ -132,10 +132,14 @@
                 <dd class="mt-1 font-medium break-words">{{ $inscricao->email }}</dd>
             </div>
             <div class="rounded-lg bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
+                <dt class="font-medium text-gray-600 dark:text-gray-400">Perfil do candidato</dt>
+                <dd class="mt-1 font-medium">{{ $inscricao->perfilEfetivo()->label() }}</dd>
+            </div>
+            <div class="rounded-lg bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
                 <dt class="font-medium text-gray-600 dark:text-gray-400">Aluno USP</dt>
                 <dd class="mt-1 font-medium">{{ $inscricao->aluno_usp ? 'Sim' : 'Não' }}</dd>
             </div>
-            @if ($inscricao->aluno_usp && $inscricao->numero_usp)
+            @if ($inscricao->perfilEfetivo()->usaNumeroUsp() && $inscricao->numero_usp)
                 <div class="rounded-lg bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
                     <dt class="font-medium text-gray-600 dark:text-gray-400">Número USP</dt>
                     <dd class="mt-1 font-medium">{{ $inscricao->numero_usp }}</dd>

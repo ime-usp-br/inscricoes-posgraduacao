@@ -112,9 +112,8 @@ class InscricaoEtapa2LocalidadesTest extends TestCase
     {
         $periodo = Periodo::factory()->create();
 
-        return Inscricao::factory()->create([
+        return Inscricao::factory()->publicoExterno()->create([
             'periodo_id' => $periodo->id,
-            'aluno_usp' => false,
             'etapa_concluida' => 1,
         ]);
     }

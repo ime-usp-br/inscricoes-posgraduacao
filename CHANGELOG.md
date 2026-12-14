@@ -9,6 +9,14 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Adicionado
 
+*   **Aceite de disciplinas pelos candidatos:**
+    *   Fluxo público por link assinado para o candidato revisar as resoluções e confirmar quais disciplinas aprovadas deseja cursar.
+    *   Formulário sincronizado com o banco até o fim do prazo, com todas as disciplinas aprovadas marcadas por padrão e edição da resposta permitida.
+    *   Um e-mail inicial por inscrição e um lembrete no último dia para pendências de aceite.
+    *   Tela da Secretaria em `/secretaria/aceites` com indicadores, filtros, resumo por disciplina, sincronização de notificações e ações de reenvio/reabertura.
+    *   Exportação XLSX dos aceites confirmados e da situação geral para cadastro de alunos especiais.
+    *   Feature flag `ACEITE_HABILITADO`, prazo configurável e envio automático controlado por configuração.
+
 *   **Justificativa opcional na reprovação pela secretaria:**
     *   A secretaria pode registrar um motivo (opcional) ao reprovar uma inscrição individual na página de detalhe.
     *   Após a reprovação, o botão "Reprovar inscrição" passa a "Editar reprovação" (visual em vermelho claro, no estilo das badges) e permite alterar ou limpar o motivo.

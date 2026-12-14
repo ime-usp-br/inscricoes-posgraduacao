@@ -1,0 +1,358 @@
+<x-app-layout>
+    <x-slot name="header">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
+                Aceites de disciplinas
+            </h2>
+            <x-back-link :href="route('secretaria')" label="Voltar à Secretaria" />
+        </div>
+    </x-slot>
+
+    <div class="py-6">
+        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-4">
+            @if (session('success'))
+                <div class="rounded-md bg-green-50 dark:bg-green-900/30 p-4 text-sm text-green-800 dark:text-green-200">
+                    {{ session('success') }}
+                </div>
+            @endif
+
+            @if ($errors->any())
+                <div class="rounded-md bg-red-50 dark:bg-red-900/30 p-4 text-sm text-red-800 dark:text-red-200 space-y-1">
+                    @foreach ($errors->all() as $erro)
+                        <p>{{ $erro }}</p>
+                    @endforeach
+                </div>
+            @endif
+
+            <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
+                <div class="p-6 lg:p-8 text-gray-900 dark:text-gray-100 space-y-6">
+                    <form method="GET" action="{{ route('secretaria.aceites.index') }}" class="grid grid-cols-1 md:grid-cols-12 gap-3">
+                        <div class="md:col-span-3">
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Busca</label>
+                            <input type="search" name="q" value="{{ $search }}" placeholder="Nome ou e-mail..."
+                                   class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-900 shadow-sm focus:border-blue-500 focus:ring-blue-500" />
+                        </div>
+                        <div class="md:col-span-3">
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Período</label>
+                            <select name="periodo_id" class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-900 shadow-sm">
+                                <option value="" @selected($todosPeriodos)>Todos</option>
+                                @foreach ($periodos as $p)
+                                    <option value="{{ $p->id }}" @selected(! $todosPeriodos && (int) $periodoId === (int) $p->id)>
+                                        {{ $p->ano }}/{{ $p->semestre }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Situação</label>
+                            <select name="status" class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-900 shadow-sm">
+                                <option value="">Todas</option>
+                                <option value="nao_notificado" @selected($status === 'nao_notificado')>Não notificado</option>
+                                <option value="pendente" @selected($status === 'pendente')>Aguardando aceite</option>
+                                <option value="respondido" @selected($status === 'respondido')>Respondido</option>
+                                <option value="expirado" @selected($status === 'expirado')>Expirado</option>
+                                <option value="cancelado" @selected($status === 'cancelado')>Cancelado</option>
+                            </select>
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Disciplina</label>
+                            <select name="disciplina_id" class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-900 shadow-sm">
+                                <option value="">Todas</option>
+                                @foreach ($disciplinas as $d)
+                                    <option value="{{ $d->id }}" @selected((int) $disciplinaId === (int) $d->id)>
+                                        {{ $d->codigo_completo }} — {{ $d->nome }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="md:col-span-2 flex items-end gap-2">
+                            <button type="submit" class="inline-flex w-full justify-center rounded-md bg-gray-900 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-gray-800 dark:bg-gray-200 dark:text-gray-900 dark:hover:bg-white">
+                                Filtrar
+                            </button>
+                            @if ($limparFiltros)
+                                <a href="{{ route('secretaria.aceites.index') }}"
+                                   class="inline-flex items-center rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700">
+                                    Limpar
+                                </a>
+                            @endif
+                        </div>
+                    </form>
+
+                    <div class="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-6 gap-3">
+                        @foreach ([
+                            ['label' => 'Elegíveis', 'valor' => $resumo['elegiveis'], 'classe' => 'text-blue-700 dark:text-blue-300'],
+                            ['label' => 'Notificados', 'valor' => $resumo['notificados'], 'classe' => 'text-indigo-700 dark:text-indigo-300'],
+                            ['label' => 'Respondidos', 'valor' => $resumo['respondidos'], 'classe' => 'text-green-700 dark:text-green-300'],
+                            ['label' => 'Com pendências', 'valor' => $resumo['com_pendencias'], 'classe' => 'text-amber-700 dark:text-amber-300'],
+                            ['label' => 'Aceitaram', 'valor' => $resumo['aceitaram'], 'classe' => 'text-emerald-700 dark:text-emerald-300'],
+                            ['label' => 'Nenhuma aceita', 'valor' => $resumo['sem_nenhuma'], 'classe' => 'text-gray-700 dark:text-gray-300'],
+                            ['label' => 'Aguardando', 'valor' => $resumo['pendentes'], 'classe' => 'text-blue-700 dark:text-blue-300'],
+                            ['label' => 'Expirados', 'valor' => $resumo['expirados'], 'classe' => 'text-red-700 dark:text-red-300'],
+                            ['label' => 'Falhas de envio', 'valor' => $resumo['falhas'], 'classe' => 'text-red-700 dark:text-red-300'],
+                            ['label' => 'Sem e-mail', 'valor' => $resumo['sem_email'], 'classe' => 'text-amber-700 dark:text-amber-300'],
+                            ['label' => 'Análise incompleta', 'valor' => $resumo['analise_incompleta'], 'classe' => 'text-amber-700 dark:text-amber-300'],
+                            ['label' => 'Convites criados', 'valor' => $resumo['total_aceites'], 'classe' => 'text-gray-700 dark:text-gray-300'],
+                        ] as $card)
+                            <div class="rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
+                                <p class="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">{{ $card['label'] }}</p>
+                                <p class="mt-1 text-xl font-semibold {{ $card['classe'] }}">{{ $card['valor'] }}</p>
+                            </div>
+                        @endforeach
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
+                        <div class="text-sm text-gray-600 dark:text-gray-400">
+                            <p class="font-medium text-gray-800 dark:text-gray-200">Sincronização de notificações</p>
+                            <p>Use este botão quando a análise dos professores estiver encerrada. Os convites já respondidos não recebem novo e-mail.</p>
+                            @if ($ultimaSincronizacao)
+                                <p class="mt-1 text-xs">
+                                    Última sincronização: {{ \Illuminate\Support\Carbon::parse($ultimaSincronizacao['em'])->format('d/m/Y H:i') }}
+                                    @if (! empty($ultimaSincronizacao['por']))
+                                        por {{ $ultimaSincronizacao['por'] }}
+                                    @endif
+                                </p>
+                            @endif
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <form method="GET" action="{{ route('secretaria.aceites.relatorio') }}">
+                                <input type="hidden" name="periodo_id" value="{{ $todosPeriodos ? '' : $periodoId }}">
+                                <button type="submit"
+                                        class="inline-flex items-center rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-2 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700">
+                                    Exportar XLSX
+                                </button>
+                            </form>
+
+                            @if (! $todosPeriodos && $periodoId > 0)
+                                <form method="POST"
+                                      action="{{ route('secretaria.aceites.sincronizar') }}"
+                                      onsubmit="return confirm('Sincronizar as notificações do período selecionado? Será enviado no máximo um e-mail inicial por candidato elegível ainda não notificado.');">
+                                    @csrf
+                                    <input type="hidden" name="periodo_id" value="{{ $periodoId }}">
+                                    <button type="submit"
+                                            class="inline-flex items-center rounded-md bg-green-600 px-4 py-2 text-sm font-semibold text-white shadow-sm ring-1 ring-green-700/30 hover:bg-green-500">
+                                        Sincronizar notificações
+                                    </button>
+                                </form>
+                            @else
+                                <span class="text-sm text-gray-500 dark:text-gray-400">Selecione um período para sincronizar.</span>
+                            @endif
+                        </div>
+                    </div>
+
+                    <x-data-table caption="Aceites de disciplinas">
+                        <thead>
+                            <tr class="text-left text-gray-600 dark:text-gray-400">
+                                <th class="px-4 py-3 font-semibold">Candidato</th>
+                                <th class="px-4 py-3 font-semibold">Notificação</th>
+                                <th class="px-4 py-3 font-semibold">Lembrete</th>
+                                <th class="px-4 py-3 font-semibold">Prazo</th>
+                                <th class="px-4 py-3 font-semibold">Situação</th>
+                                <th class="px-4 py-3 font-semibold">Disciplinas aceitas</th>
+                                <th class="px-4 py-3 font-semibold text-right">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($inscricoes as $inscricao)
+                                @php
+                                    $aceite = $inscricao->aceiteInscricao;
+                                    $ofertadas = collect($inscricao->disciplinasElegiveisParaAceite())->keyBy('slot');
+                                    $decisoes = $aceite?->disciplinas->keyBy('slot') ?? collect();
+                                    $aceitas = [];
+                                    $novas = false;
+                                    $recusadas = 0;
+                                    $revogadas = 0;
+
+                                    foreach ($ofertadas as $slot => $item) {
+                                        $decisao = $decisoes->get($slot)?->decisao;
+
+                                        if ($decisao === \App\Enums\AceiteDisciplinaDecisao::Aceita) {
+                                            $aceitas[] = $item['disciplina'];
+                                        } elseif ($decisao === \App\Enums\AceiteDisciplinaDecisao::Recusada) {
+                                            $recusadas++;
+                                        } elseif ($decisao === \App\Enums\AceiteDisciplinaDecisao::Revogada) {
+                                            $revogadas++;
+                                            $novas = true;
+                                        } else {
+                                            $novas = true;
+                                        }
+                                    }
+
+                                    $statusLabel = $aceite?->status->label() ?? 'Não notificado';
+                                    $statusClasses = match ($aceite?->status) {
+                                        \App\Enums\AceiteInscricaoStatus::Respondido => 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',
+                                        \App\Enums\AceiteInscricaoStatus::Expirado => 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
+                                        \App\Enums\AceiteInscricaoStatus::Cancelado => 'bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200',
+                                        \App\Enums\AceiteInscricaoStatus::Pendente => 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+                                        default => 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200',
+                                    };
+                                    $urlAceite = $aceite?->prazo_aceite_em !== null
+                                        ? \Illuminate\Support\Facades\URL::temporarySignedRoute('inscricao.aceite.show', $aceite->prazo_aceite_em, ['inscricao' => $inscricao->id])
+                                        : null;
+                                @endphp
+
+                                <tr class="bg-white dark:bg-gray-900 shadow-sm ring-1 ring-gray-200 dark:ring-gray-700 align-top">
+                                    <td class="px-4 py-4 rounded-l-lg">
+                                        <a href="{{ route('inscricoes.show', $inscricao) }}" class="font-medium text-blue-700 dark:text-blue-400 hover:underline">
+                                            {{ $inscricao->nome_completo }}
+                                        </a>
+                                        <p class="text-xs text-gray-500 dark:text-gray-400">{{ $inscricao->email ?: 'sem e-mail' }}</p>
+                                        <p class="text-xs text-gray-500 dark:text-gray-400">{{ $inscricao->periodo?->ano }}/{{ $inscricao->periodo?->semestre }}</p>
+                                    </td>
+                                    <td class="px-4 py-4 text-sm text-gray-700 dark:text-gray-300">
+                                        @if ($aceite)
+                                            <p class="font-medium">{{ $aceite->notificacao_status->label() }}</p>
+                                            <p class="text-xs text-gray-500 dark:text-gray-400">
+                                                {{ $aceite->notificacao_enviada_em?->format('d/m/Y H:i') ?? '—' }}
+                                            </p>
+                                            @if ($aceite->notificacao_erro)
+                                                <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $aceite->notificacao_erro }}</p>
+                                            @endif
+                                        @else
+                                            <span class="text-gray-500 dark:text-gray-400">Ainda não notificado</span>
+                                        @endif
+                                    </td>
+                                    <td class="px-4 py-4 text-sm text-gray-700 dark:text-gray-300">
+                                        @if ($aceite)
+                                            <p class="font-medium">{{ $aceite->lembrete_status->label() }}</p>
+                                            <p class="text-xs text-gray-500 dark:text-gray-400">
+                                                {{ $aceite->lembrete_enviado_em?->format('d/m/Y H:i') ?? '—' }}
+                                            </p>
+                                        @else
+                                            —
+                                        @endif
+                                    </td>
+                                    <td class="px-4 py-4 text-sm text-gray-700 dark:text-gray-300">
+                                        {{ $aceite?->prazo_aceite_em?->format('d/m/Y H:i') ?? '—' }}
+                                    </td>
+                                    <td class="px-4 py-4">
+                                        <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold {{ $statusClasses }}">
+                                            {{ $statusLabel }}
+                                        </span>
+                                        @if ($novas)
+                                            <span class="mt-1 block text-xs font-semibold text-amber-700 dark:text-amber-300">Nova disciplina</span>
+                                        @endif
+                                    </td>
+                                    <td class="px-4 py-4 text-sm text-gray-700 dark:text-gray-300">
+                                        @if ($aceitas !== [])
+                                            <div class="flex flex-wrap gap-1">
+                                                @foreach ($aceitas as $disciplina)
+                                                    <span class="inline-flex items-center rounded-full bg-green-100 px-2 py-0.5 text-xs font-semibold text-green-800 dark:bg-green-900/40 dark:text-green-300">
+                                                        {{ $disciplina->codigo_completo }}
+                                                    </span>
+                                                @endforeach
+                                            </div>
+                                        @else
+                                            <span class="text-gray-500 dark:text-gray-400">Nenhuma</span>
+                                        @endif
+                                        @if ($recusadas > 0)
+                                            <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ $recusadas }} recusada(s)</p>
+                                        @endif
+                                    </td>
+                                    <td class="px-4 py-4 text-right rounded-r-lg text-sm">
+                                        <div class="inline-flex flex-col items-end gap-2">
+                                            @if ($aceite && $urlAceite)
+                                                <a href="{{ $urlAceite }}" target="_blank" rel="noopener"
+                                                   class="text-blue-700 dark:text-blue-400 hover:underline">
+                                                    Abrir aceite
+                                                </a>
+                                                <details class="text-left">
+                                                    <summary class="cursor-pointer text-xs text-gray-600 dark:text-gray-400">Copiar link</summary>
+                                                    <input type="text" readonly value="{{ $urlAceite }}"
+                                                           onclick="this.select()"
+                                                           class="mt-1 w-64 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-2 py-1 text-xs" />
+                                                </details>
+                                            @endif
+
+                                            @if ($aceite && in_array($aceite->status, [\App\Enums\AceiteInscricaoStatus::Pendente, \App\Enums\AceiteInscricaoStatus::Expirado], true))
+                                                <form method="POST" action="{{ route('secretaria.aceites.reenviar', $aceite) }}">
+                                                    @csrf
+                                                    <button type="submit" class="text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:underline">
+                                                        Reenviar e-mail
+                                                    </button>
+                                                </form>
+                                            @endif
+
+                                            @if (auth()->user()?->isAdmin() && $aceite)
+                                                <details class="text-left">
+                                                    <summary class="cursor-pointer text-xs text-gray-600 dark:text-gray-400">Reabrir</summary>
+                                                    <form method="POST" action="{{ route('secretaria.aceites.reabrir', $aceite) }}" class="mt-2 space-y-2">
+                                                        @csrf
+                                                        <input type="date" name="novo_prazo" required
+                                                               class="block w-40 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-2 py-1 text-xs" />
+                                                        <input type="text" name="motivo" placeholder="Motivo (opcional)"
+                                                               class="block w-48 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-2 py-1 text-xs" />
+                                                        <button type="submit" class="text-xs font-semibold text-amber-700 dark:text-amber-300 hover:underline">
+                                                            Confirmar reabertura
+                                                        </button>
+                                                    </form>
+                                                </details>
+                                                <form method="POST" action="{{ route('secretaria.aceites.cancelar', $aceite) }}"
+                                                      onsubmit="return confirm('Cancelar este convite de aceite?');">
+                                                    @csrf
+                                                    <button type="submit" class="text-xs font-semibold text-red-700 dark:text-red-300 hover:underline">
+                                                        Cancelar convite
+                                                    </button>
+                                                </form>
+                                            @endif
+                                        </div>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="7" class="px-4 py-8 text-center text-gray-600 dark:text-gray-400">
+                                        Nenhuma inscrição encontrada para os filtros selecionados.
+                                    </td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </x-data-table>
+
+                    <div>{{ $inscricoes->links() }}</div>
+                </div>
+            </div>
+
+            @if ($resumoDisciplinas !== [])
+                <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
+                    <div class="p-6 lg:p-8 text-gray-900 dark:text-gray-100 space-y-4">
+                        <h3 class="text-lg font-semibold">Resumo por disciplina</h3>
+                        <x-data-table caption="Resumo por disciplina">
+                            <thead>
+                                <tr class="text-left text-gray-600 dark:text-gray-400">
+                                    <th class="px-4 py-3 font-semibold">Disciplina</th>
+                                    <th class="px-4 py-3 font-semibold">Aprovados</th>
+                                    <th class="px-4 py-3 font-semibold">Aceitos</th>
+                                    <th class="px-4 py-3 font-semibold">Recusados</th>
+                                    <th class="px-4 py-3 font-semibold">Revogados</th>
+                                    <th class="px-4 py-3 font-semibold">Pendentes</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($resumoDisciplinas as $item)
+                                    <tr class="bg-white dark:bg-gray-900 shadow-sm ring-1 ring-gray-200 dark:ring-gray-700">
+                                        <td class="px-4 py-3 rounded-l-lg">
+                                            <p class="font-medium">{{ $item['codigo'] }}</p>
+                                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ $item['nome'] }} — {{ $item['departamento'] }}</p>
+                                        </td>
+                                        <td class="px-4 py-3">{{ $item['aprovados'] }}</td>
+                                        <td class="px-4 py-3">{{ $item['aceitos'] }}</td>
+                                        <td class="px-4 py-3">{{ $item['recusados'] }}</td>
+                                        <td class="px-4 py-3">{{ $item['revogados'] }}</td>
+                                        <td class="px-4 py-3 rounded-r-lg">{{ $item['pendentes'] }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </x-data-table>
+                    </div>
+                </div>
+            @endif
+
+            @if ($resumo['analise_incompleta'] > 0)
+                <div class="rounded-md border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/30 p-4 text-sm text-amber-800 dark:text-amber-200">
+                    Há {{ $resumo['analise_incompleta'] }} inscrição(ões) com disciplina aprovada pela Secretaria aguardando avaliação do professor.
+                    Elas ainda não podem ser notificadas.
+                </div>
+            @endif
+        </div>
+    </div>
+</x-app-layout>

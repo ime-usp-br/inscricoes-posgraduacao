@@ -9,6 +9,7 @@ use App\Http\Requests\InscricaoEtapa3Request;
 use App\Models\DisciplinaOfertada;
 use App\Models\Inscricao;
 use App\Models\Periodo;
+use App\Support\Localidades;
 use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\RedirectResponse;
@@ -62,6 +63,8 @@ class InscricaoController extends Controller
             'inscricao' => $inscricao,
             'disciplinas' => $disciplinas,
             'passo' => $passo,
+            'paises' => Localidades::paises(),
+            'estadosBrasileiros' => Localidades::estadosBrasileiros(),
         ]);
     }
 
@@ -136,6 +139,10 @@ class InscricaoController extends Controller
             ];
         } else {
             $estrangeiro = ($validated['estrangeiro'] ?? 'nao') === 'sim';
+            $paisNascimento = is_string($validated['pais_nascimento'] ?? null) ? $validated['pais_nascimento'] : '';
+            $estadoNascimento = Localidades::ehBrasil($paisNascimento)
+                ? (is_string($validated['estado_nascimento'] ?? null) ? $validated['estado_nascimento'] : null)
+                : null;
             $dados = [
                 'tipo' => 'nao_usp',
                 'pos_graduacao_externo' => $validated['pos_graduacao_externo'],
@@ -151,8 +158,8 @@ class InscricaoController extends Controller
                 'orgao_expedidor' => $validated['orgao_expedidor'],
                 'estado_expedicao' => $validated['estado_expedicao'],
                 'data_expedicao' => $validated['data_expedicao'],
-                'pais_nascimento' => $validated['pais_nascimento'],
-                'estado_nascimento' => $validated['estado_nascimento'],
+                'pais_nascimento' => $paisNascimento,
+                'estado_nascimento' => $estadoNascimento,
                 'municipio_provincia' => $validated['municipio_provincia'],
                 'nacionalidade' => $validated['nacionalidade'],
                 'endereco_completo' => $validated['endereco_completo'],

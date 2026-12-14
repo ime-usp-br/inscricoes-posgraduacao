@@ -74,6 +74,9 @@ Route::middleware(['auth', 'verified', 'role.any:Admin,Secretario'])->group(func
     Route::get('/inscricoes/{inscricao}/arquivo/{campo}', [InscricaoAdminController::class, 'download'])
         ->where('campo', '[a-zA-Z0-9_]+')
         ->name('inscricoes.download');
+    Route::get('/inscricoes/{inscricao}/arquivo/{campo}/visualizar', [InscricaoAdminController::class, 'visualizar'])
+        ->where('campo', '[a-zA-Z0-9_]+')
+        ->name('inscricoes.arquivo.visualizar');
     Route::get('/inscricoes/{inscricao}', [InscricaoAdminController::class, 'show'])->name('inscricoes.show');
     Route::post('/inscricoes/{inscricao}/aprovar-secretaria', [InscricaoAdminController::class, 'aprovarDisciplinaSecretaria'])
         ->name('inscricoes.aprovar-secretaria');
@@ -84,6 +87,10 @@ Route::middleware(['auth', 'verified', 'role.any:Admin,Secretario'])->group(func
         ->name('inscricoes.isencao.decidir');
     Route::post('/inscricoes/{inscricao}/isencao/estender', [SolicitacaoIsencaoAdminController::class, 'estender'])
         ->name('inscricoes.isencao.estender');
+    Route::get('/inscricoes/{inscricao}/isencao/documento/{documento}', [SolicitacaoIsencaoAdminController::class, 'documento'])
+        ->name('inscricoes.isencao.documento');
+    Route::get('/inscricoes/{inscricao}/isencao/documento/{documento}/visualizar', [SolicitacaoIsencaoAdminController::class, 'visualizarDocumento'])
+        ->name('inscricoes.isencao.documento.visualizar');
 
 });
 
@@ -94,6 +101,9 @@ Route::middleware(['auth', 'verified', 'role.any:Admin,Professor'])->group(funct
     Route::get('/professor/inscricoes/{inscricao}/arquivo/{campo}', [InscricaoProfessorController::class, 'download'])
         ->where('campo', '[a-zA-Z0-9_]+')
         ->name('professor.inscricoes.download');
+    Route::get('/professor/inscricoes/{inscricao}/arquivo/{campo}/visualizar', [InscricaoProfessorController::class, 'visualizar'])
+        ->where('campo', '[a-zA-Z0-9_]+')
+        ->name('professor.inscricoes.arquivo.visualizar');
     Route::get('/professor/inscricoes/{inscricao}', [InscricaoProfessorController::class, 'show'])->name('professor.inscricoes.show');
     Route::post('/professor/inscricoes/{inscricao}/aprovar', [InscricaoProfessorController::class, 'aprovarDisciplinaProfessor'])
         ->name('professor.inscricoes.aprovar');

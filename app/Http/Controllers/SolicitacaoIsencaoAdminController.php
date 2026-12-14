@@ -5,12 +5,15 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Concerns\RedirecionaParaShowInscricao;
 use App\Http\Requests\DecidirSolicitacaoIsencaoRequest;
 use App\Models\Inscricao;
+use App\Models\SolicitacaoIsencaoDocumento;
 use App\Services\SolicitacaoIsencaoService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SolicitacaoIsencaoAdminController extends Controller
 {
@@ -97,5 +100,44 @@ class SolicitacaoIsencaoAdminController extends Controller
         return redirect()
             ->route('inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
             ->with('success', 'Prazo de pagamento da isenção estendido.');
+    }
+
+    public function documento(Inscricao $inscricao, SolicitacaoIsencaoDocumento $documento): StreamedResponse
+    {
+        return $this->entregarDocumento($inscricao, $documento, inline: false);
+    }
+
+    public function visualizarDocumento(Inscricao $inscricao, SolicitacaoIsencaoDocumento $documento): StreamedResponse
+    {
+        return $this->entregarDocumento($inscricao, $documento, inline: true);
+    }
+
+    /**
+     * Entrega o anexo da isenção somente quando ele pertence à inscrição
+     * informada na URL, para que a Secretaria não acesse documentos de
+     * outra inscrição trocando o id na rota.
+     */
+    private function entregarDocumento(
+        Inscricao $inscricao,
+        SolicitacaoIsencaoDocumento $documento,
+        bool $inline,
+    ): StreamedResponse {
+        $documento->loadMissing('solicitacaoIsencao');
+
+        abort_unless($documento->solicitacaoIsencao?->inscricao_id === $inscricao->id, 404);
+
+        $disco = config('isencao.documentos.disco', 'local');
+        $disco = is_string($disco) ? $disco : 'local';
+
+        abort_unless(Storage::disk($disco)->exists($documento->path), 404);
+
+        if ($inline) {
+            return Storage::disk($disco)->response($documento->path, $documento->nome_original, [
+                'Content-Type' => 'application/pdf',
+                'X-Content-Type-Options' => 'nosniff',
+            ], 'inline');
+        }
+
+        return Storage::disk($disco)->download($documento->path, $documento->nome_original);
     }
 }

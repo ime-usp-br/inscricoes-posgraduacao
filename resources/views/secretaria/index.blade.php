@@ -6,7 +6,7 @@
     </x-slot>
 
     <div class="py-6">
-        <div class="max-w-5xl mx-auto sm:px-6 lg:px-8">
+        <div class="max-w-6xl mx-auto sm:px-6 lg:px-8">
             <p class="mb-6 text-sm text-gray-600 dark:text-gray-400">
                 Atalhos para cadastro e consulta de períodos, disciplinas ofertadas e inscrições.
             </p>

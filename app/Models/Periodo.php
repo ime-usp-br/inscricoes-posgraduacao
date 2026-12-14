@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\PeriodoTipo;
 use Carbon\Carbon;
 use Carbon\Month;
 use Carbon\WeekDay;
@@ -21,11 +22,14 @@ class Periodo extends Model
     protected $fillable = [
         'ano',
         'semestre',
+        'tipo',
+        'nome',
         'data_inicio_inscricao',
         'data_fim_inscricao',
     ];
 
     protected $casts = [
+        'tipo' => PeriodoTipo::class,
         'data_inicio_inscricao' => 'datetime',
         'data_fim_inscricao' => 'datetime',
     ];
@@ -33,6 +37,20 @@ class Periodo extends Model
     public function getStatusAttribute(mixed $value): string
     {
         return $this->inscricoesAbertas() ? 'aberto' : 'fechado';
+    }
+
+    public function nomeExibicao(): string
+    {
+        $base = $this->ano.'/'.$this->semestre;
+        $tipo = $this->tipo ?? PeriodoTipo::Regular;
+
+        if ($tipo === PeriodoTipo::Regular && blank($this->nome)) {
+            return $base;
+        }
+
+        $descricao = filled($this->nome) ? $this->nome : $tipo->label();
+
+        return $base.' — '.$descricao;
     }
 
     public function setDataInicioInscricaoAttribute(DateTimeInterface|Month|WeekDay|string|int|float|null $value): void
@@ -85,6 +103,8 @@ class Periodo extends Model
             ->abertos()
             ->orderByDesc('ano')
             ->orderByDesc('semestre')
+            ->orderByDesc('data_inicio_inscricao')
+            ->orderByDesc('id')
             ->first();
     }
 

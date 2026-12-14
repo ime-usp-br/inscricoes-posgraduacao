@@ -39,7 +39,7 @@
                 <div class="p-6 lg:p-8 text-gray-900 dark:text-gray-100 space-y-6">
                     <div>
                         <p class="text-sm text-gray-600 dark:text-gray-400">
-                            Período: <strong>{{ $periodo?->ano }}/{{ $periodo?->semestre }}</strong>
+                            Período: <strong>{{ $periodo?->nomeExibicao() ?? '—' }}</strong>
                             — {{ $inscricao->nome_completo }} ({{ $inscricao->email }})
                             @if ($inscricao->numero_usp)
                                 — NUSP {{ $inscricao->numero_usp }}

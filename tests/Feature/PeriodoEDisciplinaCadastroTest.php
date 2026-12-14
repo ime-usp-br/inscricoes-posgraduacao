@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\PeriodoTipo;
 use App\Models\DisciplinaOfertada;
 use App\Models\Periodo;
 use App\Models\User;
@@ -52,6 +53,7 @@ class PeriodoEDisciplinaCadastroTest extends TestCase
             ->post(route('periodo.salvar'), [
                 'ano' => 2026,
                 'semestre' => 1,
+                'tipo' => PeriodoTipo::Regular->value,
                 'data_inicio_inscricao' => '2026-05-20',
                 'data_fim_inscricao' => '2026-05-26',
             ])
@@ -97,6 +99,7 @@ class PeriodoEDisciplinaCadastroTest extends TestCase
             ->post(route('periodo.confirmar'), [
                 'ano' => 2026,
                 'semestre' => 1,
+                'tipo' => PeriodoTipo::Regular->value,
                 'data_inicio_inscricao' => '2026-06-01',
                 'data_fim_inscricao' => '2026-06-30',
             ])
@@ -131,6 +134,7 @@ class PeriodoEDisciplinaCadastroTest extends TestCase
             ->post(route('periodo.salvar'), [
                 'ano' => 2026,
                 'semestre' => 2,
+                'tipo' => PeriodoTipo::Regular->value,
                 'data_inicio_inscricao' => '2026-08-01',
                 'data_fim_inscricao' => '2026-08-31',
             ])

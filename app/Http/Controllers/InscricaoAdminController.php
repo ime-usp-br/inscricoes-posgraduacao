@@ -416,9 +416,9 @@ class InscricaoAdminController extends Controller
 
             $periodoLabel = '';
             if ($inscricao->relationLoaded('periodo') && $inscricao->periodo) {
-                $periodoLabel = $inscricao->periodo->ano.'/'.$inscricao->periodo->semestre;
+                $periodoLabel = $inscricao->periodo->nomeExibicao();
             } elseif ($inscricao->periodo_id && $inscricao->periodo) {
-                $periodoLabel = $inscricao->periodo->ano.'/'.$inscricao->periodo->semestre;
+                $periodoLabel = $inscricao->periodo->nomeExibicao();
             }
 
             $solicitacaoIsencao = $inscricao->solicitacaoIsencao;

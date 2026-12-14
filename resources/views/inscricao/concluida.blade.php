@@ -24,7 +24,7 @@
                         </p>
                     @endif
                     <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
-                        Período: <strong>{{ $periodo->ano }}/{{ $periodo->semestre }}</strong>
+                        Período: <strong>{{ $periodo->nomeExibicao() }}</strong>
                         — {{ $inscricao->nome_completo }} ({{ $inscricao->email }})
                     </p>
                     @php

@@ -33,7 +33,7 @@
                                 <option value="" @selected($todosPeriodos)>Todos</option>
                                 @foreach ($periodos as $p)
                                     <option value="{{ $p->id }}" @selected((int) $periodoId === (int) $p->id)>
-                                        {{ $p->ano }}/{{ $p->semestre }}
+                                        {{ $p->nomeExibicao() }}
                                     </option>
                                 @endforeach
                             </select>
@@ -46,7 +46,7 @@
                                     <option value="{{ $d->id }}" @selected((int) $disciplinaId === (int) $d->id)>
                                         {{ $d->codigo_completo }} — {{ $d->nome }}
                                         @if ($d->periodo)
-                                            ({{ $d->periodo->ano }}/{{ $d->periodo->semestre }})
+                                            ({{ $d->periodo->nomeExibicao() }})
                                         @endif
                                     </option>
                                 @endforeach
@@ -218,7 +218,7 @@
                                         </td>
                                         <td class="px-4 py-4 rounded-r-lg">
                                             @if ($i->periodo)
-                                                {{ $i->periodo->ano }}/{{ $i->periodo->semestre }}
+                                                {{ $i->periodo->nomeExibicao() }}
                                             @else
                                                 —
                                             @endif

@@ -8,7 +8,7 @@
             <option value="">Selecione</option>
             @foreach ($periodos as $p)
                 <option value="{{ $p->id }}" @selected(old('periodo_id', $disciplina->periodo_id) == $p->id)>
-                    {{ $p->ano }}/{{ $p->semestre }}
+                    {{ $p->nomeExibicao() }}
                 </option>
             @endforeach
         </select>

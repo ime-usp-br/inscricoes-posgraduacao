@@ -51,7 +51,7 @@
                                 <option value="" @selected($todosPeriodos)>Todos</option>
                                 @foreach ($periodos as $p)
                                     <option value="{{ $p->id }}" @selected((int) $periodoId === (int) $p->id)>
-                                        {{ $p->ano }}/{{ $p->semestre }}
+                                        {{ $p->nomeExibicao() }}
                                     </option>
                                 @endforeach
                             </select>
@@ -161,7 +161,7 @@
                                         </td>
                                         <td class="px-4 py-4">{{ $d->professor_email ?: '—' }}</td>
                                         <td class="px-4 py-4">
-                                            {{ $d->periodo?->ano }}/{{ $d->periodo?->semestre }}
+                                            {{ $d->periodo?->nomeExibicao() ?? '—' }}
                                         </td>
                                         <td class="px-4 py-4 text-right rounded-r-lg">
                                             <div class="inline-flex flex-wrap items-center justify-end gap-2">

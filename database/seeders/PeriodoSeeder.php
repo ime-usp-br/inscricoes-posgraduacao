@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\PeriodoTipo;
 use App\Models\Periodo;
 use Illuminate\Database\Seeder;
 
@@ -13,8 +14,10 @@ class PeriodoSeeder extends Seeder
             [
                 'ano' => (int) date('Y'),
                 'semestre' => 1,
+                'tipo' => PeriodoTipo::Regular,
             ],
             [
+                'nome' => null,
                 'data_inicio_inscricao' => now()->subWeek(),
                 'data_fim_inscricao' => now()->addMonths(2),
             ],

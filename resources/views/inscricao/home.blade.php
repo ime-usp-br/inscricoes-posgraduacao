@@ -2,7 +2,7 @@
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-                Inscrição — Período {{ $periodo->ano }}/{{ $periodo->semestre }}
+                Inscrição — Período {{ $periodo->nomeExibicao() }}
             </h2>
             @if ($inscricao)
                 <form method="POST" action="{{ route('inscricao.reiniciar') }}" onsubmit="return confirm('Descartar o progresso atual e recomeçar?');">

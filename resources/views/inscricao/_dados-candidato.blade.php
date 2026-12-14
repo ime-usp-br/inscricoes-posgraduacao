@@ -285,7 +285,7 @@
             <div class="rounded-lg bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
                 <dt class="font-medium text-gray-600 dark:text-gray-400">Período</dt>
                 <dd class="mt-1 font-semibold">
-                    {{ $inscricao->periodo ? $inscricao->periodo->ano.'/'.$inscricao->periodo->semestre : '—' }}
+                    {{ $inscricao->periodo?->nomeExibicao() ?? '—' }}
                 </dd>
             </div>
             <div class="rounded-lg bg-gray-50 dark:bg-gray-900/40 px-4 py-3">

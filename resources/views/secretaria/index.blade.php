@@ -11,7 +11,7 @@
                 Atalhos para cadastro e consulta de períodos, disciplinas ofertadas e inscrições.
             </p>
 
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
                 {{-- Períodos --}}
                 <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg border border-gray-200 dark:border-gray-700">
                     <div class="p-6 space-y-4">
@@ -77,6 +77,30 @@
                         </div>
                     </div>
                 </div>
+
+                @if (config('aceite.habilitado'))
+                    {{-- Aceites de disciplinas --}}
+                    <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg border border-gray-200 dark:border-gray-700">
+                        <div class="p-6 space-y-4">
+                            <h3 class="text-lg font-semibold text-gray-900 dark:text-gray-100">
+                                Aceites de disciplinas
+                            </h3>
+                            <p class="text-sm text-gray-600 dark:text-gray-400">
+                                Acompanhe as confirmações dos candidatos e sincronize as notificações.
+                            </p>
+                            <div class="flex flex-col gap-2">
+                                <a href="{{ route('secretaria.aceites.index') }}"
+                                   class="inline-flex justify-center rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500">
+                                    Ver aceites
+                                </a>
+                                <a href="{{ route('secretaria.aceites.index', ['sincronizar' => 1]) }}"
+                                   class="inline-flex justify-center rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-4 py-2 text-sm font-semibold text-gray-800 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-800">
+                                    Sincronizar notificações
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                @endif
 
             </div>
 

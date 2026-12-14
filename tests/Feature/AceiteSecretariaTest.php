@@ -1,0 +1,204 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\AprovacaoProfessorDisciplina;
+use App\Enums\AprovacaoSecretariaDisciplina;
+use App\Models\AceiteInscricao;
+use App\Models\Inscricao;
+use App\Models\Periodo;
+use App\Models\User;
+use App\Services\AceiteInscricaoService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PHPUnit\Framework\Attributes\Test;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+class AceiteSecretariaTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config([
+            'aceite.habilitado' => true,
+            'aceite.envio_automatico' => true,
+            'aceite.prazo_dias' => 5,
+        ]);
+
+        Role::firstOrCreate(['name' => 'Admin', 'guard_name' => 'web']);
+        Role::firstOrCreate(['name' => 'Secretario', 'guard_name' => 'web']);
+        Role::firstOrCreate(['name' => 'Professor', 'guard_name' => 'web']);
+    }
+
+    #[Test]
+    public function card_e_tela_de_aceites_ficam_disponiveis_para_secretaria(): void
+    {
+        Periodo::factory()->create();
+
+        $secretario = User::factory()->create();
+        $secretario->assignRole('Secretario');
+
+        $this->actingAs($secretario)
+            ->get(route('secretaria'))
+            ->assertOk()
+            ->assertSee('Aceites de disciplinas');
+
+        $this->actingAs($secretario)
+            ->get(route('secretaria.aceites.index'))
+            ->assertOk()
+            ->assertSee('Aceites de disciplinas')
+            ->assertSee('Sincronizar notificações');
+    }
+
+    #[Test]
+    public function professor_nao_acessa_tela_de_aceites(): void
+    {
+        $professor = User::factory()->create();
+        $professor->assignRole('Professor');
+
+        $this->actingAs($professor)
+            ->get(route('secretaria.aceites.index'))
+            ->assertForbidden();
+    }
+
+    #[Test]
+    public function feature_flag_desligada_esconde_card_e_bloqueia_tela(): void
+    {
+        config(['aceite.habilitado' => false]);
+
+        $secretario = User::factory()->create();
+        $secretario->assignRole('Secretario');
+
+        $this->actingAs($secretario)
+            ->get(route('secretaria'))
+            ->assertOk()
+            ->assertDontSee('Aceites de disciplinas');
+
+        $this->actingAs($secretario)
+            ->get(route('secretaria.aceites.index'))
+            ->assertNotFound();
+    }
+
+    #[Test]
+    public function sincronizacao_cria_convites_e_e_idempotente(): void
+    {
+        Queue::fake();
+
+        $secretario = User::factory()->create();
+        $secretario->assignRole('Secretario');
+
+        $periodo = Periodo::factory()->create();
+        $inscricoes = [
+            $this->criarInscricaoAprovada($periodo),
+            $this->criarInscricaoAprovada($periodo),
+        ];
+
+        $this->actingAs($secretario)
+            ->post(route('secretaria.aceites.sincronizar'), ['periodo_id' => $periodo->id])
+            ->assertRedirect(route('secretaria.aceites.index', ['periodo_id' => $periodo->id]))
+            ->assertSessionHas('success');
+
+        $this->assertSame(2, AceiteInscricao::query()->count());
+        $this->assertSame(2, AceiteInscricao::query()->where('notificacao_status', 'agendada')->count());
+        Queue::assertPushed(\App\Jobs\EnviarConviteAceiteJob::class, 2);
+
+        $this->actingAs($secretario)
+            ->post(route('secretaria.aceites.sincronizar'), ['periodo_id' => $periodo->id])
+            ->assertSessionHas('success');
+
+        $this->assertSame(2, AceiteInscricao::query()->count());
+        Queue::assertPushed(\App\Jobs\EnviarConviteAceiteJob::class, 2);
+
+        foreach ($inscricoes as $inscricao) {
+            $this->assertDatabaseHas('aceites_inscricoes', [
+                'inscricao_id' => $inscricao->id,
+                'periodo_id' => $periodo->id,
+            ]);
+        }
+    }
+
+    #[Test]
+    public function sincronizacao_ignora_inscricao_com_analise_do_professor_incompleta(): void
+    {
+        Queue::fake();
+
+        $secretario = User::factory()->create();
+        $secretario->assignRole('Secretario');
+
+        $periodo = Periodo::factory()->create();
+        $inscricao = Inscricao::factory()
+            ->concluida()
+            ->comTresDisciplinas($periodo)
+            ->create([
+                'aprovacao_obrigatoria_secretaria' => AprovacaoSecretariaDisciplina::Aprovado,
+            ]);
+
+        $this->actingAs($secretario)
+            ->post(route('secretaria.aceites.sincronizar'), ['periodo_id' => $periodo->id]);
+
+        $this->assertDatabaseMissing('aceites_inscricoes', ['inscricao_id' => $inscricao->id]);
+        Queue::assertNothingPushed();
+    }
+
+    #[Test]
+    public function relatorio_exporta_somente_disciplinas_aceitas(): void
+    {
+        $secretario = User::factory()->create();
+        $secretario->assignRole('Secretario');
+
+        $periodo = Periodo::factory()->create();
+        $inscricao = $this->criarInscricaoAprovada($periodo);
+
+        $aceite = app(AceiteInscricaoService::class)->criarConvite($inscricao, false);
+        $aceite = app(AceiteInscricaoService::class)->responder($aceite, ['obrigatoria']);
+
+        $response = $this->actingAs($secretario)
+            ->get(route('secretaria.aceites.relatorio', ['periodo_id' => $periodo->id]));
+
+        $response->assertOk();
+        $response->assertHeader(
+            'content-type',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        );
+
+        $tempPath = tempnam(sys_get_temp_dir(), 'aceites_').'.xlsx';
+        file_put_contents($tempPath, $response->streamedContent());
+
+        try {
+            $spreadsheet = IOFactory::load($tempPath);
+            $sheet = $spreadsheet->getSheet(0);
+
+            $this->assertSame('Aceites', $sheet->getTitle());
+            $this->assertSame('ID inscrição', $sheet->getCell('A1')->getValue());
+            $this->assertSame($inscricao->nome_completo, $sheet->getCell('C2')->getValue());
+            $this->assertStringContainsString(
+                $inscricao->disciplinaObrigatoria->codigo_completo,
+                (string) $sheet->getCell('M2')->getValue()
+            );
+
+            $this->assertSame('Situação geral', $spreadsheet->getSheet(1)->getTitle());
+        } finally {
+            @unlink($tempPath);
+        }
+    }
+
+    private function criarInscricaoAprovada(Periodo $periodo): Inscricao
+    {
+        return Inscricao::factory()
+            ->concluida()
+            ->comTresDisciplinas($periodo)
+            ->create([
+                'aprovacao_obrigatoria_secretaria' => AprovacaoSecretariaDisciplina::Aprovado,
+                'aprovacao_opcional_1_secretaria' => AprovacaoSecretariaDisciplina::Aprovado,
+                'aprovacao_opcional_2_secretaria' => AprovacaoSecretariaDisciplina::Aprovado,
+                'aprovacao_obrigatoria_professor' => AprovacaoProfessorDisciplina::Aprovado,
+                'aprovacao_opcional_1_professor' => AprovacaoProfessorDisciplina::Aprovado,
+                'aprovacao_opcional_2_professor' => AprovacaoProfessorDisciplina::Aprovado,
+            ]);
+    }
+}

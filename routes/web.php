@@ -7,6 +7,7 @@ use App\Http\Controllers\InscricaoController;
 use App\Http\Controllers\InscricaoPagamentoController;
 use App\Http\Controllers\InscricaoProfessorController;
 use App\Http\Controllers\PeriodoController;
+use App\Http\Controllers\SecretariaAceiteController;
 use App\Http\Controllers\SolicitacaoIsencaoAdminController;
 use App\Http\Controllers\SolicitacaoIsencaoController;
 use App\Http\Controllers\WspixWebhookController;
@@ -60,6 +61,22 @@ require __DIR__.'/auth.php';
 
 Route::middleware(['auth', 'verified', 'role.any:Admin,Secretario'])->group(function (): void {
     Route::view('/secretaria', 'secretaria.index')->name('secretaria');
+
+    Route::get('/secretaria/aceites', [SecretariaAceiteController::class, 'index'])
+        ->name('secretaria.aceites.index');
+    Route::post('/secretaria/aceites/sincronizar', [SecretariaAceiteController::class, 'sincronizar'])
+        ->name('secretaria.aceites.sincronizar');
+    Route::get('/secretaria/aceites/relatorio', [SecretariaAceiteController::class, 'relatorio'])
+        ->name('secretaria.aceites.relatorio');
+    Route::post('/secretaria/aceites/{aceite}/reenviar', [SecretariaAceiteController::class, 'reenviar'])
+        ->name('secretaria.aceites.reenviar');
+    Route::post('/secretaria/aceites/{aceite}/reabrir', [SecretariaAceiteController::class, 'reabrir'])
+        ->middleware('admin')
+        ->name('secretaria.aceites.reabrir');
+    Route::post('/secretaria/aceites/{aceite}/cancelar', [SecretariaAceiteController::class, 'cancelar'])
+        ->middleware('admin')
+        ->name('secretaria.aceites.cancelar');
+
     Route::resource('periodo', PeriodoController::class);
     Route::post('/periodo/confirmar', [PeriodoController::class, 'confirmar'])
         ->name('periodo.confirmar');

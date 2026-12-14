@@ -28,6 +28,13 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
     *   Os estados brasileiros também usam uma lista fixa das 27 unidades federativas.
     *   Registros antigos com valores em texto livre continuam sendo exibidos normalmente.
 
+*   **Perfis de candidato e isenção da taxa:**
+    *   A etapa 1 passa a distinguir aluno USP regular, ex-aluno USP regular e público externo.
+    *   Somente o público externo é sujeito ao pagamento da taxa por disciplina.
+    *   Alunos e ex-alunos USP regular seguem sem cobrança.
+    *   A etapa 2 adapta os campos para ex-alunos, dispensando as perguntas de formação e curso USP anteriores.
+    *   Registros antigos são migrados para o perfil correspondente e continuam funcionando.
+
 *   **Justificativa opcional na reprovação pela secretaria:**
     *   A secretaria pode registrar um motivo (opcional) ao reprovar uma inscrição individual na página de detalhe.
     *   Após a reprovação, o botão "Reprovar inscrição" passa a "Editar reprovação" (visual em vermelho claro, no estilo das badges) e permite alterar ou limpar o motivo.

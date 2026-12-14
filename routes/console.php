@@ -10,3 +10,4 @@ Artisan::command('inspire', function () {
 
 Schedule::command('isencao:enviar-lembretes')->hourly();
 Schedule::command('professor:enviar-lembretes-aprovacao')->dailyAt('08:00')->timezone('America/Sao_Paulo');
+Schedule::command('pagamentos:reprovar-vencidos')->dailyAt('00:20')->timezone('America/Sao_Paulo');

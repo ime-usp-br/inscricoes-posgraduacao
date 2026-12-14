@@ -15,3 +15,8 @@
 }
 
 @plugin "@tailwindcss/forms";
+
+/* Esconde componentes Alpine até a inicialização, evitando flash de conteúdo. */
+[x-cloak] {
+  display: none !important;
+}

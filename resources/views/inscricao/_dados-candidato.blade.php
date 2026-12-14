@@ -1,6 +1,7 @@
 @props([
     'inscricao',
     'downloadRoute' => 'inscricoes.download',
+    'visualizarRoute' => 'inscricoes.arquivo.visualizar',
     'ocultarDocumentosIdentidade' => false,
 ])
 
@@ -228,13 +229,13 @@
                     </h4>
                     <ul class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
                         @foreach ($pdfsVisiveis as $chave => $valor)
-                            <li>
-                                <a href="{{ route($downloadRoute, [$inscricao, $chave]) }}"
-                                   aria-label="Baixar {{ $pdfRotulos[$chave] ?? $chave }} (PDF)"
-                                   class="flex items-center justify-between gap-3 rounded-lg border border-gray-200 dark:border-gray-600 px-4 py-3 text-blue-700 dark:text-blue-400 hover:border-blue-300 dark:hover:border-blue-700 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition">
-                                    <span>{{ $pdfRotulos[$chave] ?? $chave }}</span>
-                                    <span class="shrink-0 text-xs font-medium">Baixar PDF</span>
-                                </a>
+                            <li class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 dark:border-gray-600 px-4 py-3">
+                                <span class="min-w-0 break-words">{{ $pdfRotulos[$chave] ?? $chave }}</span>
+                                <x-pdf-acoes
+                                    :visualizar="route($visualizarRoute, [$inscricao, $chave])"
+                                    :baixar="route($downloadRoute, [$inscricao, $chave])"
+                                    :titulo="$pdfRotulos[$chave] ?? $chave"
+                                />
                             </li>
                         @endforeach
                     </ul>

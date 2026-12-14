@@ -6,6 +6,7 @@ use App\Enums\AprovacaoProfessorDisciplina;
 use App\Enums\AprovacaoSecretariaDisciplina;
 use App\Enums\InscricaoStatus;
 use App\Enums\PagamentoDisciplinaStatus;
+use App\Enums\PerfilCandidato;
 use App\Enums\ResumoAprovacaoInscricao;
 use App\Enums\ResumoPagamentoInscricao;
 use App\Enums\SolicitacaoIsencaoStatus;
@@ -44,6 +45,7 @@ class Inscricao extends Model
         'nome_completo',
         'email',
         'aluno_usp',
+        'perfil',
         'numero_usp',
         'dados_etapa_2',
         'etapa_concluida',
@@ -74,6 +76,7 @@ class Inscricao extends Model
 
     protected $casts = [
         'aluno_usp' => 'boolean',
+        'perfil' => PerfilCandidato::class,
         'dados_etapa_2' => 'array',
         'pagamentos_disciplinas' => 'array',
         'pix_valor' => 'decimal:2',
@@ -681,13 +684,28 @@ class Inscricao extends Model
         return $this->belongsTo(DisciplinaOfertada::class, 'disciplina_opcional_2_id');
     }
 
-    public function isCandidatoSujeitoAPagamento(): bool
+    public function perfilEfetivo(): PerfilCandidato
     {
-        if ($this->aluno_usp) {
-            return false;
+        if ($this->perfil instanceof PerfilCandidato) {
+            return $this->perfil;
         }
 
-        return ($this->dados_etapa_2['formado_graduacao_usp'] ?? null) === 'nao';
+        if ($this->aluno_usp === true) {
+            return PerfilCandidato::AlunoUspRegular;
+        }
+
+        $dados = is_array($this->dados_etapa_2) ? $this->dados_etapa_2 : [];
+
+        if (($dados['formado_graduacao_usp'] ?? null) === 'sim') {
+            return PerfilCandidato::ExAlunoUspRegular;
+        }
+
+        return PerfilCandidato::PublicoExterno;
+    }
+
+    public function isCandidatoSujeitoAPagamento(): bool
+    {
+        return $this->perfilEfetivo()->pagaTaxa();
     }
 
     public static function departamentoRequerPagamento(?DisciplinaOfertada $disciplina): bool
@@ -955,10 +973,19 @@ class Inscricao extends Model
     public function scopeSemPagamentoAplicavel(Builder $query): Builder
     {
         return $query->where(function (Builder $q): void {
-            $q->where('aluno_usp', true)
-                ->orWhere(function (Builder $inner): void {
-                    $inner->whereNull('dados_etapa_2')
-                        ->orWhere('dados_etapa_2->formado_graduacao_usp', '!=', 'nao');
+            $q->whereIn('perfil', [
+                PerfilCandidato::AlunoUspRegular->value,
+                PerfilCandidato::ExAlunoUspRegular->value,
+            ])
+                ->orWhere(function (Builder $legado): void {
+                    $legado->whereNull('perfil')
+                        ->where(function (Builder $semPerfil): void {
+                            $semPerfil->where('aluno_usp', true)
+                                ->orWhere(function (Builder $naoAluno): void {
+                                    $naoAluno->whereNull('dados_etapa_2')
+                                        ->orWhere('dados_etapa_2->formado_graduacao_usp', '!=', 'nao');
+                                });
+                        });
                 })
                 ->orWhereNull('pagamentos_disciplinas');
         });

@@ -521,6 +521,11 @@ class InscricaoAdminController extends Controller
         return $this->streamInscricaoPdf($inscricao, $campo);
     }
 
+    public function visualizar(Inscricao $inscricao, string $campo): StreamedResponse
+    {
+        return $this->visualizarInscricaoPdf($inscricao, $campo);
+    }
+
     public function aprovarEmBlocoSecretaria(AprovarInscricoesEmBlocoSecretariaRequest $request): RedirectResponse
     {
         /** @var list<int> $ids */

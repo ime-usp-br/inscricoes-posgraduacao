@@ -214,6 +214,24 @@ class InscricaoProfessorController extends Controller
 
     public function download(Inscricao $inscricao, string $campo): StreamedResponse
     {
+        $this->autorizarAcessoAoArquivo($inscricao, $campo);
+
+        return $this->streamInscricaoPdf($inscricao, $campo);
+    }
+
+    public function visualizar(Inscricao $inscricao, string $campo): StreamedResponse
+    {
+        $this->autorizarAcessoAoArquivo($inscricao, $campo);
+
+        return $this->visualizarInscricaoPdf($inscricao, $campo);
+    }
+
+    /**
+     * Regras comuns a download e visualização: período ativo, vínculo docente
+     * e bloqueio dos documentos de identidade para professores.
+     */
+    private function autorizarAcessoAoArquivo(Inscricao $inscricao, string $campo): void
+    {
         $this->garantirInscricaoDoPeriodoAtivo($inscricao);
 
         if ($inscricao->disciplinasParaAprovacaoProfessorDe($this->usuario()) === []) {
@@ -223,8 +241,6 @@ class InscricaoProfessorController extends Controller
         if (in_array($campo, $this->pdfsIdentidadeOcultosAoProfessor, true)) {
             abort(403);
         }
-
-        return $this->streamInscricaoPdf($inscricao, $campo);
     }
 
     public function aprovarDisciplinaProfessor(

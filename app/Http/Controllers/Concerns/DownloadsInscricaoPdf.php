@@ -20,6 +20,30 @@ trait DownloadsInscricaoPdf
 
     protected function streamInscricaoPdf(Inscricao $inscricao, string $campo): StreamedResponse
     {
+        return Storage::disk('local')->download($this->pathInscricaoPdf($inscricao, $campo));
+    }
+
+    /**
+     * Serve o PDF para exibição embutida (iframe/visualizador), sem forçar
+     * o download. O nome de arquivo original não é usado: o visualizador só
+     * precisa do conteúdo.
+     */
+    protected function visualizarInscricaoPdf(Inscricao $inscricao, string $campo): StreamedResponse
+    {
+        $path = $this->pathInscricaoPdf($inscricao, $campo);
+
+        return Storage::disk('local')->response($path, null, [
+            'Content-Type' => 'application/pdf',
+            'X-Content-Type-Options' => 'nosniff',
+        ], 'inline');
+    }
+
+    /**
+     * Valida o campo e o caminho armazenado antes de qualquer entrega,
+     * garantindo que o PDF pertence à inscrição informada.
+     */
+    private function pathInscricaoPdf(Inscricao $inscricao, string $campo): string
+    {
         if (! str_starts_with($campo, 'pdf_')) {
             abort(404);
         }
@@ -40,6 +64,6 @@ trait DownloadsInscricaoPdf
             abort(404);
         }
 
-        return Storage::disk('local')->download($path);
+        return $path;
     }
 }

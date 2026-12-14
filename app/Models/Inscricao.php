@@ -555,6 +555,143 @@ class Inscricao extends Model
         return $aprovadas;
     }
 
+    /**
+     * Todas as disciplinas aprovadas pela Secretaria já tiveram uma decisão do professor.
+     */
+    public function temResolucaoProfessorCompleta(): bool
+    {
+        foreach ($this->disciplinasParaAprovacaoSecretaria() as $item) {
+            if ($this->aprovacaoSecretariaParaSlot($item['slot']) !== AprovacaoSecretariaDisciplina::Aprovado) {
+                continue;
+            }
+
+            if ($this->aprovacaoProfessorParaSlot($item['slot']) === null) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Resolução final de cada disciplina escolhida, sempre a partir do estado atual do banco.
+     *
+     * @return list<array{
+     *     slot: string,
+     *     disciplina: DisciplinaOfertada,
+     *     aprovacao: string,
+     *     justificativa: ?string,
+     *     aprovacao_secretaria: ?AprovacaoSecretariaDisciplina,
+     *     aprovacao_professor: ?AprovacaoProfessorDisciplina,
+     *     resultado: string
+     * }>
+     */
+    public function disciplinasComResolucaoFinal(): array
+    {
+        $resultado = [];
+
+        foreach ($this->disciplinasParaAprovacaoSecretaria() as $item) {
+            $aprovacaoSecretaria = $this->aprovacaoSecretariaParaSlot($item['slot']);
+            $aprovacaoProfessor = $this->aprovacaoProfessorParaSlot($item['slot']);
+
+            $item['aprovacao_secretaria'] = $aprovacaoSecretaria;
+            $item['aprovacao_professor'] = $aprovacaoProfessor;
+            $item['resultado'] = match (true) {
+                $aprovacaoSecretaria === AprovacaoSecretariaDisciplina::Reprovado => 'reprovada_secretaria',
+                $aprovacaoSecretaria !== AprovacaoSecretariaDisciplina::Aprovado => 'em_analise',
+                $aprovacaoProfessor === AprovacaoProfessorDisciplina::Reprovado => 'reprovada_professor',
+                $aprovacaoProfessor === AprovacaoProfessorDisciplina::Aprovado => 'aprovada',
+                default => 'em_analise',
+            };
+
+            $resultado[] = $item;
+        }
+
+        return $resultado;
+    }
+
+    /**
+     * Disciplinas aprovadas por Secretaria e professor que podem ser aceitas pelo candidato.
+     *
+     * @return list<array{
+     *     slot: string,
+     *     disciplina: DisciplinaOfertada,
+     *     aprovacao: string,
+     *     justificativa: ?string,
+     *     aprovacao_secretaria: ?AprovacaoSecretariaDisciplina,
+     *     aprovacao_professor: ?AprovacaoProfessorDisciplina,
+     *     resultado: string
+     * }>
+     */
+    public function disciplinasElegiveisParaAceite(): array
+    {
+        return array_values(array_filter(
+            $this->disciplinasComResolucaoFinal(),
+            fn (array $item): bool => $item['resultado'] === 'aprovada'
+        ));
+    }
+
+    public function podeReceberConviteAceite(): bool
+    {
+        return $this->etapa_concluida >= 3
+            && $this->temResolucaoProfessorCompleta()
+            && $this->disciplinasElegiveisParaAceite() !== [];
+    }
+
+    /**
+     * Inscrições prontas para receber um convite de aceite, sem carregar relações.
+     *
+     * @param  Builder<Inscricao>  $query
+     * @return Builder<Inscricao>
+     */
+    public function scopeElegivelParaConviteAceite(Builder $query): Builder
+    {
+        return $query->where('etapa_concluida', '>=', 3)
+            ->comDisciplinaAprovadaPeloProfessor()
+            ->where(function (Builder $q): void {
+                foreach ($this->slotsComAprovacao() as [$campoDisciplina, $campoSecretaria, $campoProfessor]) {
+                    $q->where(function (Builder $slot) use ($campoDisciplina, $campoSecretaria, $campoProfessor): void {
+                        $slot->whereNull($campoDisciplina)
+                            ->orWhereNull($campoSecretaria)
+                            ->orWhere($campoSecretaria, '!=', AprovacaoSecretariaDisciplina::Aprovado)
+                            ->orWhereNotNull($campoProfessor);
+                    });
+                }
+            });
+    }
+
+    /**
+     * Inscrições com ao menos uma disciplina aprovada pela Secretaria aguardando o professor.
+     *
+     * @param  Builder<Inscricao>  $query
+     * @return Builder<Inscricao>
+     */
+    public function scopeComAnaliseProfessorPendente(Builder $query): Builder
+    {
+        return $query->where('etapa_concluida', '>=', 3)
+            ->where(function (Builder $q): void {
+                foreach ($this->slotsComAprovacao() as [$campoDisciplina, $campoSecretaria, $campoProfessor]) {
+                    $q->orWhere(function (Builder $slot) use ($campoDisciplina, $campoSecretaria, $campoProfessor): void {
+                        $slot->whereNotNull($campoDisciplina)
+                            ->where($campoSecretaria, AprovacaoSecretariaDisciplina::Aprovado)
+                            ->whereNull($campoProfessor);
+                    });
+                }
+            });
+    }
+
+    /**
+     * @return list<array{0: string, 1: string, 2: string}>
+     */
+    private function slotsComAprovacao(): array
+    {
+        return [
+            ['disciplina_obrigatoria_id', 'aprovacao_obrigatoria_secretaria', 'aprovacao_obrigatoria_professor'],
+            ['disciplina_opcional_1_id', 'aprovacao_opcional_1_secretaria', 'aprovacao_opcional_1_professor'],
+            ['disciplina_opcional_2_id', 'aprovacao_opcional_2_secretaria', 'aprovacao_opcional_2_professor'],
+        ];
+    }
+
     public function aprovacaoProfessorParaSlot(string $slot): ?AprovacaoProfessorDisciplina
     {
         return match ($slot) {
@@ -771,6 +908,14 @@ class Inscricao extends Model
     public function solicitacaoIsencao(): HasOne
     {
         return $this->hasOne(SolicitacaoIsencao::class);
+    }
+
+    /**
+     * @phpstan-return HasOne<AceiteInscricao, $this>
+     */
+    public function aceiteInscricao(): HasOne
+    {
+        return $this->hasOne(AceiteInscricao::class);
     }
 
     /**

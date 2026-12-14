@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\InscricaoStatus;
+use App\Enums\PerfilCandidato;
 use App\Models\DisciplinaOfertada;
 use App\Models\Inscricao;
 use App\Models\Periodo;
@@ -43,6 +44,30 @@ class InscricaoFactory extends Factory
             'aprovacao_opcional_1_professor' => null,
             'aprovacao_opcional_2_professor' => null,
         ];
+    }
+
+    public function alunoUspRegular(): static
+    {
+        return $this->state(fn (): array => [
+            'perfil' => PerfilCandidato::AlunoUspRegular,
+            'aluno_usp' => true,
+        ]);
+    }
+
+    public function exAlunoUspRegular(): static
+    {
+        return $this->state(fn (): array => [
+            'perfil' => PerfilCandidato::ExAlunoUspRegular,
+            'aluno_usp' => false,
+        ]);
+    }
+
+    public function publicoExterno(): static
+    {
+        return $this->state(fn (): array => [
+            'perfil' => PerfilCandidato::PublicoExterno,
+            'aluno_usp' => false,
+        ]);
     }
 
     public function concluida(): static

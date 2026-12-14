@@ -27,6 +27,13 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
     *   A etapa 2 adapta os campos para ex-alunos, dispensando as perguntas de formação e curso USP anteriores.
     *   Registros antigos são migrados para o perfil correspondente e continuam funcionando.
 
+*   **Reprovação automática por pagamento não identificado:**
+    *   Inscrições com pagamento em aberto após o prazo efetivo de pagamento são reprovadas automaticamente pela Secretaria.
+    *   O prazo considera extensões concedidas por decisões de isenção.
+    *   Inscrições com solicitação de isenção pendente são preservadas para decisão manual.
+    *   Pagamentos tardios não revertem automaticamente a reprovação; a Secretaria decide.
+    *   Comando `pagamentos:reprovar-vencidos`, com `--dry-run` e `--periodo`, agendado diariamente.
+
 *   **Justificativa opcional na reprovação pela secretaria:**
     *   A secretaria pode registrar um motivo (opcional) ao reprovar uma inscrição individual na página de detalhe.
     *   Após a reprovação, o botão "Reprovar inscrição" passa a "Editar reprovação" (visual em vermelho claro, no estilo das badges) e permite alterar ou limpar o motivo.

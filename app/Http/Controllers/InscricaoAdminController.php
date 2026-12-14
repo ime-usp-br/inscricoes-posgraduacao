@@ -185,6 +185,7 @@ class InscricaoAdminController extends Controller
             'Estado de expedição',
             'Data de expedição',
             'Visto Estudante ou Mercosul (texto)',
+            'Perfil do candidato',
         ];
 
         $sheet->fromArray($headers, null, 'A1');
@@ -369,6 +370,7 @@ class InscricaoAdminController extends Controller
                 $getDados('estado_expedicao'),
                 $getDados('data_expedicao'),
                 $getDados('visto_estudante_mercosul'),
+                $inscricao->perfilEfetivo()->label(),
             ];
 
             $sheet->fromArray($linha, null, 'A'.$row);

@@ -81,8 +81,9 @@
         <dl class="grid grid-cols-1 gap-3 text-sm">
             <div><dt class="font-medium text-gray-600 dark:text-gray-400">Nome completo</dt><dd>{{ $inscricao->nome_completo }}</dd></div>
             <div><dt class="font-medium text-gray-600 dark:text-gray-400">E-mail</dt><dd>{{ $inscricao->email }}</dd></div>
+            <div><dt class="font-medium text-gray-600 dark:text-gray-400">Perfil do candidato</dt><dd>{{ $inscricao->perfilEfetivo()->label() }}</dd></div>
             <div><dt class="font-medium text-gray-600 dark:text-gray-400">Aluno USP</dt><dd>{{ $inscricao->aluno_usp ? 'Sim' : 'Não' }}</dd></div>
-            @if ($inscricao->aluno_usp && $inscricao->numero_usp)
+            @if ($inscricao->perfilEfetivo()->usaNumeroUsp() && $inscricao->numero_usp)
                 <div><dt class="font-medium text-gray-600 dark:text-gray-400">Número USP</dt><dd>{{ $inscricao->numero_usp }}</dd></div>
             @endif
         </dl>

@@ -56,24 +56,44 @@
                                        class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-900 shadow-sm focus:border-blue-500 focus:ring-blue-500" />
                                 @error('email')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
                             </div>
+                            @php
+                                $perfilSelecionado = old('perfil', $inscricao?->perfilEfetivo()->value ?? '');
+                                $perfisComNumeroUsp = [
+                                    \App\Enums\PerfilCandidato::AlunoUspRegular->value,
+                                    \App\Enums\PerfilCandidato::ExAlunoUspRegular->value,
+                                ];
+                                $mostraNumeroUsp = in_array($perfilSelecionado, $perfisComNumeroUsp, true);
+                                $numeroUspObrigatorio = $perfilSelecionado === \App\Enums\PerfilCandidato::AlunoUspRegular->value;
+                            @endphp
                             <fieldset>
-                                <legend class="block text-sm font-medium text-gray-700 dark:text-gray-300">Aluno USP?</legend>
-                                <div class="mt-2 flex gap-4">
+                                <legend class="block text-sm font-medium text-gray-700 dark:text-gray-300">Perfil do candidato</legend>
+                                <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
+                                    Alunos e ex-alunos USP regular são isentos da taxa de inscrição. O público externo paga a taxa por disciplina.
+                                </p>
+                                <div class="mt-3 flex flex-col gap-2">
                                     <label class="inline-flex items-center gap-2">
-                                        <input type="radio" name="aluno_usp" value="sim" class="rounded-full border-gray-300" {{ old('aluno_usp', ($inscricao?->aluno_usp === true) ? 'sim' : (($inscricao?->aluno_usp === false) ? 'nao' : '')) === 'sim' ? 'checked' : '' }} />
-                                        <span>Sim</span>
+                                        <input type="radio" name="perfil" value="{{ \App\Enums\PerfilCandidato::AlunoUspRegular->value }}" class="rounded-full border-gray-300" {{ $perfilSelecionado === \App\Enums\PerfilCandidato::AlunoUspRegular->value ? 'checked' : '' }} />
+                                        <span>Aluno USP regular</span>
                                     </label>
                                     <label class="inline-flex items-center gap-2">
-                                        <input type="radio" name="aluno_usp" value="nao" class="rounded-full border-gray-300" {{ old('aluno_usp', ($inscricao?->aluno_usp === false) ? 'nao' : '') === 'nao' ? 'checked' : '' }} />
-                                        <span>Não</span>
+                                        <input type="radio" name="perfil" value="{{ \App\Enums\PerfilCandidato::ExAlunoUspRegular->value }}" class="rounded-full border-gray-300" {{ $perfilSelecionado === \App\Enums\PerfilCandidato::ExAlunoUspRegular->value ? 'checked' : '' }} />
+                                        <span>Ex-aluno USP regular</span>
+                                    </label>
+                                    <label class="inline-flex items-center gap-2">
+                                        <input type="radio" name="perfil" value="{{ \App\Enums\PerfilCandidato::PublicoExterno->value }}" class="rounded-full border-gray-300" {{ $perfilSelecionado === \App\Enums\PerfilCandidato::PublicoExterno->value ? 'checked' : '' }} />
+                                        <span>Público externo</span>
                                     </label>
                                 </div>
-                                @error('aluno_usp')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
+                                @error('perfil')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
                             </fieldset>
-                            <div id="wrap-numero-usp" class="{{ old('aluno_usp', ($inscricao?->aluno_usp) ? 'sim' : 'nao') === 'sim' ? '' : 'hidden' }}">
+                            <div id="wrap-numero-usp" class="{{ $mostraNumeroUsp ? '' : 'hidden' }}">
                                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Número USP</label>
+                                <p class="text-xs text-gray-500 dark:text-gray-400">
+                                    Obrigatório para aluno USP regular. Opcional para ex-aluno USP regular.
+                                </p>
                                 <input type="text" name="numero_usp" value="{{ old('numero_usp', $inscricao->numero_usp ?? '') }}"
-                                       class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-900 shadow-sm focus:border-blue-500 focus:ring-blue-500" />
+                                       class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-900 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                                       {{ $numeroUspObrigatorio ? 'required' : '' }} />
                                 @error('numero_usp')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
                             </div>
                             @error('fluxo')<p class="text-sm text-red-600">{{ $message }}</p>@enderror
@@ -89,24 +109,37 @@
                         if (!form) return;
                         const wrap = document.getElementById('wrap-numero-usp');
                         const nusp = form.querySelector('input[name="numero_usp"]');
-                        form.querySelectorAll('input[name="aluno_usp"]').forEach(function (r) {
-                            r.addEventListener('change', function () {
-                                if (r.value === 'sim' && r.checked) {
-                                    wrap.classList.remove('hidden');
-                                    nusp.setAttribute('required', 'required');
-                                } else if (r.value === 'nao' && r.checked) {
-                                    wrap.classList.add('hidden');
-                                    nusp.removeAttribute('required');
-                                    nusp.value = '';
-                                }
-                            });
+
+                        function syncPerfil() {
+                            if (!wrap || !nusp) return;
+                            const selecionado = form.querySelector('input[name="perfil"]:checked');
+                            const perfil = selecionado ? selecionado.value : '';
+                            const exibeNumeroUsp = perfil === '{{ \App\Enums\PerfilCandidato::AlunoUspRegular->value }}'
+                                || perfil === '{{ \App\Enums\PerfilCandidato::ExAlunoUspRegular->value }}';
+
+                            wrap.classList.toggle('hidden', !exibeNumeroUsp);
+
+                            if (perfil === '{{ \App\Enums\PerfilCandidato::AlunoUspRegular->value }}') {
+                                nusp.setAttribute('required', 'required');
+                            } else {
+                                nusp.removeAttribute('required');
+                            }
+
+                            if (!exibeNumeroUsp) {
+                                nusp.value = '';
+                            }
+                        }
+
+                        form.querySelectorAll('input[name="perfil"]').forEach(function (radio) {
+                            radio.addEventListener('change', syncPerfil);
                         });
+                        syncPerfil();
                     })();
                 </script>
             @endif
 
             {{-- Etapa 2 — USP --}}
-            @if ($passo === 2 && $inscricao->aluno_usp)
+            @if ($passo === 2 && $inscricao->perfilEfetivo() === \App\Enums\PerfilCandidato::AlunoUspRegular)
                 <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
                     <div class="p-6 lg:p-8 text-gray-900 dark:text-gray-100 space-y-4">
                         <h3 class="text-lg font-semibold">Etapa 2 — Aluno USP</h3>
@@ -137,13 +170,20 @@
             @endif
 
             {{-- Etapa 2 — não USP --}}
-            @if ($passo === 2 && ! $inscricao->aluno_usp)
+            @if ($passo === 2 && $inscricao->perfilEfetivo() !== \App\Enums\PerfilCandidato::AlunoUspRegular)
                 <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
                     <div class="p-6 lg:p-8 text-gray-900 dark:text-gray-100 space-y-4">
                         <h3 class="text-lg font-semibold">Etapa 2 — Dados complementares</h3>
                         <p class="text-sm text-gray-600 dark:text-gray-400">{{ $inscricao->nome_completo }} — {{ $inscricao->email }}</p>
                         <form method="POST" action="{{ route('inscricao.etapa2') }}" enctype="multipart/form-data" class="space-y-4" id="form-etapa2-externo">
                             @csrf
+                            @php $perfilCandidato = $inscricao->perfilEfetivo(); @endphp
+
+                            @if ($perfilCandidato === \App\Enums\PerfilCandidato::ExAlunoUspRegular)
+                                <div class="rounded-md border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/30 p-4 text-sm text-blue-800 dark:text-blue-200">
+                                    Seu perfil é ex-aluno USP regular. A taxa de inscrição não se aplica.
+                                </div>
+                            @endif
 
                             <fieldset class="space-y-2">
                                 <legend class="text-sm font-medium">Está matriculado em algum programa de Pós-Graduação externo à USP?</legend>
@@ -160,23 +200,25 @@
                                 @error('nome_programa_externo')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
                             </div>
 
-                            <fieldset class="space-y-2">
-                                <legend class="text-sm font-medium">Formado na graduação USP?</legend>
-                                <div class="flex gap-4">
-                                    <label class="inline-flex items-center gap-2"><input type="radio" name="formado_graduacao_usp" value="sim" {{ old('formado_graduacao_usp') === 'sim' ? 'checked' : '' }} required /> Sim</label>
-                                    <label class="inline-flex items-center gap-2"><input type="radio" name="formado_graduacao_usp" value="nao" {{ old('formado_graduacao_usp') === 'nao' ? 'checked' : '' }} /> Não</label>
-                                </div>
-                                @error('formado_graduacao_usp')<p class="text-sm text-red-600">{{ $message }}</p>@enderror
-                            </fieldset>
+                            @if ($perfilCandidato === \App\Enums\PerfilCandidato::PublicoExterno)
+                                <fieldset class="space-y-2">
+                                    <legend class="text-sm font-medium">Formado na graduação USP?</legend>
+                                    <div class="flex gap-4">
+                                        <label class="inline-flex items-center gap-2"><input type="radio" name="formado_graduacao_usp" value="sim" {{ old('formado_graduacao_usp') === 'sim' ? 'checked' : '' }} required /> Sim</label>
+                                        <label class="inline-flex items-center gap-2"><input type="radio" name="formado_graduacao_usp" value="nao" {{ old('formado_graduacao_usp') === 'nao' ? 'checked' : '' }} /> Não</label>
+                                    </div>
+                                    @error('formado_graduacao_usp')<p class="text-sm text-red-600">{{ $message }}</p>@enderror
+                                </fieldset>
 
-                            <fieldset class="space-y-2">
-                                <legend class="text-sm font-medium">Já fez algum curso na USP anteriormente?</legend>
-                                <div class="flex gap-4">
-                                    <label class="inline-flex items-center gap-2"><input type="radio" name="curso_usp_anterior" value="sim" {{ old('curso_usp_anterior') === 'sim' ? 'checked' : '' }} required /> Sim</label>
-                                    <label class="inline-flex items-center gap-2"><input type="radio" name="curso_usp_anterior" value="nao" {{ old('curso_usp_anterior') === 'nao' ? 'checked' : '' }} /> Não</label>
-                                </div>
-                                @error('curso_usp_anterior')<p class="text-sm text-red-600">{{ $message }}</p>@enderror
-                            </fieldset>
+                                <fieldset class="space-y-2">
+                                    <legend class="text-sm font-medium">Já fez algum curso na USP anteriormente?</legend>
+                                    <div class="flex gap-4">
+                                        <label class="inline-flex items-center gap-2"><input type="radio" name="curso_usp_anterior" value="sim" {{ old('curso_usp_anterior') === 'sim' ? 'checked' : '' }} required /> Sim</label>
+                                        <label class="inline-flex items-center gap-2"><input type="radio" name="curso_usp_anterior" value="nao" {{ old('curso_usp_anterior') === 'nao' ? 'checked' : '' }} /> Não</label>
+                                    </div>
+                                    @error('curso_usp_anterior')<p class="text-sm text-red-600">{{ $message }}</p>@enderror
+                                </fieldset>
+                            @endif
 
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>

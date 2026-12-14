@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\PerfilCandidato;
 use App\Models\Inscricao;
 use App\Support\Localidades;
 use App\Support\NomePessoa;
@@ -47,7 +48,7 @@ class InscricaoEtapa2Request extends FormRequest
             return [];
         }
 
-        if ($inscricao->aluno_usp) {
+        if ($inscricao->perfilEfetivo() === PerfilCandidato::AlunoUspRegular) {
             return [
                 'unidade' => 'required|string|max:255',
                 'pdf_comprovante_matricula' => $this->regraPdfObrigatoria(),
@@ -84,6 +85,10 @@ class InscricaoEtapa2Request extends FormRequest
             'pdf_passaporte' => $this->regraPdfCondicionalEstrangeiro(),
             'pdf_visto_estudante_mercosul' => $this->regraPdfCondicionalEstrangeiro(),
         ];
+
+        if ($inscricao->perfilEfetivo() === PerfilCandidato::ExAlunoUspRegular) {
+            unset($rules['formado_graduacao_usp'], $rules['curso_usp_anterior']);
+        }
 
         return $rules;
     }

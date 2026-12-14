@@ -33,7 +33,7 @@ class InscricaoJustificativasDisciplinasTest extends TestCase
             'periodo_id' => $periodo->id,
         ]);
 
-        $inscricao = Inscricao::factory()->create([
+        $inscricao = Inscricao::factory()->alunoUspRegular()->create([
             'periodo_id' => $periodo->id,
             'etapa_concluida' => 2,
         ]);

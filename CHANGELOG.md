@@ -9,6 +9,11 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Adicionado
 
+*   **Normalização dos nomes dos candidatos:**
+    *   O nome completo e o nome da mãe passam a ser normalizados no envio das etapas 1 e 2, corrigindo nomes digitados totalmente em maiúsculas ou minúsculas.
+    *   A normalização preserva partículas (`de`, `da`, `do`, `das`, `dos`, `e`), apóstrofos e hífens, e não altera nomes que já possuem capitalização intencional.
+    *   Comando `nomes:normalizar` para corrigir registros existentes, com opção `--dry-run`.
+
 *   **Justificativa opcional na reprovação pela secretaria:**
     *   A secretaria pode registrar um motivo (opcional) ao reprovar uma inscrição individual na página de detalhe.
     *   Após a reprovação, o botão "Reprovar inscrição" passa a "Editar reprovação" (visual em vermelho claro, no estilo das badges) e permite alterar ou limpar o motivo.

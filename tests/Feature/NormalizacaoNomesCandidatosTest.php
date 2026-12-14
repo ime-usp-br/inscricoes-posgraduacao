@@ -21,7 +21,7 @@ class NormalizacaoNomesCandidatosTest extends TestCase
         $this->post(route('inscricao.etapa1'), [
             'nome_completo' => 'MARIA DA SILVA',
             'email' => 'maria@example.com',
-            'aluno_usp' => 'nao',
+            'perfil' => \App\Enums\PerfilCandidato::PublicoExterno->value,
         ])->assertRedirect(route('home'));
 
         $this->assertDatabaseHas('inscricaos', [
@@ -34,9 +34,8 @@ class NormalizacaoNomesCandidatosTest extends TestCase
     public function etapa_2_salva_nome_da_mae_normalizado(): void
     {
         $periodo = Periodo::factory()->create();
-        $inscricao = Inscricao::factory()->create([
+        $inscricao = Inscricao::factory()->publicoExterno()->create([
             'periodo_id' => $periodo->id,
-            'aluno_usp' => false,
             'etapa_concluida' => 1,
         ]);
 

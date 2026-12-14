@@ -17,7 +17,7 @@ class InscricaoEtapa2NaoUspTest extends TestCase
     public function etapa_2_nao_usp_persists_formado_graduacao_usp(): void
     {
         $periodo = Periodo::factory()->create();
-        $inscricao = Inscricao::factory()->create([
+        $inscricao = Inscricao::factory()->publicoExterno()->create([
             'periodo_id' => $periodo->id,
             'aluno_usp' => false,
             'etapa_concluida' => 1,
@@ -41,7 +41,7 @@ class InscricaoEtapa2NaoUspTest extends TestCase
     public function etapa_2_nao_usp_rejects_pdf_larger_than_one_megabyte(): void
     {
         $periodo = Periodo::factory()->create();
-        $inscricao = Inscricao::factory()->create([
+        $inscricao = Inscricao::factory()->publicoExterno()->create([
             'periodo_id' => $periodo->id,
             'aluno_usp' => false,
             'etapa_concluida' => 1,
@@ -64,7 +64,7 @@ class InscricaoEtapa2NaoUspTest extends TestCase
     public function etapa_2_nao_usp_requires_formado_graduacao_usp(): void
     {
         $periodo = Periodo::factory()->create();
-        $inscricao = Inscricao::factory()->create([
+        $inscricao = Inscricao::factory()->publicoExterno()->create([
             'periodo_id' => $periodo->id,
             'aluno_usp' => false,
             'etapa_concluida' => 1,

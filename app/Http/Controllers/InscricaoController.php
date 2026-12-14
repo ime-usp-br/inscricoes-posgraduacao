@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\InscricaoStatus;
+use App\Enums\PerfilCandidato;
 use App\Http\Requests\InscricaoEtapa1Request;
 use App\Http\Requests\InscricaoEtapa2Request;
 use App\Http\Requests\InscricaoEtapa3Request;
@@ -76,7 +77,12 @@ class InscricaoController extends Controller
         }
 
         $validated = $request->validated();
-        $alunoUsp = $validated['aluno_usp'] === 'sim';
+        $perfilValidado = $validated['perfil'] ?? null;
+        $perfil = PerfilCandidato::from(
+            is_string($perfilValidado) ? $perfilValidado : PerfilCandidato::PublicoExterno->value
+        );
+        $alunoUsp = $perfil === PerfilCandidato::AlunoUspRegular;
+        $numeroUsp = $perfil->usaNumeroUsp() ? ($validated['numero_usp'] ?? null) : null;
 
         $existente = $this->inscricaoAtualNaSessao($periodoAtivo->id);
 
@@ -89,8 +95,9 @@ class InscricaoController extends Controller
             $existente->update([
                 'nome_completo' => $validated['nome_completo'],
                 'email' => $validated['email'],
+                'perfil' => $perfil,
                 'aluno_usp' => $alunoUsp,
-                'numero_usp' => $alunoUsp ? ($validated['numero_usp'] ?? null) : null,
+                'numero_usp' => $numeroUsp,
                 'dados_etapa_2' => null,
                 'disciplina_obrigatoria_id' => null,
                 'justificativa_disciplina_obrigatoria' => null,
@@ -105,8 +112,9 @@ class InscricaoController extends Controller
                 'periodo_id' => $periodoAtivo->id,
                 'nome_completo' => $validated['nome_completo'],
                 'email' => $validated['email'],
+                'perfil' => $perfil,
                 'aluno_usp' => $alunoUsp,
-                'numero_usp' => $alunoUsp ? ($validated['numero_usp'] ?? null) : null,
+                'numero_usp' => $numeroUsp,
                 'dados_etapa_2' => null,
                 'etapa_concluida' => 1,
             ]);
@@ -130,7 +138,7 @@ class InscricaoController extends Controller
 
         $validated = $request->validated();
 
-        if ($inscricao->aluno_usp) {
+        if ($inscricao->perfilEfetivo() === PerfilCandidato::AlunoUspRegular) {
             $dados = [
                 'tipo' => 'usp',
                 'unidade' => $validated['unidade'],
@@ -138,17 +146,19 @@ class InscricaoController extends Controller
                 'pdf_historico_escolar' => $this->storePdf($inscricao, $this->singleUploadedFile($request, 'pdf_historico_escolar'), 'historico_escolar'),
             ];
         } else {
+            $perfil = $inscricao->perfilEfetivo();
+            $ehExAlunoUsp = $perfil === PerfilCandidato::ExAlunoUspRegular;
             $estrangeiro = ($validated['estrangeiro'] ?? 'nao') === 'sim';
             $paisNascimento = is_string($validated['pais_nascimento'] ?? null) ? $validated['pais_nascimento'] : '';
             $estadoNascimento = Localidades::ehBrasil($paisNascimento)
                 ? (is_string($validated['estado_nascimento'] ?? null) ? $validated['estado_nascimento'] : null)
                 : null;
             $dados = [
-                'tipo' => 'nao_usp',
+                'tipo' => $ehExAlunoUsp ? 'ex_aluno_usp' : 'nao_usp',
                 'pos_graduacao_externo' => $validated['pos_graduacao_externo'],
                 'nome_programa_externo' => $validated['nome_programa_externo'] ?? null,
-                'formado_graduacao_usp' => $validated['formado_graduacao_usp'],
-                'curso_usp_anterior' => $validated['curso_usp_anterior'],
+                'formado_graduacao_usp' => $ehExAlunoUsp ? 'sim' : $validated['formado_graduacao_usp'],
+                'curso_usp_anterior' => $ehExAlunoUsp ? 'sim' : $validated['curso_usp_anterior'],
                 'data_nascimento' => $validated['data_nascimento'],
                 'genero' => $validated['genero'],
                 'nome_mae' => $validated['nome_mae'],

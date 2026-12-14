@@ -49,6 +49,8 @@
             @include('inscricao._aprovacao-secretaria', ['inscricao' => $inscricao, 'editavel' => true])
 
             @include('inscricao._aprovacao-professor', ['inscricao' => $inscricao, 'editavel' => false])
+
+            @include('inscricao._aceite-secretaria', ['inscricao' => $inscricao])
         </div>
     </div>
 

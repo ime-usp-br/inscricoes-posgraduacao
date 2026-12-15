@@ -67,7 +67,6 @@ Route::middleware(['auth', 'verified', 'role.any:Admin,Secretario'])->group(func
     Route::post('/secretaria/aceites/sincronizar', [SecretariaAceiteController::class, 'sincronizar'])
         ->name('secretaria.aceites.sincronizar');
     Route::post('/secretaria/aceites/reabrir-em-lote', [SecretariaAceiteController::class, 'reabrirEmLote'])
-        ->middleware('admin')
         ->name('secretaria.aceites.reabrir-lote');
     Route::get('/secretaria/aceites/relatorio', [SecretariaAceiteController::class, 'relatorio'])
         ->name('secretaria.aceites.relatorio');

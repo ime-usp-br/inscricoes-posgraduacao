@@ -109,6 +109,8 @@ class AceitePeriodoAceiteTest extends TestCase
         $this->actingAs($admin)
             ->get(route('secretaria.aceites.index', ['periodo_id' => $periodo->id]))
             ->assertOk()
+            ->assertSee('Alterar data final')
+            ->assertSee('#periodo-aceite', false)
             ->assertSee('Período de aceite')
             ->assertSee('10/01/2027 23:59')
             ->assertSee('Salvar data final e reabrir em lote');

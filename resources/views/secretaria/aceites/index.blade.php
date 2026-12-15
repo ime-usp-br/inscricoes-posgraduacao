@@ -4,7 +4,15 @@
             <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
                 Aceites de disciplinas
             </h2>
-            <x-back-link :href="route('secretaria')" label="Voltar à Secretaria" />
+            <div class="flex flex-wrap items-center gap-3">
+                @if (! $todosPeriodos && $periodoSelecionado && auth()->user()?->isAdmin())
+                    <a href="#periodo-aceite"
+                       class="inline-flex items-center rounded-md border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-sm font-semibold text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/50">
+                        Alterar data final
+                    </a>
+                @endif
+                <x-back-link :href="route('secretaria')" label="Voltar à Secretaria" />
+            </div>
         </div>
     </x-slot>
 
@@ -101,7 +109,7 @@
                     </div>
 
                     @if (! $todosPeriodos && $periodoSelecionado)
-                        <div class="rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
+                        <div id="periodo-aceite" class="scroll-mt-24 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
                             <div class="flex flex-wrap items-start justify-between gap-3">
                                 <div class="text-sm text-gray-600 dark:text-gray-400">
                                     <p class="font-medium text-gray-800 dark:text-gray-200">Período de aceite</p>
@@ -135,6 +143,10 @@
                                             Salvar data final e reabrir em lote
                                         </button>
                                     </form>
+                                @else
+                                    <span class="text-sm text-gray-500 dark:text-gray-400">
+                                        Somente administradores podem alterar a data final.
+                                    </span>
                                 @endif
                             </div>
                         </div>

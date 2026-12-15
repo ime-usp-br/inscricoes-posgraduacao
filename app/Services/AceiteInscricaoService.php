@@ -415,6 +415,95 @@ class AceiteInscricaoService
         return $aceite->fresh(['inscricao', 'disciplinas']) ?? $aceite;
     }
 
+    /**
+     * Atualiza a data final de aceite do período e sincroniza os aceites existentes.
+     *
+     * @return array{prazo: ?Carbon, reabertos: int, atualizados: int}
+     */
+    public function atualizarPrazoAceiteDoPeriodo(
+        Periodo $periodo,
+        ?CarbonInterface $novoPrazo,
+        bool $reabrirExpirados = true,
+        ?string $motivo = null,
+    ): array {
+        $periodo->refresh();
+        $prazo = $novoPrazo !== null ? $this->normalizarPrazo($novoPrazo) : null;
+
+        if ($prazo === null) {
+            $periodo->data_fim_aceite = null;
+            $periodo->save();
+
+            return ['prazo' => null, 'reabertos' => 0, 'atualizados' => 0];
+        }
+
+        $deveReabrirExpirados = $reabrirExpirados && $prazo->isFuture();
+
+        return DB::transaction(function () use ($periodo, $prazo, $deveReabrirExpirados, $motivo): array {
+            $periodo->data_fim_aceite = $prazo;
+            $periodo->save();
+
+            $reabertos = 0;
+            $atualizados = 0;
+
+            AceiteInscricao::query()
+                ->where('periodo_id', $periodo->id)
+                ->where('status', '!=', AceiteInscricaoStatus::Cancelado->value)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->each(function (AceiteInscricao $aceite) use (
+                    $prazo,
+                    $deveReabrirExpirados,
+                    $motivo,
+                    &$reabertos,
+                    &$atualizados,
+                ): void {
+                    $eraExpirado = $aceite->status === AceiteInscricaoStatus::Expirado;
+
+                    $dados = [
+                        'prazo_aceite_em' => $prazo,
+                        'lembrete_status' => AceiteNotificacaoStatus::NaoEnviada,
+                        'lembrete_agendado_em' => null,
+                        'lembrete_enviado_em' => null,
+                        'lembrete_falhou_em' => null,
+                        'lembrete_erro' => null,
+                    ];
+
+                    if ($eraExpirado && $deveReabrirExpirados) {
+                        $aceite->disciplinas()->delete();
+
+                        $dados += [
+                            'status' => AceiteInscricaoStatus::Pendente,
+                            'respondido_em' => null,
+                            'cancelado_em' => null,
+                            'motivo_cancelamento' => $motivo,
+                        ];
+
+                        $reabertos++;
+                    }
+
+                    $aceite->fill($dados)->save();
+                    $atualizados++;
+                });
+
+            return [
+                'prazo' => $prazo,
+                'reabertos' => $reabertos,
+                'atualizados' => $atualizados,
+            ];
+        });
+    }
+
+    /**
+     * Reabre em lote os aceites de um período, atualizando a data final do período.
+     *
+     * @return array{prazo: ?Carbon, reabertos: int, atualizados: int}
+     */
+    public function reabrirEmLote(Periodo $periodo, CarbonInterface $novoPrazo, ?string $motivo = null): array
+    {
+        return $this->atualizarPrazoAceiteDoPeriodo($periodo, $novoPrazo, true, $motivo);
+    }
+
     public function cancelar(AceiteInscricao $aceite, ?string $motivo = null): AceiteInscricao
     {
         $aceite->refresh();

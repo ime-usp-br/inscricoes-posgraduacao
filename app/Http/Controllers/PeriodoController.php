@@ -6,6 +6,7 @@ use App\Exceptions\ReplicadoServiceException;
 use App\Http\Requests\StorePeriodoRequest;
 use App\Http\Requests\UpdatePeriodoRequest;
 use App\Models\Periodo;
+use App\Services\AceiteInscricaoService;
 use App\Services\ReplicadoDisciplinaOfertadaService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -46,7 +47,7 @@ class PeriodoController extends Controller
         StorePeriodoRequest $request,
         ReplicadoDisciplinaOfertadaService $replicadoDisciplinas,
     ): View|RedirectResponse {
-        /** @var array{ano:int,semestre:int,tipo:string,nome:?string,data_inicio_inscricao:string,data_fim_inscricao:string} $validated */
+        /** @var array{ano:int,semestre:int,tipo:string,nome:?string,data_inicio_inscricao:string,data_fim_inscricao:string,data_fim_aceite:?string} $validated */
         $validated = $request->validated();
 
         try {
@@ -67,7 +68,7 @@ class PeriodoController extends Controller
         StorePeriodoRequest $request,
         ReplicadoDisciplinaOfertadaService $replicadoDisciplinas,
     ): RedirectResponse {
-        /** @var array{ano:int,semestre:int,tipo:string,nome:?string,data_inicio_inscricao:string,data_fim_inscricao:string} $validated */
+        /** @var array{ano:int,semestre:int,tipo:string,nome:?string,data_inicio_inscricao:string,data_fim_inscricao:string,data_fim_aceite:?string} $validated */
         $validated = $request->validated();
 
         try {
@@ -143,10 +144,18 @@ class PeriodoController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(UpdatePeriodoRequest $request, Periodo $periodo): RedirectResponse
-    {
+    public function update(
+        UpdatePeriodoRequest $request,
+        Periodo $periodo,
+        AceiteInscricaoService $aceiteService,
+    ): RedirectResponse {
+        $prazoAnterior = $periodo->data_fim_aceite?->toDateTimeString();
         $validated = $request->validated();
         $periodo->update($validated);
+
+        if ($periodo->data_fim_aceite?->toDateTimeString() !== $prazoAnterior) {
+            $aceiteService->atualizarPrazoAceiteDoPeriodo($periodo, $periodo->data_fim_aceite, true);
+        }
 
         return redirect()->route('periodo.index')
             ->with('success', 'Período atualizado com sucesso.');

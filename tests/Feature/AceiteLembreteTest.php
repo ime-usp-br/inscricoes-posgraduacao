@@ -29,7 +29,6 @@ class AceiteLembreteTest extends TestCase
         config([
             'aceite.habilitado' => true,
             'aceite.envio_automatico' => true,
-            'aceite.prazo_dias' => 5,
         ]);
 
         Role::firstOrCreate(['name' => 'Admin', 'guard_name' => 'web']);

@@ -29,6 +29,10 @@
                 <li><strong>Início das Inscrições:</strong> {{ \Carbon\Carbon::parse($validated['data_inicio_inscricao'])->format('d/m/Y') }}</li>
                 <li><strong>Fim das Inscrições:</strong> {{ \Carbon\Carbon::parse($validated['data_fim_inscricao'])->format('d/m/Y') }}</li>
                 <li>
+                    <strong>Fim do Aceite:</strong>
+                    {{ filled($validated['data_fim_aceite'] ?? null) ? \Carbon\Carbon::parse($validated['data_fim_aceite'])->format('d/m/Y') : 'Não definido' }}
+                </li>
+                <li>
                     <strong>Status atual:</strong>
                     {{ $statusAtual ? 'Aberto' : 'Fechado' }}
                 </li>

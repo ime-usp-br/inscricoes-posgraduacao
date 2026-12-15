@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Periodo;
 use App\Services\AceiteInscricaoService;
 use Illuminate\Console\Command;
+use RuntimeException;
 
 class SincronizarAceitesCommand extends Command
 {
@@ -31,11 +32,17 @@ class SincronizarAceitesCommand extends Command
             $this->warn('Modo dry-run: nada será persistido ou enviado.');
         }
 
-        $resultado = $service->sincronizar(
-            $periodo,
-            (bool) $this->option('dry-run'),
-            (bool) $this->option('reenviar')
-        );
+        try {
+            $resultado = $service->sincronizar(
+                $periodo,
+                (bool) $this->option('dry-run'),
+                (bool) $this->option('reenviar')
+            );
+        } catch (RuntimeException $exception) {
+            $this->error($exception->getMessage());
+
+            return self::FAILURE;
+        }
 
         $this->table(
             ['Métrica', 'Quantidade'],

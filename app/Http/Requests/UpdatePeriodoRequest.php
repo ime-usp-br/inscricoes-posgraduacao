@@ -58,6 +58,7 @@ class UpdatePeriodoRequest extends FormRequest
             'nome' => 'nullable|string|max:100',
             'data_inicio_inscricao' => 'required|date|before_or_equal:data_fim_inscricao',
             'data_fim_inscricao' => 'required|date|after_or_equal:data_inicio_inscricao',
+            'data_fim_aceite' => 'nullable|date',
         ];
     }
 
@@ -82,6 +83,7 @@ class UpdatePeriodoRequest extends FormRequest
             'data_fim_inscricao.required' => 'O campo data de fim das inscrições é obrigatório.',
             'data_fim_inscricao.date' => 'O campo data de fim das inscrições deve ser uma data válida.',
             'data_fim_inscricao.after_or_equal' => 'A data de fim das inscrições deve ser posterior ou igual à data de início das inscrições.',
+            'data_fim_aceite.date' => 'O campo data final de aceite deve ser uma data válida.',
         ];
     }
 }

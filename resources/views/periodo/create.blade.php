@@ -128,6 +128,29 @@
                             @error('data_fim_inscricao')
                                 <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
                             @enderror
+                        </div>
+
+                        {{-- Fim do aceite --}}
+                        <div class="mb-4">
+                            <label for="data_fim_aceite" class="block font-medium text-gray-700">
+                                Fim do Aceite (opcional)
+                            </label>
+                            <input
+                                type="date"
+                                id="data_fim_aceite"
+                                name="data_fim_aceite"
+                                value="{{ old('data_fim_aceite', $periodo->data_fim_aceite?->format('Y-m-d') ?? '') }}"
+                                class="mt-1 block w-full rounded-md shadow-sm
+                                       bg-gray-100 text-gray-900
+                                       border-gray-300
+                                       focus:border-blue-500 focus:ring-blue-500"
+                            >
+                            <p class="mt-1 text-sm text-gray-600">
+                                Data final para os candidatos responderem ao aceite, independentemente do envio do e-mail.
+                            </p>
+                            @error('data_fim_aceite')
+                                <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
+                            @enderror
                         </div><br>
 
                         {{-- Botão --}}

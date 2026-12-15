@@ -1,9 +1,9 @@
 **Plano de Implementação — Aceite de Disciplinas pelos Candidatos**
 
-**Versão:** 0.2.0<br>
-**Data:** 2026-12-13
+**Versão:** 0.3.0<br>
+**Data:** 2026-12-15
 
-> Revisão 0.2.0 incorpora as decisões de produto: prazo de 5 dias, aceite editável até o fim do prazo, formulário sincronizado com o banco, sem congelamento de análises, envio de lembrete no último dia e relatório de aceites.
+> Revisão 0.3.0 substitui o prazo contado a partir do envio do e-mail por uma data final de aceite definida no período. A data final é desvinculada do envio e pode ser atualizada com reabertura em lote dos aceites do período, mantendo a reabertura individual para exceções.
 
 ## 1. Contexto e problema
 
@@ -52,8 +52,8 @@ A feature deve substituir o formulário Google por um fluxo dentro do sistema, m
 
 | Tema | Decisão |
 | :--- | :--- |
-| Prazo de aceite | **5 dias corridos**, contados do envio do convite, com fim do dia no fuso `America/Sao_Paulo`. |
-| Prazo configurável | `ACEITE_PRAZO_DIAS` (padrão: 5). |
+| Prazo de aceite | **Data final definida no período**, com fim do dia no fuso `America/Sao_Paulo`, independente da data de envio do e-mail. |
+| Reabertura | Atualização da data final do período com reabertura em lote dos aceites expirados, além da reabertura individual de um aceite. |
 | Checkboxes iniciais | No primeiro preenchimento, **todas as disciplinas aprovadas vêm marcadas**. O candidato desmarca individualmente as que não quer. |
 | Recusar todas | É permitido desmarcar todas as disciplinas. **Não haverá botão único de “recusar todas”.** |
 | Novas aprovações | Se uma disciplina for aprovada depois do primeiro envio, ela aparece na página. Novas aprovações após uma resposta salva também aparecem **marcadas por padrão e destacadas como “Nova”**, seguindo a regra geral de que todas as disciplinas aprovadas vêm marcadas. |
@@ -257,7 +257,6 @@ Criar `config/aceite.php`:
 ```php
 return [
     'habilitado' => (bool) env('ACEITE_HABILITADO', false),
-    'prazo_dias' => (int) env('ACEITE_PRAZO_DIAS', 5),
     'envio_automatico' => (bool) env('ACEITE_ENVIO_AUTOMATICO', true),
     'reenvio_cooldown_horas' => (int) env('ACEITE_REENVIO_COOLDOWN_HORAS', 24),
 ];
@@ -384,7 +383,7 @@ Responsável por toda a regra de negócio, mantendo os controllers finos.
 3. Valida e-mail; se ausente, cria o registro com `notificacao_status = nao_enviada`, para a Secretaria poder copiar o link.
 4. Em transação:
    - Cria ou atualiza o `AceiteInscricao` pendente.
-   - Define `prazo_aceite_em`.
+   - Define `prazo_aceite_em` a partir da data final de aceite do período (`periodos.data_fim_aceite`).
    - Grava `periodo_id`.
 5. Agenda o job de envio (se houver e-mail e notificação ainda não enviada).
 6. Retorna o aceite.
@@ -437,15 +436,24 @@ Chamado após qualquer alteração de aprovação de Secretaria ou professor, in
 1. Somente Admin (validado no controller/policy).
 2. Em transação:
    - Remove as decisões anteriores.
-   - Define novo prazo.
+   - Define novo prazo individual do aceite.
    - Volta status para `pendente`, limpa `respondido_em`.
    - Mantém o histórico de auditoria.
-3. Se o novo prazo for válido, o link antigo continua funcionando apenas se a assinatura não tiver expirado; caso contrário, o reenvio gera um novo link.
+3. Não altera a data final do período; serve para exceções individuais.
+
+#### `reabrirEmLote(...)`
+
+1. Somente Admin.
+2. Atualiza `periodos.data_fim_aceite` para a nova data final.
+3. Atualiza `prazo_aceite_em` dos aceites não cancelados do período.
+4. Se a nova data estiver no futuro, reabre os aceites `expirado` como `pendente`, limpando decisões anteriores e permitindo nova resposta.
+5. Preserva respostas de aceites `respondido` e mantém aceites `cancelado` como estão.
+6. Reinicia os dados de lembrete para que o lembrete final ocorra na nova data.
 
 #### `reenviar(...)`
 
-- Permitido para `pendente` ou `expirado`.
-- Se `expirado`, estende o prazo por `ACEITE_PRAZO_DIAS` a partir de agora.
+- Permitido somente para `pendente`.
+- Não altera o prazo de aceite; para reabrir um convite expirado, use a reabertura individual ou em lote.
 - Aplica cooldown de `ACEITE_REENVIO_COOLDOWN_HORAS`, salvo `force` administrativo.
 - Gera a URL assinada no momento do envio.
 - Incrementa tentativas e atualiza status da notificação.
@@ -537,7 +545,7 @@ Criar `ExpirarAceitesCommand`:
 php artisan aceites:expirar
 ```
 
-- Marca como `expirado` os aceites `pendentes` com `prazo_aceite_em < now()`.
+- Marca como `expirado` os aceites `pendentes` com `prazo_aceite_em < now()`; o prazo efetivo de cada aceite é copiado da data final de aceite do período, podendo ser alterado individualmente por reabertura.
 - Agendar diariamente em `routes/console.php`, por exemplo `Schedule::command('aceites:expirar')->dailyAt('00:10')->timezone('America/Sao_Paulo');`.
 - O controller também verifica o prazo em tempo real.
 

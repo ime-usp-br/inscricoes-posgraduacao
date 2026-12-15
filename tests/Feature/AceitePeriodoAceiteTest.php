@@ -99,14 +99,14 @@ class AceitePeriodoAceiteTest extends TestCase
     }
 
     #[Test]
-    public function tela_de_aceites_exibe_data_final_e_acao_de_reabertura_em_lote(): void
+    public function secretaria_ve_data_final_e_acao_de_reabertura_em_lote(): void
     {
-        $admin = $this->usuarioComRole('Admin');
+        $secretario = $this->usuarioComRole('Secretario');
         $periodo = Periodo::factory()->create([
             'data_fim_aceite' => '2027-01-10',
         ]);
 
-        $this->actingAs($admin)
+        $this->actingAs($secretario)
             ->get(route('secretaria.aceites.index', ['periodo_id' => $periodo->id]))
             ->assertOk()
             ->assertSee('Alterar data final')
@@ -202,17 +202,30 @@ class AceitePeriodoAceiteTest extends TestCase
     }
 
     #[Test]
-    public function reabertura_em_lote_e_restrita_a_administradores(): void
+    public function secretaria_pode_alterar_data_final_em_lote(): void
     {
+        Carbon::setTestNow(Carbon::create(2026, 12, 15, 10, 0, 0, Periodo::BRASILIA_TIMEZONE));
+
         $secretario = $this->usuarioComRole('Secretario');
-        $periodo = Periodo::factory()->create();
+        $periodo = Periodo::factory()->create([
+            'data_fim_aceite' => now()->addDays(2)->endOfDay(),
+        ]);
+
+        $novaData = '2027-01-10';
+        $novoPrazo = Carbon::parse($novaData, Periodo::BRASILIA_TIMEZONE)->endOfDay();
 
         $this->actingAs($secretario)
             ->post(route('secretaria.aceites.reabrir-lote'), [
                 'periodo_id' => $periodo->id,
-                'novo_prazo' => now()->addDays(5)->toDateString(),
+                'novo_prazo' => $novaData,
             ])
-            ->assertForbidden();
+            ->assertRedirect(route('secretaria.aceites.index', ['periodo_id' => $periodo->id]))
+            ->assertSessionHas('success');
+
+        $this->assertSame(
+            $novoPrazo->toDateTimeString(),
+            $periodo->refresh()->data_fim_aceite?->toDateTimeString()
+        );
     }
 
     #[Test]

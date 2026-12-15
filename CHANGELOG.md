@@ -13,9 +13,10 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
     *   Fluxo público por link assinado para o candidato revisar as resoluções e confirmar quais disciplinas aprovadas deseja cursar.
     *   Formulário sincronizado com o banco até o fim do prazo, com todas as disciplinas aprovadas marcadas por padrão e edição da resposta permitida.
     *   Um e-mail inicial por inscrição e um lembrete no último dia para pendências de aceite.
+    *   Data final de aceite definida no período, desvinculada do envio do e-mail, com possibilidade de reabertura em lote do período e reabertura individual de um aceite.
     *   Tela da Secretaria em `/secretaria/aceites` com indicadores, filtros, resumo por disciplina, sincronização de notificações e ações de reenvio/reabertura.
     *   Exportação XLSX dos aceites confirmados e da situação geral para cadastro de alunos especiais.
-    *   Feature flag `ACEITE_HABILITADO`, prazo configurável e envio automático controlado por configuração.
+    *   Feature flag `ACEITE_HABILITADO` e envio automático controlado por configuração.
 
 *   **Normalização dos nomes dos candidatos:**
     *   O nome completo e o nome da mãe passam a ser normalizados no envio das etapas 1 e 2, corrigindo nomes digitados totalmente em maiúsculas ou minúsculas.

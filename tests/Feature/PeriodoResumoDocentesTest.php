@@ -40,6 +40,7 @@ class PeriodoResumoDocentesTest extends TestCase
             ->post(route('periodo.salvar'), [
                 'ano' => 2026,
                 'semestre' => 2,
+                'tipo' => \App\Enums\PeriodoTipo::Regular->value,
                 'data_inicio_inscricao' => '2026-08-01',
                 'data_fim_inscricao' => '2026-08-31',
             ])

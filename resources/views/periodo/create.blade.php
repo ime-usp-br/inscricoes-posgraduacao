@@ -17,6 +17,15 @@
             </div>
         @endif
 
+        @php
+            $inicioInscricaoPadrao = old('data_inicio_inscricao', $periodo->data_inicio_inscricao?->format('Y-m-d'));
+            $fimAceitePadrao = old(
+                'data_fim_aceite',
+                $periodo->data_fim_aceite?->format('Y-m-d')
+                    ?? ($inicioInscricaoPadrao ? \Illuminate\Support\Carbon::parse($inicioInscricaoPadrao)->addMonthNoOverflow()->format('Y-m-d') : '')
+            );
+        @endphp
+
         {{-- Formulário --}}
         <form action="{{ route('periodo.confirmar') }}" method="POST" class="mt-6 space-y-6">
             @csrf
@@ -133,13 +142,13 @@
                         {{-- Fim do aceite --}}
                         <div class="mb-4">
                             <label for="data_fim_aceite" class="block font-medium text-gray-700">
-                                Fim do Aceite (opcional)
+                                Fim do Aceite
                             </label>
                             <input
                                 type="date"
                                 id="data_fim_aceite"
                                 name="data_fim_aceite"
-                                value="{{ old('data_fim_aceite', $periodo->data_fim_aceite?->format('Y-m-d') ?? '') }}"
+                                value="{{ $fimAceitePadrao }}"
                                 class="mt-1 block w-full rounded-md shadow-sm
                                        bg-gray-100 text-gray-900
                                        border-gray-300
@@ -147,6 +156,7 @@
                             >
                             <p class="mt-1 text-sm text-gray-600">
                                 Data final para os candidatos responderem ao aceite, independentemente do envio do e-mail.
+                                Se não informada, será definida como um mês após o início das inscrições.
                             </p>
                             @error('data_fim_aceite')
                                 <p class="text-sm text-red-600 mt-1">{{ $message }}</p>

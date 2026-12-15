@@ -10,6 +10,8 @@ class PeriodoSeeder extends Seeder
 {
     public function run(): void
     {
+        $inicio = now()->subWeek();
+
         Periodo::query()->updateOrCreate(
             [
                 'ano' => (int) date('Y'),
@@ -18,9 +20,9 @@ class PeriodoSeeder extends Seeder
             ],
             [
                 'nome' => null,
-                'data_inicio_inscricao' => now()->subWeek(),
+                'data_inicio_inscricao' => $inicio,
                 'data_fim_inscricao' => now()->addMonths(2),
-                'data_fim_aceite' => now()->addMonths(3)->endOfDay(),
+                'data_fim_aceite' => $inicio->copy()->addMonthNoOverflow()->endOfDay(),
             ],
         );
     }

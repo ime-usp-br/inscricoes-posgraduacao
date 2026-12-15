@@ -29,7 +29,6 @@ class PeriodoFactory extends Factory
             'nome' => null,
             'data_inicio_inscricao' => now()->subWeek(),
             'data_fim_inscricao' => now()->addMonth(),
-            'data_fim_aceite' => now()->addMonths(2)->endOfDay(),
         ];
     }
 

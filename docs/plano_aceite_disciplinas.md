@@ -53,7 +53,8 @@ A feature deve substituir o formulário Google por um fluxo dentro do sistema, m
 | Tema | Decisão |
 | :--- | :--- |
 | Prazo de aceite | **Data final definida no período**, com fim do dia no fuso `America/Sao_Paulo`, independente da data de envio do e-mail. |
-| Reabertura | Atualização da data final do período com reabertura em lote dos aceites expirados, além da reabertura individual de um aceite. |
+| Data final padrão | Quando não informada, é definida automaticamente como um mês após a data de início das inscrições. |
+| Reabertura | Atualização da data final do período com reabertura em lote dos aceites expirados, além da reabertura individual de um aceite. A tela de aceites oferece um atalho para alterar a data final. |
 | Checkboxes iniciais | No primeiro preenchimento, **todas as disciplinas aprovadas vêm marcadas**. O candidato desmarca individualmente as que não quer. |
 | Recusar todas | É permitido desmarcar todas as disciplinas. **Não haverá botão único de “recusar todas”.** |
 | Novas aprovações | Se uma disciplina for aprovada depois do primeiro envio, ela aparece na página. Novas aprovações após uma resposta salva também aparecem **marcadas por padrão e destacadas como “Nova”**, seguindo a regra geral de que todas as disciplinas aprovadas vêm marcadas. |
@@ -608,6 +609,7 @@ Estrutura:
    - Falhas de envio.
    - Sem e-mail.
 4. Barra de ações:
+   - Atalho “Alterar data final” para administradores, apontando para o bloco de data final do período.
    - “Sincronizar notificações” com modal de confirmação.
    - “Exportar aceites (XLSX)”.
    - “Exportar situação geral (XLSX)”.

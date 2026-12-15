@@ -444,7 +444,7 @@ Chamado após qualquer alteração de aprovação de Secretaria ou professor, in
 
 #### `reabrirEmLote(...)`
 
-1. Somente Admin.
+1. Disponível para Admin e Secretário.
 2. Atualiza `periodos.data_fim_aceite` para a nova data final.
 3. Atualiza `prazo_aceite_em` dos aceites não cancelados do período.
 4. Se a nova data estiver no futuro, reabre os aceites `expirado` como `pendente`, limpando decisões anteriores e permitindo nova resposta.
@@ -609,7 +609,7 @@ Estrutura:
    - Falhas de envio.
    - Sem e-mail.
 4. Barra de ações:
-   - Atalho “Alterar data final” para administradores, apontando para o bloco de data final do período.
+   - Atalho “Alterar data final” para a Secretaria e administradores, apontando para o bloco de data final do período.
    - “Sincronizar notificações” com modal de confirmação.
    - “Exportar aceites (XLSX)”.
    - “Exportar situação geral (XLSX)”.

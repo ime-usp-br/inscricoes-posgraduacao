@@ -13,12 +13,14 @@ class DisciplinaOfertadaFactory extends Factory
 {
     protected $model = DisciplinaOfertada::class;
 
+    private static int $proximoCodigo = 9000;
+
     public function definition(): array
     {
         return [
             'periodo_id' => Periodo::factory(),
             'departamento' => $this->faker->randomElement(['MAT', 'MAC', 'MAP', 'MAE', 'MPM']),
-            'codigo' => str_pad((string) $this->faker->numberBetween(0, 9999), 4, '0', STR_PAD_LEFT),
+            'codigo' => str_pad((string) (self::$proximoCodigo++), 4, '0', STR_PAD_LEFT),
             'nome' => $this->faker->sentence(3),
             'professor_nome' => $this->faker->optional()->name(),
             'professor_email' => $this->faker->optional()->safeEmail(),

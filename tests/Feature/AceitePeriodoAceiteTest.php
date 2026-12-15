@@ -66,9 +66,9 @@ class AceitePeriodoAceiteTest extends TestCase
     #[Test]
     public function criar_convite_exige_data_final_de_aceite_no_periodo(): void
     {
-        $periodo = Periodo::factory()->create([
-            'data_fim_aceite' => null,
-        ]);
+        $periodo = Periodo::factory()->create();
+        Periodo::query()->whereKey($periodo->id)->update(['data_fim_aceite' => null]);
+        $periodo->refresh();
         $inscricao = $this->criarInscricaoAprovada($periodo);
 
         $this->expectException(RuntimeException::class);
@@ -83,9 +83,9 @@ class AceitePeriodoAceiteTest extends TestCase
         Queue::fake();
 
         $secretario = $this->usuarioComRole('Secretario');
-        $periodo = Periodo::factory()->create([
-            'data_fim_aceite' => null,
-        ]);
+        $periodo = Periodo::factory()->create();
+        Periodo::query()->whereKey($periodo->id)->update(['data_fim_aceite' => null]);
+        $periodo->refresh();
         $this->criarInscricaoAprovada($periodo);
 
         $this->actingAs($secretario)

@@ -36,6 +36,19 @@ class Periodo extends Model
         'data_fim_aceite' => 'datetime',
     ];
 
+    protected static function booted(): void
+    {
+        static::creating(function (Periodo $periodo): void {
+            if ($periodo->data_fim_aceite === null && $periodo->data_inicio_inscricao !== null) {
+                $periodo->data_fim_aceite = $periodo->data_inicio_inscricao
+                    ->copy()
+                    ->setTimezone(self::BRASILIA_TIMEZONE)
+                    ->addMonthNoOverflow()
+                    ->endOfDay();
+            }
+        });
+    }
+
     public function getStatusAttribute(mixed $value): string
     {
         return $this->inscricoesAbertas() ? 'aberto' : 'fechado';

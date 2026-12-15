@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\PeriodoTipo;
+use App\Http\Requests\Concerns\PreencheDataFimAceitePadrao;
 use App\Http\Requests\Concerns\ValidaSobreposicaoPeriodo;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Foundation\Http\FormRequest;
@@ -11,7 +12,7 @@ use Illuminate\Validation\Validator;
 
 class StorePeriodoRequest extends FormRequest
 {
-    use ValidaSobreposicaoPeriodo;
+    use PreencheDataFimAceitePadrao, ValidaSobreposicaoPeriodo;
 
     public function authorize(): bool
     {

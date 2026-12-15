@@ -100,6 +100,46 @@
                         @endforeach
                     </div>
 
+                    @if (! $todosPeriodos && $periodoSelecionado)
+                        <div class="rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
+                            <div class="flex flex-wrap items-start justify-between gap-3">
+                                <div class="text-sm text-gray-600 dark:text-gray-400">
+                                    <p class="font-medium text-gray-800 dark:text-gray-200">Período de aceite</p>
+                                    <p>Data final para os candidatos responderem ao aceite, independente do envio do e-mail.</p>
+                                    <p class="mt-1 font-medium text-gray-800 dark:text-gray-200">
+                                        Data final atual:
+                                        {{ $periodoSelecionado->data_fim_aceite?->format('d/m/Y H:i') ?? 'não definida' }}
+                                    </p>
+                                </div>
+
+                                @if (auth()->user()?->isAdmin())
+                                    <form method="POST"
+                                          action="{{ route('secretaria.aceites.reabrir-lote') }}"
+                                          class="flex flex-wrap items-end gap-2"
+                                          onsubmit="return confirm('Atualizar a data final do aceite e reabrir em lote os aceites expirados deste período?');">
+                                        @csrf
+                                        <input type="hidden" name="periodo_id" value="{{ $periodoSelecionado->id }}">
+                                        <div>
+                                            <label for="novo_prazo_lote" class="block text-xs font-medium text-gray-700 dark:text-gray-300">Nova data final</label>
+                                            <input type="date" id="novo_prazo_lote" name="novo_prazo" required
+                                                   value="{{ old('novo_prazo', $periodoSelecionado->data_fim_aceite?->format('Y-m-d')) }}"
+                                                   class="mt-1 block rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-2 py-1 text-sm" />
+                                        </div>
+                                        <div>
+                                            <label for="motivo_lote" class="block text-xs font-medium text-gray-700 dark:text-gray-300">Motivo (opcional)</label>
+                                            <input type="text" id="motivo_lote" name="motivo" placeholder="Ex.: prorrogação do prazo"
+                                                   class="mt-1 block w-48 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-2 py-1 text-sm" />
+                                        </div>
+                                        <button type="submit"
+                                                class="inline-flex items-center rounded-md bg-amber-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-amber-500">
+                                            Salvar data final e reabrir em lote
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        </div>
+                    @endif
+
                     <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
                         <div class="text-sm text-gray-600 dark:text-gray-400">
                             <p class="font-medium text-gray-800 dark:text-gray-200">Sincronização de notificações</p>

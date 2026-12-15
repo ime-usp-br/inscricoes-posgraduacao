@@ -42,6 +42,10 @@ class SecretariaAceiteController extends Controller
             ->orderByDesc('semestre')
             ->get();
 
+        $periodoSelecionado = ! $todosPeriodos && $periodoId > 0
+            ? $periodos->firstWhere('id', $periodoId) ?? Periodo::query()->find($periodoId)
+            : null;
+
         $disciplinas = DisciplinaOfertada::query()
             ->when(! $todosPeriodos && $periodoId > 0, fn (Builder $q) => $q->where('periodo_id', $periodoId))
             ->orderByDesc('periodo_id')
@@ -58,6 +62,7 @@ class SecretariaAceiteController extends Controller
         return view('secretaria.aceites.index', [
             'inscricoes' => $inscricoes,
             'periodos' => $periodos,
+            'periodoSelecionado' => $periodoSelecionado,
             'disciplinas' => $disciplinas,
             'periodoId' => $periodoId,
             'todosPeriodos' => $todosPeriodos,
@@ -130,6 +135,34 @@ class SecretariaAceiteController extends Controller
         );
 
         return back()->with('success', 'Aceite reaberto para nova resposta.');
+    }
+
+    public function reabrirEmLote(Request $request, AceiteInscricaoService $service): RedirectResponse
+    {
+        $this->garantirFluxoHabilitado();
+
+        $request->validate([
+            'periodo_id' => ['required', 'integer', 'exists:periodos,id'],
+            'novo_prazo' => ['required', 'date', 'after_or_equal:today'],
+            'motivo' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $periodo = Periodo::query()->findOrFail($request->integer('periodo_id'));
+        $motivo = $request->input('motivo');
+        $resultado = $service->reabrirEmLote(
+            $periodo,
+            Carbon::parse($request->string('novo_prazo')->toString()),
+            is_string($motivo) ? $motivo : null,
+        );
+
+        return redirect()
+            ->route('secretaria.aceites.index', ['periodo_id' => $periodo->id])
+            ->with('success', sprintf(
+                'Data final de aceite atualizada para %s. %d aceite(s) reaberto(s) em lote; %d aceite(s) tiveram o prazo atualizado.',
+                $resultado['prazo']?->format('d/m/Y H:i') ?? '—',
+                $resultado['reabertos'],
+                $resultado['atualizados'],
+            ));
     }
 
     public function cancelar(Request $request, AceiteInscricao $aceite, AceiteInscricaoService $service): RedirectResponse

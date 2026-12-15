@@ -14,8 +14,6 @@ return [
 
     'habilitado' => (bool) env('ACEITE_HABILITADO', false),
 
-    'prazo_dias' => (int) env('ACEITE_PRAZO_DIAS', 5),
-
     'envio_automatico' => (bool) env('ACEITE_ENVIO_AUTOMATICO', true),
 
     'reenvio_cooldown_horas' => (int) env('ACEITE_REENVIO_COOLDOWN_HORAS', 24),

@@ -264,7 +264,7 @@
                                                 </details>
                                             @endif
 
-                                            @if ($aceite && in_array($aceite->status, [\App\Enums\AceiteInscricaoStatus::Pendente, \App\Enums\AceiteInscricaoStatus::Expirado], true))
+                                            @if ($aceite && $aceite->status === \App\Enums\AceiteInscricaoStatus::Pendente)
                                                 <form method="POST" action="{{ route('secretaria.aceites.reenviar', $aceite) }}">
                                                     @csrf
                                                     <button type="submit" class="text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:underline">

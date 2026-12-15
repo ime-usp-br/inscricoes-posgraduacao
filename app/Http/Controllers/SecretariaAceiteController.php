@@ -22,6 +22,7 @@ use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SecretariaAceiteController extends Controller
@@ -79,7 +80,12 @@ class SecretariaAceiteController extends Controller
         ]);
 
         $periodo = Periodo::query()->findOrFail($request->integer('periodo_id'));
-        $resultado = $service->sincronizar($periodo);
+
+        try {
+            $resultado = $service->sincronizar($periodo);
+        } catch (RuntimeException $exception) {
+            return back()->withErrors(['aceite' => $exception->getMessage()]);
+        }
 
         Cache::put(
             $this->chaveSincronizacao($periodo->id, false),
@@ -111,7 +117,7 @@ class SecretariaAceiteController extends Controller
         $this->garantirFluxoHabilitado();
 
         $request->validate([
-            'novo_prazo' => ['required', 'date', 'after:now'],
+            'novo_prazo' => ['required', 'date', 'after_or_equal:today'],
             'motivo' => ['nullable', 'string', 'max:2000'],
         ]);
 

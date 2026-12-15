@@ -26,12 +26,14 @@ class Periodo extends Model
         'nome',
         'data_inicio_inscricao',
         'data_fim_inscricao',
+        'data_fim_aceite',
     ];
 
     protected $casts = [
         'tipo' => PeriodoTipo::class,
         'data_inicio_inscricao' => 'datetime',
         'data_fim_inscricao' => 'datetime',
+        'data_fim_aceite' => 'datetime',
     ];
 
     public function getStatusAttribute(mixed $value): string
@@ -61,6 +63,11 @@ class Periodo extends Model
     public function setDataFimInscricaoAttribute(DateTimeInterface|Month|WeekDay|string|int|float|null $value): void
     {
         $this->attributes['data_fim_inscricao'] = $this->normalizarLimiteInscricao($value, true);
+    }
+
+    public function setDataFimAceiteAttribute(DateTimeInterface|Month|WeekDay|string|int|float|null $value): void
+    {
+        $this->attributes['data_fim_aceite'] = $this->normalizarLimiteInscricao($value, true);
     }
 
     /**

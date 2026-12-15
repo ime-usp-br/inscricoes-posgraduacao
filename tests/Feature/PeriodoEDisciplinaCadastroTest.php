@@ -75,6 +75,33 @@ class PeriodoEDisciplinaCadastroTest extends TestCase
     }
 
     #[Test]
+    public function secretario_pode_definir_data_final_de_aceite_do_periodo(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 5, 26, 12, 0, 0, Periodo::BRASILIA_TIMEZONE));
+
+        $secretario = User::factory()->create();
+        $secretario->assignRole('Secretario');
+
+        $this->mockReplicadoDisciplinas([]);
+
+        $this->actingAs($secretario)
+            ->post(route('periodo.salvar'), [
+                'ano' => 2026,
+                'semestre' => 1,
+                'tipo' => PeriodoTipo::Regular->value,
+                'data_inicio_inscricao' => '2026-05-20',
+                'data_fim_inscricao' => '2026-05-26',
+                'data_fim_aceite' => '2026-06-15',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $periodo = Periodo::query()->firstOrFail();
+
+        $this->assertSame('2026-06-15 23:59:59', $periodo->getRawOriginal('data_fim_aceite'));
+    }
+
+    #[Test]
     public function confirmar_exibe_disciplinas_encontradas_no_replicado(): void
     {
         $secretario = User::factory()->create();

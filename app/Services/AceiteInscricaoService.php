@@ -39,7 +39,9 @@ class AceiteInscricaoService
             throw new RuntimeException('Esta inscrição ainda não está elegível para o aceite de disciplinas.');
         }
 
-        $aceite = DB::transaction(function () use ($inscricao): AceiteInscricao {
+        $prazo = $this->prazoAceiteDoPeriodo($inscricao->periodo);
+
+        $aceite = DB::transaction(function () use ($inscricao, $prazo): AceiteInscricao {
             $aceite = AceiteInscricao::query()
                 ->where('inscricao_id', $inscricao->id)
                 ->lockForUpdate()
@@ -50,13 +52,13 @@ class AceiteInscricaoService
                     'inscricao_id' => $inscricao->id,
                     'periodo_id' => $inscricao->periodo_id,
                     'status' => AceiteInscricaoStatus::Pendente,
-                    'prazo_aceite_em' => $this->novoPrazo(),
+                    'prazo_aceite_em' => $prazo,
                     'notificacao_status' => AceiteNotificacaoStatus::NaoEnviada,
                     'lembrete_status' => AceiteNotificacaoStatus::NaoEnviada,
                 ]);
             } else {
                 if ($aceite->prazo_aceite_em === null) {
-                    $aceite->prazo_aceite_em = $this->novoPrazo();
+                    $aceite->prazo_aceite_em = $prazo;
                 }
 
                 $aceite->periodo_id = $inscricao->periodo_id;
@@ -92,6 +94,8 @@ class AceiteInscricaoService
      */
     public function sincronizar(Periodo $periodo, bool $dryRun = false, bool $reenviar = false): array
     {
+        $this->prazoAceiteDoPeriodo($periodo);
+
         $resultado = [
             'elegiveis' => 0,
             'criados' => 0,
@@ -230,6 +234,10 @@ class AceiteInscricaoService
             return null;
         }
 
+        if ($inscricao->periodo === null || ! $this->periodoTemPrazoAceiteAberto($inscricao->periodo)) {
+            return null;
+        }
+
         $aceite = $inscricao->aceiteInscricao;
 
         if ($aceite === null) {
@@ -361,8 +369,8 @@ class AceiteInscricaoService
         $aceite->refresh();
         $aceite->loadMissing('inscricao');
 
-        if (! in_array($aceite->status, [AceiteInscricaoStatus::Pendente, AceiteInscricaoStatus::Expirado], true)) {
-            throw new RuntimeException('Somente convites pendentes ou expirados podem ser reenviados.');
+        if ($aceite->status !== AceiteInscricaoStatus::Pendente) {
+            throw new RuntimeException('Somente convites pendentes podem ser reenviados. Reabra o aceite antes de reenviar.');
         }
 
         $cooldown = max(0, $this->configInt('aceite.reenvio_cooldown_horas', 24));
@@ -376,16 +384,6 @@ class AceiteInscricaoService
             throw new RuntimeException('Aguarde o intervalo mínimo antes de reenviar este convite.');
         }
 
-        if ($aceite->status === AceiteInscricaoStatus::Expirado) {
-            $aceite->status = AceiteInscricaoStatus::Pendente;
-            $aceite->prazo_aceite_em = $this->novoPrazo();
-            $aceite->lembrete_status = AceiteNotificacaoStatus::NaoEnviada;
-            $aceite->lembrete_enviado_em = null;
-            $aceite->lembrete_falhou_em = null;
-            $aceite->lembrete_erro = null;
-            $aceite->save();
-        }
-
         return $this->enfileirarNotificacaoInicial($aceite, true);
     }
 
@@ -395,17 +393,19 @@ class AceiteInscricaoService
     public function reabrir(AceiteInscricao $aceite, CarbonInterface $novoPrazo, ?string $motivo = null): AceiteInscricao
     {
         $aceite->refresh();
+        $prazo = $this->normalizarPrazo($novoPrazo);
 
-        DB::transaction(function () use ($aceite, $novoPrazo, $motivo): void {
+        DB::transaction(function () use ($aceite, $prazo, $motivo): void {
             $aceite->disciplinas()->delete();
 
             $aceite->fill([
                 'status' => AceiteInscricaoStatus::Pendente,
-                'prazo_aceite_em' => Carbon::parse($novoPrazo)->endOfDay(),
+                'prazo_aceite_em' => $prazo,
                 'respondido_em' => null,
                 'cancelado_em' => null,
                 'motivo_cancelamento' => $motivo,
                 'lembrete_status' => AceiteNotificacaoStatus::NaoEnviada,
+                'lembrete_agendado_em' => null,
                 'lembrete_enviado_em' => null,
                 'lembrete_falhou_em' => null,
                 'lembrete_erro' => null,
@@ -548,11 +548,29 @@ class AceiteInscricaoService
         return true;
     }
 
-    private function novoPrazo(): Carbon
+    private function prazoAceiteDoPeriodo(?Periodo $periodo): Carbon
     {
-        $dias = max(1, $this->configInt('aceite.prazo_dias', 5));
+        if ($periodo === null || $periodo->data_fim_aceite === null) {
+            throw new RuntimeException('Defina a data final de aceite do período antes de criar convites.');
+        }
 
-        return now()->addDays($dias)->endOfDay();
+        if ($periodo->data_fim_aceite->isPast()) {
+            throw new RuntimeException('A data final de aceite do período já expirou.');
+        }
+
+        return Carbon::instance($periodo->data_fim_aceite);
+    }
+
+    private function periodoTemPrazoAceiteAberto(Periodo $periodo): bool
+    {
+        return $periodo->data_fim_aceite !== null && ! $periodo->data_fim_aceite->isPast();
+    }
+
+    private function normalizarPrazo(CarbonInterface $prazo): Carbon
+    {
+        return Carbon::instance($prazo)
+            ->setTimezone(Periodo::BRASILIA_TIMEZONE)
+            ->endOfDay();
     }
 
     private function configInt(string $chave, int $padrao): int

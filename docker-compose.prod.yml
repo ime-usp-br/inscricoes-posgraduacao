@@ -72,6 +72,32 @@ services:
         condition: service_healthy
 
   # ===========================================================================
+  # Scheduler Service (Laravel schedule:work)
+  # ===========================================================================
+  scheduler:
+    image: '${APP_NAME:-laravel-app}:${APP_VERSION:-latest}'
+    container_name: ${APP_NAME:-laravel-app}-scheduler
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      APP_ENV: production
+      APP_DEBUG: 'false'
+      DB_HOST: mysql
+      DB_PORT: 3306
+      QUEUE_CONNECTION: ${QUEUE_CONNECTION:-database}
+      REPLICADO_HOST: ${REPLICADO_HOST}
+      REPLICADO_PORT: ${REPLICADO_PORT}
+      CONTAINER_ROLE: scheduler
+    volumes:
+      - ./storage:/var/www/html/storage
+    networks:
+      - app-network
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  # ===========================================================================
   # MySQL Database
   # ===========================================================================
   mysql:

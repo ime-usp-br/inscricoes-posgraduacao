@@ -34,6 +34,7 @@ The production setup uses:
 - **Nginx + PHP-FPM**: Combined in a single container for simplicity
 - **MySQL 8.0**: Database with persistent storage
 - **Queue Worker**: Separate container for background job processing
+- **Scheduler**: Separate container running `php artisan schedule:work` for scheduled commands
 - **Multi-stage builds**: Optimized image size
 - **Health checks**: Automated container health monitoring
 

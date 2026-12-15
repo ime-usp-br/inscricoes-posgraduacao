@@ -31,6 +31,12 @@ mkdir -p bootstrap/cache
 chown -R www-data:www-data storage bootstrap/cache
 chmod -R 775 storage bootstrap/cache
 
+# Scheduler role only runs the Laravel scheduler; migrations/caches stay with app
+if [ "$CONTAINER_ROLE" = "scheduler" ]; then
+  echo "⏱  Starting Laravel scheduler..."
+  exec gosu www-data php artisan schedule:work
+fi
+
 # Run migrations if needed
 echo "🔧 Running migrations..."
 php artisan migrate --force --no-interaction || echo "⚠️  Migrations failed or not needed"

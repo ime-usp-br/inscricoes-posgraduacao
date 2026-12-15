@@ -966,7 +966,17 @@ class Inscricao extends Model
 
     public function isCandidatoSujeitoAPagamento(): bool
     {
-        return $this->perfilEfetivo()->pagaTaxa();
+        if ($this->perfil instanceof PerfilCandidato) {
+            return $this->perfil->pagaTaxa();
+        }
+
+        if ($this->aluno_usp === true) {
+            return false;
+        }
+
+        $dados = is_array($this->dados_etapa_2) ? $this->dados_etapa_2 : [];
+
+        return ($dados['formado_graduacao_usp'] ?? null) === 'nao';
     }
 
     public static function departamentoRequerPagamento(?DisciplinaOfertada $disciplina): bool
@@ -1279,16 +1289,6 @@ class Inscricao extends Model
                 PerfilCandidato::AlunoUspRegular->value,
                 PerfilCandidato::ExAlunoUspRegular->value,
             ])
-                ->orWhere(function (Builder $legado): void {
-                    $legado->whereNull('perfil')
-                        ->where(function (Builder $semPerfil): void {
-                            $semPerfil->where('aluno_usp', true)
-                                ->orWhere(function (Builder $naoAluno): void {
-                                    $naoAluno->whereNull('dados_etapa_2')
-                                        ->orWhere('dados_etapa_2->formado_graduacao_usp', '!=', 'nao');
-                                });
-                        });
-                })
                 ->orWhereNull('pagamentos_disciplinas')
                 ->orWhere(function (Builder $vazio): void {
                     foreach (self::SLOTS_DISCIPLINA as $slot) {

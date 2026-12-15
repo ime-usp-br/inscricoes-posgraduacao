@@ -138,5 +138,13 @@ class PeriodoCadastroTiposTest extends TestCase
     {
         $mock = $this->mock(ReplicadoDisciplinaOfertadaService::class);
         $mock->shouldReceive('importarParaPeriodo')->andReturn(0);
+        $mock->shouldReceive('resumoUltimaImportacao')->andReturn([
+            'atribuidas' => 0,
+            'multiplos_ministrantes' => 0,
+            'sem_ministrantes' => 0,
+            'sem_email' => 0,
+            'manuais_preservadas' => 0,
+            'sincronizacao_falhou' => false,
+        ]);
     }
 }

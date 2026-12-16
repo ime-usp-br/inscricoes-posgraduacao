@@ -1,9 +1,11 @@
 **Plano de Implementação — Aceite de Disciplinas pelos Candidatos**
 
-**Versão:** 0.5.0<br>
+**Versão:** 0.5.1<br>
 **Data:** 2026-12-16
 
-> Revisão 0.5.0 adiciona o limite de no máximo 2 disciplinas aceitas por candidato, mesmo quando há 3 disciplinas aprovadas. O formulário pré-seleciona no máximo 2 disciplinas, preserva aceites salvos e o servidor rejeita qualquer tentativa de aceitar mais de 2.
+> Revisão 0.5.1 remove a pré-seleção automática de disciplinas no formulário de aceite: nenhuma disciplina vem marcada por padrão, apenas as decisões já salvas permanecem marcadas.
+>
+> A revisão 0.5.0 adiciona o limite de no máximo 2 disciplinas aceitas por candidato, mesmo quando há 3 disciplinas aprovadas. O servidor rejeita qualquer tentativa de aceitar mais de 2.
 >
 > A revisão 0.4.0 separa as janelas de inscrição, análise (Secretaria e professores) e aceite no período. As datas são obrigatórias para novos períodos e períodos existentes ficam com as novas datas nulas até edição manual. O aceite funciona durante sua própria janela, independentemente das inscrições, e as notificações iniciais são enviadas a partir do início do período de aceite.
 
@@ -58,9 +60,9 @@ A feature deve substituir o formulário Google por um fluxo dentro do sistema, m
 | Notificação inicial | Enviada a partir da data de início do período de aceite; se a inscrição ficar elegível antes, o convite aguarda o início da janela. |
 | Reabertura | Atualização da data final do período com reabertura em lote dos aceites expirados, além da reabertura individual de um aceite. A data final pode ser alterada diretamente na tela de aceites. |
 | Limite de aceites | No máximo **2 disciplinas aceitas** por candidato. O limite é validado no servidor e também no formulário. |
-| Checkboxes iniciais | No primeiro preenchimento, no máximo **2 disciplinas aprovadas vêm marcadas** (as primeiras na ordem dos slots). O candidato desmarca e marca individualmente conforme deseja. |
+| Checkboxes iniciais | **Nenhuma disciplina vem marcada por padrão**. O candidato marca individualmente as que deseja, até o limite de 2. |
 | Recusar todas | É permitido desmarcar todas as disciplinas. **Não haverá botão único de “recusar todas”.** |
-| Novas aprovações | Se uma disciplina for aprovada depois do primeiro envio, ela aparece na página. Novas aprovações após uma resposta salva são marcadas automaticamente apenas se ainda houver espaço no limite de 2 aceites, e são destacadas como “Nova”. |
+| Novas aprovações | Se uma disciplina for aprovada depois do primeiro envio, ela aparece na página destacada como “Nova”, mas não vem marcada automaticamente. O candidato pode marcá-la se ainda houver espaço no limite de 2 aceites. |
 | Edição da resposta | A resposta pode ser alterada até o fim do prazo. Cada envio sobrescreve as decisões atuais. |
 | Página em sincronia | A página sempre lê o estado atual da inscrição, aprovações e decisões. Não há snapshot imutável controlando o formulário. |
 | Congelamento de análises | Não haverá congelamento. Novas aprovações ou reprovações aparecem na página; alterações em disciplinas já decididas são reconciliadas. |
@@ -82,13 +84,13 @@ A feature deve substituir o formulário Google por um fluxo dentro do sistema, m
    - Todas as disciplinas escolhidas.
    - Resultado da Secretaria, resultado do professor e resultado final.
    - Checkboxes para as disciplinas aprovadas por ambos.
-   - No máximo 2 disciplinas aprovadas marcadas, no primeiro preenchimento.
+   - Nenhuma disciplina marcada por padrão, no primeiro preenchimento.
 5. Candidato desmarca individualmente o que não deseja e salva.
 6. Sistema grava/atualiza as decisões e mostra a confirmação.
 7. O candidato pode voltar ao link e alterar a resposta até o fim do prazo.
 8. Se uma nova disciplina for aprovada depois de uma resposta salva:
    - Ela aparece na página e com selo “Nova”.
-   - Ela só vem marcada por padrão se ainda houver espaço no limite de 2 aceites.
+   - Ela aparece como “Nova” e só é marcada se o candidato escolher.
    - As demais decisões permanecem como estavam.
    - O candidato pode aceitar a nova disciplina, desmarcando outra se necessário, e salvar novamente.
 9. No último dia do prazo, se houver pendência, o candidato recebe um lembrete com o mesmo link.
@@ -672,9 +674,9 @@ Elementos:
   - Resultado final.
   - Checkbox habilitado somente quando o resultado final for `aprovada`.
 - Estado inicial:
-  - No primeiro acesso, no máximo 2 disciplinas aprovadas vêm marcadas.
+  - No primeiro acesso, nenhuma disciplina vem marcada.
   - Em acessos posteriores, as decisões salvas são respeitadas (`aceita` marcada, `recusada` desmarcada), até o limite de 2 aceites.
-  - Disciplinas novas ou `revogadas` aparecem com selo “Nova” e texto “Aprovada recentemente”; são marcadas por padrão apenas se ainda houver espaço no limite de 2 aceites.
+  - Disciplinas novas ou `revogadas` aparecem com selo “Nova” e texto “Aprovada recentemente”, sem marcação automática.
   - O formulário impede marcar mais de 2 disciplinas e o servidor também rejeita mais de 2 aceites.
 - Não haverá botão “Aceitar todas” nem “Recusar todas”.
 - O candidato pode desmarcar todas as disciplinas e salvar; o sistema registra que nenhuma foi aceita.
@@ -804,7 +806,7 @@ Reaproveitar a lógica de extração de `dados_etapa_2` já usada em `InscricaoA
 | Todas as disciplinas reprovadas | Não cria convite; aparece na situação geral como “sem disciplina aprovada”. |
 | Candidato desmarca todas | Salva `respondido` sem nenhuma disciplina aceita; a Secretaria vê “nenhuma aceita”. |
 | Candidato altera a resposta | Permitido até o prazo; o sistema atualiza as decisões e `respondido_em`. |
-| Nova disciplina aprovada após resposta salva | Aparece marcada com selo “Nova”; o candidato pode desmarcá-la ou mantê-la e salvar novamente. |
+| Nova disciplina aprovada após resposta salva | Aparece com selo “Nova”, sem marcação automática; o candidato pode marcá-la se ainda houver espaço no limite de 2 aceites. |
 | Disciplina aceita deixa de ser ofertada | Decisão é marcada `revogada`, sai do relatório de aceites e o candidato é avisado no lembrete. |
 | Disciplina revogada volta a ser ofertada | É tratada como nova; o candidato pode decidir novamente. |
 | Candidato tenta aceitar disciplina reprovada | Validação rejeita e exibe mensagem. |
@@ -853,7 +855,7 @@ Reaproveitar a lógica de extração de `dados_etapa_2` já usada em `InscricaoA
 - Candidato acessa link assinado sem login e vê o formulário.
 - Link adulterado/expirado retorna 403 ou página amigável.
 - Formulário mostra todas as disciplinas e só permite marcar as aprovadas.
-- No primeiro acesso, no máximo 2 aprovadas vêm marcadas.
+- No primeiro acesso, nenhuma disciplina vem marcada.
 - Candidato desmarca individualmente e salva.
 - Candidato desmarca todas e salva; nenhuma disciplina aceita.
 - Candidato altera a resposta antes do prazo; sistema atualiza.
@@ -952,7 +954,7 @@ Reaproveitar a lógica de extração de `dados_etapa_2` já usada em `InscricaoA
 
 - [ ] Candidato acessa sem login por link assinado.
 - [ ] Formulário exibe resumo completo e checkboxes apenas para aprovadas.
-- [ ] No primeiro acesso, no máximo 2 aprovadas vêm marcadas e o limite de 2 é aplicado no formulário e no servidor.
+- [ ] No primeiro acesso, nenhuma disciplina vem marcada e o limite de 2 é aplicado no formulário e no servidor.
 - [ ] Candidato desmarca individualmente e pode desmarcar todas.
 - [ ] Resposta pode ser alterada até o prazo.
 - [ ] Novas disciplinas aparecem como “Nova” e podem ser aceitas.
@@ -1111,7 +1113,7 @@ A feature será implementada como um novo domínio de **aceite de disciplinas**,
 - Uma tabela de decisões por disciplina, com `aceita`, `recusada` e `revogada`.
 - Um link assinado, com expiração no prazo, para um formulário público.
 - Formulário sempre sincronizado com o banco, editável até o prazo.
-- No máximo 2 disciplinas aprovadas marcadas no primeiro acesso; desmarque individual; nenhum botão de recusar todas.
+- Nenhuma disciplina marcada por padrão no primeiro acesso; seleção individual limitada a 2; nenhum botão de recusar todas.
 - Novas aprovações destacadas como “Nova” e aceitáveis até o prazo.
 - Um e-mail inicial por inscrição e, no máximo, um lembrete no último dia.
 - Uma tela nova em `/secretaria` com indicadores, filtros, resumo por disciplina e botão de sincronização.

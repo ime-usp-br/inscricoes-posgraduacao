@@ -12,7 +12,7 @@ class ReprovarPagamentosVencidosCommand extends Command
                             {--periodo= : ID do período (padrão: todos os períodos com inscrições encerradas)}
                             {--dry-run : Apenas exibe o que seria alterado}';
 
-    protected $description = 'Reprova automaticamente inscrições com pagamento em aberto após o prazo.';
+    protected $description = 'Reprova automaticamente disciplinas com taxa e pagamento em aberto após o prazo.';
 
     public function handle(ReprovacaoPagamentosVencidosService $service): int
     {

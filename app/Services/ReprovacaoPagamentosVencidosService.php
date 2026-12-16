@@ -54,7 +54,10 @@ class ReprovacaoPagamentosVencidosService
                 foreach ($inscricoes as $inscricao) {
                     $resultado['avaliados']++;
 
-                    if (! $inscricao->temPagamentoEmAberto()) {
+                    if (
+                        ! $inscricao->isCandidatoSujeitoAPagamento()
+                        || $inscricao->slotsComPagamentoEmAbertoParaReprovacao() === []
+                    ) {
                         $resultado['sem_pagamento_em_aberto']++;
 
                         continue;
@@ -79,16 +82,20 @@ class ReprovacaoPagamentosVencidosService
                     }
 
                     try {
-                        $inscricao->reprovarPelaSecretaria(self::JUSTIFICATIVA);
-                        $resultado['reprovados']++;
+                        $disciplinasReprovadas = $inscricao->reprovarDisciplinasComPagamentoEmAbertoPelaSecretaria(self::JUSTIFICATIVA);
 
-                        Log::info('Inscrição reprovada automaticamente por pagamento não identificado.', [
+                        if ($disciplinasReprovadas > 0) {
+                            $resultado['reprovados']++;
+                        }
+
+                        Log::info('Disciplinas reprovadas automaticamente por pagamento não identificado.', [
                             'inscricao_id' => $inscricao->id,
                             'periodo_id' => $periodo->id,
+                            'disciplinas_reprovadas' => $disciplinasReprovadas,
                         ]);
                     } catch (Throwable $exception) {
                         $resultado['falhas']++;
-                        Log::warning('Falha ao reprovar inscrição por pagamento não identificado.', [
+                        Log::warning('Falha ao reprovar disciplinas por pagamento não identificado.', [
                             'inscricao_id' => $inscricao->id,
                             'periodo_id' => $periodo->id,
                             'erro' => $exception->getMessage(),

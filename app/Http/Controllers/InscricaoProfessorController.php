@@ -69,7 +69,7 @@ class InscricaoProfessorController extends Controller
         $search = trim($request->string('q')->toString());
         $disciplinaId = $request->integer('disciplina_id');
 
-        $periodoAtivo = Periodo::ativoParaInscricoes();
+        $periodoAtivo = Periodo::ativoParaAnalise();
         $semPeriodoAtivo = $periodoAtivo === null;
         $periodoAtivoId = $periodoAtivo === null ? 0 : $periodoAtivo->id;
 
@@ -328,7 +328,7 @@ class InscricaoProfessorController extends Controller
 
     private function garantirInscricaoDoPeriodoAtivo(Inscricao $inscricao): void
     {
-        $periodoAtivo = Periodo::ativoParaInscricoes();
+        $periodoAtivo = Periodo::ativoParaAnalise();
 
         abort_unless(
             $periodoAtivo !== null && (int) $inscricao->periodo_id === (int) $periodoAtivo->id,

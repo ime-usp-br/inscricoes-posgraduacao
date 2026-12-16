@@ -3,7 +3,6 @@
 namespace App\Http\Requests;
 
 use App\Enums\PeriodoTipo;
-use App\Http\Requests\Concerns\PreencheDataFimAceitePadrao;
 use App\Http\Requests\Concerns\ValidaSobreposicaoPeriodo;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Foundation\Http\FormRequest;
@@ -12,7 +11,7 @@ use Illuminate\Validation\Validator;
 
 class StorePeriodoRequest extends FormRequest
 {
-    use PreencheDataFimAceitePadrao, ValidaSobreposicaoPeriodo;
+    use ValidaSobreposicaoPeriodo;
 
     public function authorize(): bool
     {
@@ -49,9 +48,12 @@ class StorePeriodoRequest extends FormRequest
                 PeriodoTipo::cases()
             ))],
             'nome' => 'nullable|string|max:100',
-            'data_inicio_inscricao' => 'required|date|before_or_equal:data_fim_inscricao',
-            'data_fim_inscricao' => 'required|date|after_or_equal:data_inicio_inscricao',
-            'data_fim_aceite' => 'nullable|date',
+            'data_inicio_inscricao' => ['required', 'date', 'before_or_equal:data_fim_inscricao'],
+            'data_fim_inscricao' => ['required', 'date', 'after_or_equal:data_inicio_inscricao', 'before_or_equal:data_fim_analise'],
+            'data_inicio_analise' => ['required', 'date', 'after_or_equal:data_inicio_inscricao', 'before_or_equal:data_fim_analise'],
+            'data_fim_analise' => ['required', 'date', 'after_or_equal:data_inicio_analise', 'after_or_equal:data_fim_inscricao', 'before_or_equal:data_fim_aceite'],
+            'data_inicio_aceite' => ['required', 'date', 'after_or_equal:data_inicio_analise', 'before_or_equal:data_fim_aceite'],
+            'data_fim_aceite' => ['required', 'date', 'after_or_equal:data_inicio_aceite', 'after_or_equal:data_fim_analise'],
         ];
     }
 
@@ -76,7 +78,22 @@ class StorePeriodoRequest extends FormRequest
             'data_fim_inscricao.required' => 'O campo data de fim das inscrições é obrigatório.',
             'data_fim_inscricao.date' => 'O campo data de fim das inscrições deve ser uma data válida.',
             'data_fim_inscricao.after_or_equal' => 'A data de fim das inscrições deve ser posterior ou igual à data de início das inscrições.',
-            'data_fim_aceite.date' => 'O campo data final de aceite deve ser uma data válida.',
+            'data_fim_inscricao.before_or_equal' => 'A data de fim das inscrições deve ser anterior ou igual à data de fim da análise.',
+            'data_inicio_analise.required' => 'O campo data de início da análise é obrigatório.',
+            'data_inicio_analise.date' => 'O campo data de início da análise deve ser uma data válida.',
+            'data_inicio_analise.after_or_equal' => 'A data de início da análise deve ser posterior ou igual à data de início das inscrições.',
+            'data_inicio_analise.before_or_equal' => 'A data de início da análise deve ser anterior ou igual à data de fim da análise.',
+            'data_fim_analise.required' => 'O campo data de fim da análise é obrigatório.',
+            'data_fim_analise.date' => 'O campo data de fim da análise deve ser uma data válida.',
+            'data_fim_analise.after_or_equal' => 'A data de fim da análise deve ser posterior ou igual às datas de início da análise e de fim das inscrições.',
+            'data_fim_analise.before_or_equal' => 'A data de fim da análise deve ser anterior ou igual à data de fim do aceite.',
+            'data_inicio_aceite.required' => 'O campo data de início do aceite é obrigatório.',
+            'data_inicio_aceite.date' => 'O campo data de início do aceite deve ser uma data válida.',
+            'data_inicio_aceite.after_or_equal' => 'A data de início do aceite deve ser posterior ou igual à data de início da análise.',
+            'data_inicio_aceite.before_or_equal' => 'A data de início do aceite deve ser anterior ou igual à data de fim do aceite.',
+            'data_fim_aceite.required' => 'O campo data de fim do aceite é obrigatório.',
+            'data_fim_aceite.date' => 'O campo data de fim do aceite deve ser uma data válida.',
+            'data_fim_aceite.after_or_equal' => 'A data de fim do aceite deve ser posterior ou igual às datas de início do aceite e de fim da análise.',
         ];
     }
 }

@@ -58,8 +58,8 @@
 
                     @if ($semPeriodoAtivo)
                         <div class="rounded-md border border-blue-200 bg-blue-50 px-4 py-6 text-center text-blue-800 dark:border-blue-800 dark:bg-blue-900/30 dark:text-blue-200" role="status">
-                            <p class="font-medium">Nenhum período de inscrições está ativo no momento.</p>
-                            <p class="mt-1 text-sm">As inscrições ficam disponíveis para análise somente durante um período ativo. Se isso parecer um erro, entre em contato com a secretaria.</p>
+                            <p class="font-medium">Nenhum período de análise está ativo no momento.</p>
+                            <p class="mt-1 text-sm">As inscrições ficam disponíveis para análise somente durante o período de análise. Se isso parecer um erro, entre em contato com a secretaria.</p>
                         </div>
                     @else
                     <x-data-table caption="Inscrições para avaliação do professor">

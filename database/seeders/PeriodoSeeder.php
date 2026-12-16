@@ -21,8 +21,11 @@ class PeriodoSeeder extends Seeder
             [
                 'nome' => null,
                 'data_inicio_inscricao' => $inicio,
-                'data_fim_inscricao' => now()->addMonths(2),
-                'data_fim_aceite' => $inicio->copy()->addMonthNoOverflow()->endOfDay(),
+                'data_fim_inscricao' => now()->addMonth(),
+                'data_inicio_analise' => $inicio,
+                'data_fim_analise' => now()->addMonths(2),
+                'data_inicio_aceite' => $inicio,
+                'data_fim_aceite' => now()->addMonths(3),
             ],
         );
     }

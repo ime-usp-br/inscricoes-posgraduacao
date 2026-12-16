@@ -95,6 +95,11 @@
                     @endif
 
                     @if (! $aguardandoSelecaoPeriodo)
+                    @if (! $analiseAberta)
+                        <div class="rounded-md border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/30 px-4 py-3 text-sm text-amber-800 dark:text-amber-200" role="status">
+                            As aprovações pela Secretaria estão disponíveis somente durante o período de análise.
+                        </div>
+                    @endif
                     <form
                         method="POST"
                         action="{{ route('inscricoes.aprovar-bloco-secretaria') }}"
@@ -119,30 +124,34 @@
                         <input type="hidden" name="pagamento" value="{{ $filtroPagamento }}">
                         <input type="hidden" name="page" value="{{ request('page') }}">
 
-                        <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
-                            <p class="text-sm text-gray-600 dark:text-gray-400">
-                                Selecione inscrições e aprove de uma vez todas as disciplinas ainda não aprovadas pela secretaria.
-                            </p>
-                            <button
-                                type="submit"
-                                class="inline-flex items-center rounded-md bg-green-600 px-4 py-2 text-sm font-semibold text-white shadow-sm ring-1 ring-green-700/30 hover:bg-green-500 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 transition disabled:opacity-50 disabled:cursor-not-allowed"
-                                :disabled="selecionadas === 0"
-                            >
-                                Aprovar selecionadas (<span x-text="selecionadas">0</span>)
-                            </button>
-                        </div>
+                        @if ($analiseAberta)
+                            <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
+                                <p class="text-sm text-gray-600 dark:text-gray-400">
+                                    Selecione inscrições e aprove de uma vez todas as disciplinas ainda não aprovadas pela secretaria.
+                                </p>
+                                <button
+                                    type="submit"
+                                    class="inline-flex items-center rounded-md bg-green-600 px-4 py-2 text-sm font-semibold text-white shadow-sm ring-1 ring-green-700/30 hover:bg-green-500 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                                    :disabled="selecionadas === 0"
+                                >
+                                    Aprovar selecionadas (<span x-text="selecionadas">0</span>)
+                                </button>
+                            </div>
+                        @endif
 
                     <x-data-table caption="Inscrições">
                             <thead>
                                 <tr class="text-left text-gray-600 dark:text-gray-400">
                                     <th class="px-4 py-3 font-semibold w-10">
-                                        <span class="sr-only">Selecionar</span>
-                                        <input
-                                            type="checkbox"
-                                            class="rounded border-gray-300 dark:border-gray-600 text-green-600 focus:ring-green-500"
-                                            title="Selecionar todas elegíveis nesta página"
-                                            @change="marcarTodas($event.target.checked)"
-                                        >
+                                        @if ($analiseAberta)
+                                            <span class="sr-only">Selecionar</span>
+                                            <input
+                                                type="checkbox"
+                                                class="rounded border-gray-300 dark:border-gray-600 text-green-600 focus:ring-green-500"
+                                                title="Selecionar todas elegíveis nesta página"
+                                                @change="marcarTodas($event.target.checked)"
+                                            >
+                                        @endif
                                     </th>
                                     <th class="px-4 py-3 font-semibold">Nome</th>
                                     <th class="px-4 py-3 font-semibold">Pagamento</th>
@@ -155,7 +164,7 @@
                                 @forelse ($inscricoes as $i)
                                     <tr class="bg-white dark:bg-gray-900 shadow-sm ring-1 ring-gray-200 dark:ring-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800/60">
                                         <td class="px-4 py-4 rounded-l-lg">
-                                            @if ($i->podeAprovarEmBlocoSecretaria())
+                                            @if ($analiseAberta && $i->podeAprovarEmBlocoSecretaria())
                                                 <input
                                                     type="checkbox"
                                                     name="inscricoes[]"
@@ -240,7 +249,7 @@
                     </div>
                     @else
                         <div class="rounded-md border border-blue-200 bg-blue-50 px-4 py-6 text-center text-blue-800 dark:border-blue-800 dark:bg-blue-900/30 dark:text-blue-200" role="status">
-                            <p class="font-medium">Nenhum período de inscrições está ativo no momento.</p>
+                            <p class="font-medium">Nenhum período em andamento no momento.</p>
                             <p class="mt-1 text-sm">Use o filtro de período para consultar inscrições antigas ou selecione "Todos".</p>
                         </div>
                     @endif

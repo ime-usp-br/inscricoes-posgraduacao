@@ -56,15 +56,23 @@ class PeriodoEDisciplinaCadastroTest extends TestCase
                 'tipo' => PeriodoTipo::Regular->value,
                 'data_inicio_inscricao' => '2026-05-20',
                 'data_fim_inscricao' => '2026-05-26',
+                'data_inicio_analise' => '2026-05-27',
+                'data_fim_analise' => '2026-06-05',
+                'data_inicio_aceite' => '2026-06-06',
+                'data_fim_aceite' => '2026-06-15',
             ])
             ->assertRedirect()
             ->assertSessionHas('success');
 
         $periodo = Periodo::query()->firstOrFail();
 
-        $this->assertSame('aberto', $periodo->status);
+        $this->assertSame(\App\Enums\PeriodoStatus::Inscricoes, $periodo->status);
         $this->assertSame('2026-05-20 00:00:00', $periodo->getRawOriginal('data_inicio_inscricao'));
         $this->assertSame('2026-05-26 23:59:59', $periodo->getRawOriginal('data_fim_inscricao'));
+        $this->assertSame('2026-05-27 00:00:00', $periodo->getRawOriginal('data_inicio_analise'));
+        $this->assertSame('2026-06-05 23:59:59', $periodo->getRawOriginal('data_fim_analise'));
+        $this->assertSame('2026-06-06 00:00:00', $periodo->getRawOriginal('data_inicio_aceite'));
+        $this->assertSame('2026-06-15 23:59:59', $periodo->getRawOriginal('data_fim_aceite'));
         $this->assertTrue($periodo->is(Periodo::ativoParaInscricoes()));
         $this->assertDatabaseHas('disciplinas_ofertadas', [
             'periodo_id' => $periodo->id,
@@ -91,6 +99,9 @@ class PeriodoEDisciplinaCadastroTest extends TestCase
                 'tipo' => PeriodoTipo::Regular->value,
                 'data_inicio_inscricao' => '2026-05-20',
                 'data_fim_inscricao' => '2026-05-26',
+                'data_inicio_analise' => '2026-05-27',
+                'data_fim_analise' => '2026-06-05',
+                'data_inicio_aceite' => '2026-06-06',
                 'data_fim_aceite' => '2026-06-15',
             ])
             ->assertRedirect()
@@ -99,32 +110,6 @@ class PeriodoEDisciplinaCadastroTest extends TestCase
         $periodo = Periodo::query()->firstOrFail();
 
         $this->assertSame('2026-06-15 23:59:59', $periodo->getRawOriginal('data_fim_aceite'));
-    }
-
-    #[Test]
-    public function data_final_de_aceite_padrao_e_um_mes_apos_inicio_das_inscricoes(): void
-    {
-        Carbon::setTestNow(Carbon::create(2026, 5, 26, 12, 0, 0, Periodo::BRASILIA_TIMEZONE));
-
-        $secretario = User::factory()->create();
-        $secretario->assignRole('Secretario');
-
-        $this->mockReplicadoDisciplinas([]);
-
-        $this->actingAs($secretario)
-            ->post(route('periodo.salvar'), [
-                'ano' => 2026,
-                'semestre' => 1,
-                'tipo' => PeriodoTipo::Regular->value,
-                'data_inicio_inscricao' => '2026-05-20',
-                'data_fim_inscricao' => '2026-05-26',
-            ])
-            ->assertRedirect()
-            ->assertSessionHas('success');
-
-        $periodo = Periodo::query()->firstOrFail();
-
-        $this->assertSame('2026-06-20 23:59:59', $periodo->getRawOriginal('data_fim_aceite'));
     }
 
     #[Test]
@@ -155,6 +140,10 @@ class PeriodoEDisciplinaCadastroTest extends TestCase
                 'tipo' => PeriodoTipo::Regular->value,
                 'data_inicio_inscricao' => '2026-06-01',
                 'data_fim_inscricao' => '2026-06-30',
+                'data_inicio_analise' => '2026-07-01',
+                'data_fim_analise' => '2026-07-31',
+                'data_inicio_aceite' => '2026-08-01',
+                'data_fim_aceite' => '2026-08-31',
             ])
             ->assertOk()
             ->assertSee('MAC0201')
@@ -190,6 +179,10 @@ class PeriodoEDisciplinaCadastroTest extends TestCase
                 'tipo' => PeriodoTipo::Regular->value,
                 'data_inicio_inscricao' => '2026-08-01',
                 'data_fim_inscricao' => '2026-08-31',
+                'data_inicio_analise' => '2026-09-01',
+                'data_fim_analise' => '2026-09-30',
+                'data_inicio_aceite' => '2026-10-01',
+                'data_fim_aceite' => '2026-10-31',
             ])
             ->assertRedirect();
 
@@ -240,21 +233,31 @@ class PeriodoEDisciplinaCadastroTest extends TestCase
     }
 
     #[Test]
-    public function periodo_status_changes_automatically_before_during_and_after_the_window(): void
+    public function periodo_status_changes_automatically_between_inscricoes_analise_aceite_e_fechado(): void
     {
         $periodo = Periodo::factory()->create([
             'data_inicio_inscricao' => '2026-06-01',
             'data_fim_inscricao' => '2026-06-10',
+            'data_inicio_analise' => '2026-06-05',
+            'data_fim_analise' => '2026-06-20',
+            'data_inicio_aceite' => '2026-06-15',
+            'data_fim_aceite' => '2026-06-30',
         ]);
 
         Carbon::setTestNow(Carbon::create(2026, 5, 31, 23, 59, 0, Periodo::BRASILIA_TIMEZONE));
-        $this->assertSame('fechado', $periodo->fresh()->status);
+        $this->assertSame(\App\Enums\PeriodoStatus::Fechado, $periodo->fresh()->status);
 
-        Carbon::setTestNow(Carbon::create(2026, 6, 5, 12, 0, 0, Periodo::BRASILIA_TIMEZONE));
-        $this->assertSame('aberto', $periodo->fresh()->status);
+        Carbon::setTestNow(Carbon::create(2026, 6, 2, 12, 0, 0, Periodo::BRASILIA_TIMEZONE));
+        $this->assertSame(\App\Enums\PeriodoStatus::Inscricoes, $periodo->fresh()->status);
 
-        Carbon::setTestNow(Carbon::create(2026, 6, 11, 0, 0, 0, Periodo::BRASILIA_TIMEZONE));
-        $this->assertSame('fechado', $periodo->fresh()->status);
+        Carbon::setTestNow(Carbon::create(2026, 6, 6, 12, 0, 0, Periodo::BRASILIA_TIMEZONE));
+        $this->assertSame(\App\Enums\PeriodoStatus::Analise, $periodo->fresh()->status);
+
+        Carbon::setTestNow(Carbon::create(2026, 6, 16, 12, 0, 0, Periodo::BRASILIA_TIMEZONE));
+        $this->assertSame(\App\Enums\PeriodoStatus::Aceite, $periodo->fresh()->status);
+
+        Carbon::setTestNow(Carbon::create(2026, 7, 1, 0, 0, 0, Periodo::BRASILIA_TIMEZONE));
+        $this->assertSame(\App\Enums\PeriodoStatus::Fechado, $periodo->fresh()->status);
     }
 
     #[Test]

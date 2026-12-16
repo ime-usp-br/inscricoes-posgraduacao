@@ -53,7 +53,11 @@
                 @include('inscricao._aprovacao-secretaria', ['inscricao' => $inscricao, 'editavel' => false])
             @endif
 
-            @include('inscricao._aprovacao-professor', ['inscricao' => $inscricao, 'editavel' => true, 'usuario' => auth()->user()])
+            @include('inscricao._aprovacao-professor', [
+                'inscricao' => $inscricao,
+                'editavel' => $inscricao->periodo?->analiseAberta() ?? false,
+                'usuario' => auth()->user(),
+            ])
         </div>
     </div>
 

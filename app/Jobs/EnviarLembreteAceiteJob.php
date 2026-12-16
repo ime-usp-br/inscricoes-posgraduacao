@@ -55,9 +55,13 @@ class EnviarLembreteAceiteJob implements ShouldBeUnique, ShouldQueue
             'disciplinas',
         ]);
 
+        $inicioAceite = $aceite->inscricao?->periodo?->data_inicio_aceite;
+
         if (
             $aceite->lembrete_status !== AceiteNotificacaoStatus::Agendada
             || in_array($aceite->status, [AceiteInscricaoStatus::Expirado, AceiteInscricaoStatus::Cancelado], true)
+            || $inicioAceite === null
+            || now()->lessThan($inicioAceite)
             || $aceite->prazo_aceite_em === null
             || now()->greaterThan($aceite->prazo_aceite_em)
         ) {

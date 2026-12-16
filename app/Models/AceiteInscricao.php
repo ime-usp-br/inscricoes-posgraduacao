@@ -91,12 +91,20 @@ class AceiteInscricao extends Model implements Auditable
         return $this->inscricao?->email;
     }
 
+    public function aceiteIniciado(): bool
+    {
+        $inicio = $this->periodo?->data_inicio_aceite;
+
+        return $inicio === null || now()->greaterThanOrEqualTo($inicio);
+    }
+
     public function podeResponder(): bool
     {
         return in_array($this->status, [
             AceiteInscricaoStatus::Pendente,
             AceiteInscricaoStatus::Respondido,
         ], true)
+            && $this->aceiteIniciado()
             && $this->prazo_aceite_em !== null
             && now()->lessThanOrEqualTo($this->prazo_aceite_em);
     }

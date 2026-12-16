@@ -96,6 +96,10 @@ class AceiteInscricaoService
     {
         $this->prazoAceiteDoPeriodo($periodo);
 
+        if ($periodo->data_inicio_aceite?->isFuture()) {
+            throw new RuntimeException('O período de aceite ainda não foi iniciado.');
+        }
+
         $resultado = [
             'elegiveis' => 0,
             'criados' => 0,
@@ -234,7 +238,14 @@ class AceiteInscricaoService
             return null;
         }
 
-        if ($inscricao->periodo === null || ! $this->periodoTemPrazoAceiteAberto($inscricao->periodo)) {
+        $periodo = $inscricao->periodo;
+
+        if (
+            $periodo === null
+            || $periodo->data_inicio_aceite === null
+            || $periodo->data_fim_aceite === null
+            || $periodo->data_fim_aceite->isPast()
+        ) {
             return null;
         }
 
@@ -249,6 +260,10 @@ class AceiteInscricaoService
         }
 
         if ($aceite->notificacao_status === AceiteNotificacaoStatus::Enviada) {
+            return $aceite;
+        }
+
+        if (! $periodo->aceitesAbertos()) {
             return $aceite;
         }
 
@@ -603,9 +618,20 @@ class AceiteInscricaoService
     private function enfileirarNotificacaoInicial(AceiteInscricao $aceite, bool $forcar = false): bool
     {
         $aceite->refresh();
-        $aceite->loadMissing('inscricao');
+        $aceite->loadMissing('inscricao.periodo');
 
         if ($aceite->status !== AceiteInscricaoStatus::Pendente) {
+            return false;
+        }
+
+        $inicioAceite = $aceite->inscricao?->periodo?->data_inicio_aceite;
+
+        if (
+            $inicioAceite === null
+            || now()->lessThan($inicioAceite)
+            || $aceite->prazo_aceite_em === null
+            || now()->greaterThan($aceite->prazo_aceite_em)
+        ) {
             return false;
         }
 
@@ -639,8 +665,12 @@ class AceiteInscricaoService
 
     private function prazoAceiteDoPeriodo(?Periodo $periodo): Carbon
     {
-        if ($periodo === null || $periodo->data_fim_aceite === null) {
-            throw new RuntimeException('Defina a data final de aceite do período antes de criar convites.');
+        if (
+            $periodo === null
+            || $periodo->data_inicio_aceite === null
+            || $periodo->data_fim_aceite === null
+        ) {
+            throw new RuntimeException('Defina as datas de início e fim de aceite do período antes de criar convites.');
         }
 
         if ($periodo->data_fim_aceite->isPast()) {
@@ -648,11 +678,6 @@ class AceiteInscricaoService
         }
 
         return Carbon::instance($periodo->data_fim_aceite);
-    }
-
-    private function periodoTemPrazoAceiteAberto(Periodo $periodo): bool
-    {
-        return $periodo->data_fim_aceite !== null && ! $periodo->data_fim_aceite->isPast();
     }
 
     private function normalizarPrazo(CarbonInterface $prazo): Carbon

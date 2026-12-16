@@ -115,8 +115,10 @@
                                     <p class="font-medium text-gray-800 dark:text-gray-200">Período de aceite</p>
                                     <p>Data final para os candidatos responderem ao aceite, independente do envio do e-mail.</p>
                                     <p class="mt-1 font-medium text-gray-800 dark:text-gray-200">
-                                        Data final atual:
-                                        {{ $periodoSelecionado->data_fim_aceite?->format('d/m/Y H:i') ?? 'não definida' }}
+                                        Período atual:
+                                        {{ $periodoSelecionado->data_inicio_aceite?->format('d/m/Y H:i') ?? 'não definido' }}
+                                        até
+                                        {{ $periodoSelecionado->data_fim_aceite?->format('d/m/Y H:i') ?? 'não definido' }}
                                     </p>
                                 </div>
 

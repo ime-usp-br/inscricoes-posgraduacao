@@ -39,9 +39,9 @@
                             Prazo para responder: <strong>{{ $aceite->prazo_aceite_em?->format('d/m/Y H:i') }}</strong>.
                         </p>
                         <p class="text-sm text-gray-600 dark:text-gray-400">
-                            Marque as disciplinas que deseja cursar. Você pode aceitar no máximo 2 disciplinas;
-                            quando houver mais disciplinas aprovadas, as duas primeiras vêm marcadas e você pode
-                            ajustar a seleção. Você pode alterar sua resposta até o fim do prazo.
+                            Marque as disciplinas que deseja cursar. Você pode aceitar no máximo 2 disciplinas e
+                            nenhuma vem marcada por padrão; escolhas já salvas aparecem marcadas. Você pode alterar
+                            sua resposta até o fim do prazo.
                         </p>
                     </div>
 

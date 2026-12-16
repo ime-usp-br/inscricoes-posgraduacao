@@ -55,32 +55,10 @@ class InscricaoAceiteController extends Controller
         $selecionados = old('aceites');
 
         if (! is_array($selecionados)) {
-            $selecionadosBase = $ofertadas
+            $selecionados = $ofertadas
                 ->keys()
                 ->filter(fn (string $slot): bool => $decisoes->get($slot)?->decisao === AceiteDisciplinaDecisao::Aceita)
                 ->take(AceiteInscricao::MAX_DISCIPLINAS_ACEITAS)
-                ->values()
-                ->all();
-
-            foreach ($ofertadas->keys() as $slot) {
-                if (count($selecionadosBase) >= AceiteInscricao::MAX_DISCIPLINAS_ACEITAS) {
-                    break;
-                }
-
-                if (in_array($slot, $selecionadosBase, true)) {
-                    continue;
-                }
-
-                $decisao = $decisoes->get($slot)?->decisao;
-
-                if ($decisao === null || $decisao === AceiteDisciplinaDecisao::Revogada) {
-                    $selecionadosBase[] = $slot;
-                }
-            }
-
-            $selecionados = $ofertadas
-                ->keys()
-                ->filter(fn (string $slot): bool => in_array($slot, $selecionadosBase, true))
                 ->values()
                 ->all();
         }

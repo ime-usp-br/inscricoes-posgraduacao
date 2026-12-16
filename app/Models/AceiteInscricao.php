@@ -19,6 +19,8 @@ class AceiteInscricao extends Model implements Auditable
     /** @use HasFactory<\Database\Factories\AceiteInscricaoFactory> */
     use AuditableTrait, HasFactory, Notifiable;
 
+    public const MAX_DISCIPLINAS_ACEITAS = 2;
+
     protected $table = 'aceites_inscricoes';
 
     protected $fillable = [

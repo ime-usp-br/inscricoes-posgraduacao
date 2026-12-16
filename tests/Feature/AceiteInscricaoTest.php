@@ -18,6 +18,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\URL;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\Test;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -41,7 +42,7 @@ class AceiteInscricaoTest extends TestCase
     }
 
     #[Test]
-    public function formulario_publico_mostra_disciplinas_e_marca_todas_aprovadas(): void
+    public function formulario_publico_mostra_disciplinas_e_marca_no_maximo_duas_aprovadas(): void
     {
         $inscricao = $this->criarInscricaoAprovada();
         $aceite = $this->criarConvite($inscricao);
@@ -50,10 +51,11 @@ class AceiteInscricaoTest extends TestCase
 
         $response->assertOk()
             ->assertSee('Aceite de disciplinas')
+            ->assertSee('no máximo 2 disciplinas')
             ->assertSee($inscricao->disciplinaObrigatoria->codigo_completo)
             ->assertSee($inscricao->disciplinaOpcional1->codigo_completo)
             ->assertSee($inscricao->disciplinaOpcional2->codigo_completo)
-            ->assertViewHas('selecionados', ['obrigatoria', 'opcional_1', 'opcional_2']);
+            ->assertViewHas('selecionados', ['obrigatoria', 'opcional_1']);
     }
 
     #[Test]
@@ -143,7 +145,7 @@ class AceiteInscricaoTest extends TestCase
         $aceite = $this->criarConvite($inscricao);
 
         $this->post($this->urlStore($aceite), [
-            'aceites' => ['obrigatoria', 'opcional_1', 'opcional_2'],
+            'aceites' => ['obrigatoria', 'opcional_1'],
         ]);
 
         $inscricao->update([
@@ -166,7 +168,58 @@ class AceiteInscricaoTest extends TestCase
         $this->get($this->urlShow($aceite))
             ->assertOk()
             ->assertViewHas('novas', ['obrigatoria'])
-            ->assertViewHas('selecionados', ['obrigatoria', 'opcional_1', 'opcional_2']);
+            ->assertViewHas('selecionados', ['obrigatoria', 'opcional_1']);
+    }
+
+    #[Test]
+    public function candidato_pode_aceitar_exatamente_duas_disciplinas(): void
+    {
+        $inscricao = $this->criarInscricaoAprovada();
+        $aceite = $this->criarConvite($inscricao);
+
+        $this->post($this->urlStore($aceite), [
+            'aceites' => ['obrigatoria', 'opcional_2'],
+        ])->assertSessionHasNoErrors();
+
+        $aceite->refresh()->load('disciplinas');
+
+        $this->assertSame(AceiteInscricaoStatus::Respondido, $aceite->status);
+        $this->assertSame(AceiteDisciplinaDecisao::Aceita, $aceite->decisaoNoSlot('obrigatoria'));
+        $this->assertSame(AceiteDisciplinaDecisao::Recusada, $aceite->decisaoNoSlot('opcional_1'));
+        $this->assertSame(AceiteDisciplinaDecisao::Aceita, $aceite->decisaoNoSlot('opcional_2'));
+        $this->assertSame(2, $aceite->quantidadeAceita());
+    }
+
+    #[Test]
+    public function candidato_nao_pode_aceitar_mais_de_duas_disciplinas(): void
+    {
+        $inscricao = $this->criarInscricaoAprovada();
+        $aceite = $this->criarConvite($inscricao);
+
+        $this->from($this->urlShow($aceite))
+            ->post($this->urlStore($aceite), [
+                'aceites' => ['obrigatoria', 'opcional_1', 'opcional_2'],
+            ])
+            ->assertSessionHasErrors('aceites');
+
+        $aceite->refresh();
+        $this->assertSame(AceiteInscricaoStatus::Pendente, $aceite->status);
+        $this->assertSame(0, $aceite->disciplinas()->count());
+    }
+
+    #[Test]
+    public function servico_rejeita_mais_de_duas_disciplinas(): void
+    {
+        $inscricao = $this->criarInscricaoAprovada();
+        $aceite = $this->criarConvite($inscricao);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Você pode aceitar no máximo 2 disciplinas.');
+
+        app(AceiteInscricaoService::class)->responder(
+            $aceite,
+            ['obrigatoria', 'opcional_1', 'opcional_2'],
+        );
     }
 
     #[Test]

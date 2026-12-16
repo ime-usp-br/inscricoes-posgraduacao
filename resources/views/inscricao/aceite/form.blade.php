@@ -39,8 +39,9 @@
                             Prazo para responder: <strong>{{ $aceite->prazo_aceite_em?->format('d/m/Y H:i') }}</strong>.
                         </p>
                         <p class="text-sm text-gray-600 dark:text-gray-400">
-                            Marque as disciplinas que deseja cursar. Todas as disciplinas aprovadas já vêm marcadas;
-                            desmarque individualmente as que não deseja. Você pode alterar sua resposta até o fim do prazo.
+                            Marque as disciplinas que deseja cursar. Você pode aceitar no máximo 2 disciplinas;
+                            quando houver mais disciplinas aprovadas, as duas primeiras vêm marcadas e você pode
+                            ajustar a seleção. Você pode alterar sua resposta até o fim do prazo.
                         </p>
                     </div>
 
@@ -102,7 +103,7 @@
                                                     <input type="checkbox"
                                                            name="aceites[]"
                                                            value="{{ $slot }}"
-                                                           class="rounded border-gray-300 dark:border-gray-600"
+                                                           class="aceite-disciplina-checkbox rounded border-gray-300 dark:border-gray-600"
                                                            @checked(in_array($slot, $selecionados, true)) />
                                                 @else
                                                     <span class="text-xs text-gray-500 dark:text-gray-400">—</span>
@@ -147,7 +148,7 @@
                                 Salvar aceite
                             </x-primary-button>
                             <span class="text-sm text-gray-600 dark:text-gray-400">
-                                Você pode desmarcar todas as disciplinas e salvar mesmo assim.
+                                Você pode desmarcar todas as disciplinas e salvar mesmo assim, respeitando o máximo de 2 aceites.
                             </span>
                         </div>
                     </form>
@@ -159,4 +160,24 @@
             </div>
         </div>
     </div>
+
+    <script>
+        (() => {
+            const checkboxes = Array.from(document.querySelectorAll('.aceite-disciplina-checkbox'));
+            const max = {{ \App\Models\AceiteInscricao::MAX_DISCIPLINAS_ACEITAS }};
+
+            const atualizarLimite = () => {
+                const marcados = checkboxes.filter((checkbox) => checkbox.checked).length;
+
+                checkboxes.forEach((checkbox) => {
+                    if (! checkbox.checked) {
+                        checkbox.disabled = marcados >= max;
+                    }
+                });
+            };
+
+            checkboxes.forEach((checkbox) => checkbox.addEventListener('change', atualizarLimite));
+            atualizarLimite();
+        })();
+    </script>
 </x-app-layout>

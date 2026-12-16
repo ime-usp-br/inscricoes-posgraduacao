@@ -53,7 +53,8 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
     *   O cadastro, a edição, a listagem, os detalhes e os relatórios usam o novo rótulo do período.
 
 *   **Reprovação automática por pagamento não identificado:**
-    *   Inscrições com pagamento em aberto após o prazo efetivo de pagamento são reprovadas automaticamente pela Secretaria.
+    *   Apenas as disciplinas com taxa obrigatória e pagamento em aberto após o prazo efetivo de pagamento são reprovadas automaticamente pela Secretaria.
+    *   Candidatos que não precisam pagar taxa (alunos e ex-alunos USP) e disciplinas sem taxa não são reprovados automaticamente.
     *   O prazo considera extensões concedidas por decisões de isenção.
     *   Inscrições com solicitação de isenção pendente são preservadas para decisão manual.
     *   Pagamentos tardios não revertem automaticamente a reprovação; a Secretaria decide.

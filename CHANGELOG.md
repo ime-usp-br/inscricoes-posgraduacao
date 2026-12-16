@@ -19,7 +19,7 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 *   **Aceite de disciplinas pelos candidatos:**
     *   Fluxo público por link assinado para o candidato revisar as resoluções e confirmar quais disciplinas aprovadas deseja cursar.
-    *   Formulário sincronizado com o banco até o fim do prazo, com todas as disciplinas aprovadas marcadas por padrão e edição da resposta permitida.
+    *   Formulário sincronizado com o banco até o fim do prazo, com no máximo 2 disciplinas aceitas por candidato e edição da resposta permitida.
     *   Um e-mail inicial por inscrição e um lembrete no último dia para pendências de aceite.
     *   Convites automáticos são enviados somente a partir do início do período de aceite, que funciona mesmo com as inscrições encerradas.
     *   Data final de aceite definida no período, desvinculada do envio do e-mail, com possibilidade de reabertura em lote pela Secretaria ou administração e reabertura individual de um aceite.

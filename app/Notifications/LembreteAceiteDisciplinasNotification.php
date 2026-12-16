@@ -45,7 +45,7 @@ class LembreteAceiteDisciplinasNotification extends Notification implements Shou
 
         $inscricao = $aceite->inscricao;
         $periodo = $inscricao?->periodo;
-        $periodoLabel = $periodo !== null ? $periodo->ano.'/'.$periodo->semestre : 'período atual';
+        $periodoLabel = $periodo !== null ? $periodo->nomeExibicao() : 'período atual';
         $nome = $inscricao?->nome_completo ?: 'candidato';
         $pendentes = $aceite->disciplinasPendentesDeDecisao();
 

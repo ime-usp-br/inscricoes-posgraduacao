@@ -284,7 +284,7 @@ class SecretariaAceiteController extends Controller
             };
 
             $periodoLabel = $inscricao->periodo !== null
-                ? $inscricao->periodo->ano.'/'.$inscricao->periodo->semestre
+                ? $inscricao->periodo->nomeExibicao()
                 : '';
 
             $ofertadas = collect($inscricao->disciplinasElegiveisParaAceite())->keyBy('slot');

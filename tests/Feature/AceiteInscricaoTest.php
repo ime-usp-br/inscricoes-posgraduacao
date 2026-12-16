@@ -60,6 +60,36 @@ class AceiteInscricaoTest extends TestCase
     }
 
     #[Test]
+    public function formulario_publico_exibe_rotulo_completo_do_periodo(): void
+    {
+        $periodo = Periodo::factory()->verao()->create([
+            'ano' => 2027,
+            'semestre' => 1,
+        ]);
+        $inscricao = $this->criarInscricaoAprovada($periodo);
+        $aceite = $this->criarConvite($inscricao);
+
+        $this->get($this->urlShow($aceite))
+            ->assertOk()
+            ->assertSee('Período 2027/1 — Verão');
+    }
+
+    #[Test]
+    public function convite_usa_rotulo_completo_do_periodo_no_assunto(): void
+    {
+        $periodo = Periodo::factory()->verao()->create([
+            'ano' => 2027,
+            'semestre' => 1,
+        ]);
+        $inscricao = $this->criarInscricaoAprovada($periodo);
+        $aceite = $this->criarConvite($inscricao);
+
+        $mail = (new ConviteAceiteDisciplinasNotification($aceite))->toMail($aceite);
+
+        $this->assertStringContainsString('2027/1 — Verão', (string) $mail->subject);
+    }
+
+    #[Test]
     public function candidato_pode_desmarcar_todas_e_salvar(): void
     {
         $inscricao = $this->criarInscricaoAprovada();
@@ -328,9 +358,9 @@ class AceiteInscricaoTest extends TestCase
         );
     }
 
-    private function criarInscricaoAprovada(): Inscricao
+    private function criarInscricaoAprovada(?Periodo $periodo = null): Inscricao
     {
-        $periodo = Periodo::factory()->create();
+        $periodo ??= Periodo::factory()->create();
 
         return Inscricao::factory()
             ->concluida()

@@ -88,7 +88,11 @@ class AceiteNotificacaoInicioTest extends TestCase
         $inscricao = $this->criarInscricaoAprovada($periodo);
         $aceite = app(AceiteInscricaoService::class)->criarConvite($inscricao, false);
 
-        $this->get($this->urlShow($aceite))->assertStatus(403);
+        $this->get($this->urlShow($aceite))
+            ->assertStatus(403)
+            ->assertSee('Aceite ainda não iniciado')
+            ->assertSee('18/12/2026 00:00')
+            ->assertDontSee('Prazo encerrado');
         $this->assertFalse($aceite->podeResponder());
     }
 

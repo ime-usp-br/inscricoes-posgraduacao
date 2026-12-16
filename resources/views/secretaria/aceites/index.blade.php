@@ -5,12 +5,6 @@
                 Aceites de disciplinas
             </h2>
             <div class="flex flex-wrap items-center gap-3">
-                @if (! $todosPeriodos && $periodoSelecionado)
-                    <a href="#periodo-aceite"
-                       class="inline-flex items-center rounded-md border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/30 px-3 py-2 text-sm font-semibold text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/50">
-                        Alterar data final
-                    </a>
-                @endif
                 <x-back-link :href="route('secretaria')" label="Voltar à Secretaria" />
             </div>
         </div>

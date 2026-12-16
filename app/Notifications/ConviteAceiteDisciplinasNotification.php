@@ -53,6 +53,7 @@ class ConviteAceiteDisciplinasNotification extends Notification implements Shoul
             ->greeting('Olá, '.$nome.',');
 
         $message->line('Sua inscrição foi aprovada e já está disponível para o aceite das disciplinas.')
+            ->line('Você pode aceitar no máximo '.AceiteInscricao::MAX_DISCIPLINAS_ACEITAS.' disciplinas.')
             ->line('O resumo abaixo considera as resoluções mais recentes. O link é atualizado automaticamente até o fim do prazo.');
 
         foreach ($inscricao?->disciplinasComResolucaoFinal() ?? [] as $item) {

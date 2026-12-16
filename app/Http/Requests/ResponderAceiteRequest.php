@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\AceiteInscricao;
 use App\Models\Inscricao;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -19,8 +20,18 @@ class ResponderAceiteRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'aceites' => ['nullable', 'array'],
+            'aceites' => ['nullable', 'array', 'max:'.AceiteInscricao::MAX_DISCIPLINAS_ACEITAS],
             'aceites.*' => ['string', Rule::in(Inscricao::SLOTS_DISCIPLINA)],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'aceites.max' => 'Você pode aceitar no máximo '.AceiteInscricao::MAX_DISCIPLINAS_ACEITAS.' disciplinas.',
         ];
     }
 

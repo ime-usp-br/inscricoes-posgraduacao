@@ -318,6 +318,12 @@ class AceiteInscricaoService
     ): AceiteInscricao {
         $slots = array_values(array_unique(array_map('strval', $slots)));
 
+        if (count($slots) > AceiteInscricao::MAX_DISCIPLINAS_ACEITAS) {
+            throw new InvalidArgumentException(
+                'Você pode aceitar no máximo '.AceiteInscricao::MAX_DISCIPLINAS_ACEITAS.' disciplinas.'
+            );
+        }
+
         $aceite = DB::transaction(function () use ($aceite, $slots, $ip, $userAgent): AceiteInscricao {
             /** @var AceiteInscricao $bloqueado */
             $bloqueado = AceiteInscricao::query()

@@ -65,7 +65,7 @@ class AceiteLembreteTest extends TestCase
 
         $aceite = app(AceiteInscricaoService::class)->responder(
             $aceite,
-            ['obrigatoria', 'opcional_1', 'opcional_2']
+            ['obrigatoria', 'opcional_1']
         );
 
         $this->marcarNotificacaoComoEnviada($aceite);

@@ -24,7 +24,7 @@ class EnviarLembretesAceiteCommand extends Command
             return self::FAILURE;
         }
 
-        $this->info("Período: {$periodo->ano}/{$periodo->semestre}");
+        $this->info("Período: {$periodo->nomeExibicao()}");
 
         $resultado = $service->enviarLembretes($periodo, (bool) $this->option('dry-run'));
 

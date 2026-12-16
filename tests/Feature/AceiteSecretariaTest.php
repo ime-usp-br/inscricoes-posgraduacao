@@ -55,6 +55,25 @@ class AceiteSecretariaTest extends TestCase
     }
 
     #[Test]
+    public function tela_de_aceites_usa_rotulo_completo_do_periodo(): void
+    {
+        $secretario = User::factory()->create();
+        $secretario->assignRole('Secretario');
+
+        $periodo = Periodo::factory()->verao()->create([
+            'ano' => 2027,
+            'semestre' => 1,
+        ]);
+        $inscricao = $this->criarInscricaoAprovada($periodo);
+        app(AceiteInscricaoService::class)->criarConvite($inscricao, false);
+
+        $this->actingAs($secretario)
+            ->get(route('secretaria.aceites.index', ['periodo_id' => $periodo->id]))
+            ->assertOk()
+            ->assertSee('2027/1 — Verão');
+    }
+
+    #[Test]
     public function professor_nao_acessa_tela_de_aceites(): void
     {
         $professor = User::factory()->create();
@@ -150,7 +169,10 @@ class AceiteSecretariaTest extends TestCase
         $secretario = User::factory()->create();
         $secretario->assignRole('Secretario');
 
-        $periodo = Periodo::factory()->create();
+        $periodo = Periodo::factory()->verao()->create([
+            'ano' => 2027,
+            'semestre' => 1,
+        ]);
         $inscricao = $this->criarInscricaoAprovada($periodo);
 
         $aceite = app(AceiteInscricaoService::class)->criarConvite($inscricao, false);
@@ -174,6 +196,7 @@ class AceiteSecretariaTest extends TestCase
 
             $this->assertSame('Aceites', $sheet->getTitle());
             $this->assertSame('ID inscrição', $sheet->getCell('A1')->getValue());
+            $this->assertSame('2027/1 — Verão', $sheet->getCell('B2')->getValue());
             $this->assertSame($inscricao->nome_completo, $sheet->getCell('C2')->getValue());
             $this->assertStringContainsString(
                 $inscricao->disciplinaObrigatoria->codigo_completo,

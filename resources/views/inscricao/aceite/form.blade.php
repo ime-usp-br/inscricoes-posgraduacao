@@ -5,7 +5,7 @@
                 Aceite de disciplinas
             </h2>
             <span class="text-sm text-gray-600 dark:text-gray-400">
-                Período {{ $periodo?->ano }}/{{ $periodo?->semestre }}
+                Período {{ $periodo?->nomeExibicao() ?? '—' }}
             </span>
         </div>
     </x-slot>

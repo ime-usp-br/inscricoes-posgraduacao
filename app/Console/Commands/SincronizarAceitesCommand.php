@@ -26,7 +26,7 @@ class SincronizarAceitesCommand extends Command
             return self::FAILURE;
         }
 
-        $this->info("Período: {$periodo->ano}/{$periodo->semestre}");
+        $this->info("Período: {$periodo->nomeExibicao()}");
 
         if ($this->option('dry-run')) {
             $this->warn('Modo dry-run: nada será persistido ou enviado.');

@@ -27,7 +27,7 @@ class SincronizarAceitesAbertosCommand extends Command
         }
 
         foreach ($periodos as $periodo) {
-            $this->info("Período: {$periodo->ano}/{$periodo->semestre}");
+            $this->info("Período: {$periodo->nomeExibicao()}");
 
             try {
                 $resultado = $service->sincronizar($periodo, (bool) $this->option('dry-run'));

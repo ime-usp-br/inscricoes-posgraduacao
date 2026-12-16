@@ -9,11 +9,20 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Adicionado
 
+*   **Etapas do período (inscrição, análise e aceite):**
+    *   Períodos passam a definir datas próprias de início e fim para inscrições, análise (Secretaria e professores) e aceite.
+    *   As janelas podem se sobrepor, mas devem respeitar a ordem das etapas.
+    *   O status do período passa a ser exibido como `Inscrições`, `Análise`, `Aceite` ou `Fechado`.
+    *   A listagem de períodos exibe as três janelas de datas e o status atualizado.
+    *   Inscrições ficam limitadas à janela de inscrições, e as aprovações da Secretaria e dos professores à janela de análise.
+    *   Períodos existentes permanecem com as novas datas nulas até edição manual.
+
 *   **Aceite de disciplinas pelos candidatos:**
     *   Fluxo público por link assinado para o candidato revisar as resoluções e confirmar quais disciplinas aprovadas deseja cursar.
     *   Formulário sincronizado com o banco até o fim do prazo, com todas as disciplinas aprovadas marcadas por padrão e edição da resposta permitida.
     *   Um e-mail inicial por inscrição e um lembrete no último dia para pendências de aceite.
-    *   Data final de aceite definida no período (por padrão, um mês após o início das inscrições), desvinculada do envio do e-mail, com atalho na tela de aceites e possibilidade de reabertura em lote pela Secretaria ou administração e reabertura individual de um aceite.
+    *   Convites automáticos são enviados somente a partir do início do período de aceite, que funciona mesmo com as inscrições encerradas.
+    *   Data final de aceite definida no período, desvinculada do envio do e-mail, com atalho na tela de aceites e possibilidade de reabertura em lote pela Secretaria ou administração e reabertura individual de um aceite.
     *   Tela da Secretaria em `/secretaria/aceites` com indicadores, filtros, resumo por disciplina, sincronização de notificações e ações de reenvio/reabertura.
     *   Exportação XLSX dos aceites confirmados e da situação geral para cadastro de alunos especiais.
     *   Feature flag `ACEITE_HABILITADO` e envio automático controlado por configuração.

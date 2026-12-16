@@ -1,9 +1,9 @@
 **Plano de Implementação — Aceite de Disciplinas pelos Candidatos**
 
-**Versão:** 0.3.0<br>
-**Data:** 2026-12-15
+**Versão:** 0.4.0<br>
+**Data:** 2026-12-16
 
-> Revisão 0.3.0 substitui o prazo contado a partir do envio do e-mail por uma data final de aceite definida no período. A data final é desvinculada do envio e pode ser atualizada com reabertura em lote dos aceites do período, mantendo a reabertura individual para exceções.
+> Revisão 0.4.0 separa as janelas de inscrição, análise (Secretaria e professores) e aceite no período. As datas são obrigatórias para novos períodos e períodos existentes ficam com as novas datas nulas até edição manual. O aceite funciona durante sua própria janela, independentemente das inscrições, e as notificações iniciais são enviadas a partir do início do período de aceite.
 
 ## 1. Contexto e problema
 
@@ -52,8 +52,8 @@ A feature deve substituir o formulário Google por um fluxo dentro do sistema, m
 
 | Tema | Decisão |
 | :--- | :--- |
-| Prazo de aceite | **Data final definida no período**, com fim do dia no fuso `America/Sao_Paulo`, independente da data de envio do e-mail. |
-| Data final padrão | Quando não informada, é definida automaticamente como um mês após a data de início das inscrições. |
+| Janela de aceite | **Data de início e data final definidas no período**, com fim do dia no fuso `America/Sao_Paulo`, independente da data de envio do e-mail. |
+| Notificação inicial | Enviada a partir da data de início do período de aceite; se a inscrição ficar elegível antes, o convite aguarda o início da janela. |
 | Reabertura | Atualização da data final do período com reabertura em lote dos aceites expirados, além da reabertura individual de um aceite. A tela de aceites oferece um atalho para alterar a data final. |
 | Checkboxes iniciais | No primeiro preenchimento, **todas as disciplinas aprovadas vêm marcadas**. O candidato desmarca individualmente as que não quer. |
 | Recusar todas | É permitido desmarcar todas as disciplinas. **Não haverá botão único de “recusar todas”.** |
@@ -381,13 +381,14 @@ Responsável por toda a regra de negócio, mantendo os controllers finos.
 
 1. Recarrega a inscrição com período e disciplinas.
 2. Valida `podeReceberConviteAceite()`; se não, lança exceção de domínio.
-3. Valida e-mail; se ausente, cria o registro com `notificacao_status = nao_enviada`, para a Secretaria poder copiar o link.
-4. Em transação:
+3. Exige as datas de início e fim do período de aceite definidas no período.
+4. Valida e-mail; se ausente, cria o registro com `notificacao_status = nao_enviada`, para a Secretaria poder copiar o link.
+5. Em transação:
    - Cria ou atualiza o `AceiteInscricao` pendente.
    - Define `prazo_aceite_em` a partir da data final de aceite do período (`periodos.data_fim_aceite`).
    - Grava `periodo_id`.
-5. Agenda o job de envio (se houver e-mail e notificação ainda não enviada).
-6. Retorna o aceite.
+6. Agenda o job de envio somente quando a janela de aceite já tiver começado; antes disso o convite permanece com `notificacao_status = nao_enviada`.
+7. Retorna o aceite.
 
 O e-mail inicial é montado a partir dos dados atuais no momento do envio. Não há snapshot persistido.
 
@@ -547,6 +548,7 @@ php artisan aceites:expirar
 ```
 
 - Marca como `expirado` os aceites `pendentes` com `prazo_aceite_em < now()`; o prazo efetivo de cada aceite é copiado da data final de aceite do período, podendo ser alterado individualmente por reabertura.
+- O comando `aceites:sincronizar-abertos` percorre os períodos com aceite aberto e enfileira os convites pendentes no início da janela de aceite.
 - Agendar diariamente em `routes/console.php`, por exemplo `Schedule::command('aceites:expirar')->dailyAt('00:10')->timezone('America/Sao_Paulo');`.
 - O controller também verifica o prazo em tempo real.
 

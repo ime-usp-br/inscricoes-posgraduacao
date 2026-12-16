@@ -28,7 +28,15 @@ class InscricaoAceiteController extends Controller
             abort(404);
         }
 
-        if (! $aceite->aceiteIniciado() || $aceite->estaExpirado()) {
+        if (! $aceite->aceiteIniciado()) {
+            $aceite->loadMissing('periodo');
+
+            return response()->view('inscricao.aceite.link-nao-iniciado', [
+                'inicio' => $aceite->periodo?->data_inicio_aceite,
+            ], 403);
+        }
+
+        if ($aceite->estaExpirado()) {
             return response()->view('inscricao.aceite.link-expirado', [], 403);
         }
 

@@ -42,7 +42,7 @@ class AceiteInscricaoTest extends TestCase
     }
 
     #[Test]
-    public function formulario_publico_mostra_disciplinas_e_marca_no_maximo_duas_aprovadas(): void
+    public function formulario_publico_mostra_disciplinas_sem_preselecao(): void
     {
         $inscricao = $this->criarInscricaoAprovada();
         $aceite = $this->criarConvite($inscricao);
@@ -52,10 +52,11 @@ class AceiteInscricaoTest extends TestCase
         $response->assertOk()
             ->assertSee('Aceite de disciplinas')
             ->assertSee('no máximo 2 disciplinas')
+            ->assertSee('nenhuma vem marcada por padrão')
             ->assertSee($inscricao->disciplinaObrigatoria->codigo_completo)
             ->assertSee($inscricao->disciplinaOpcional1->codigo_completo)
             ->assertSee($inscricao->disciplinaOpcional2->codigo_completo)
-            ->assertViewHas('selecionados', ['obrigatoria', 'opcional_1']);
+            ->assertViewHas('selecionados', []);
     }
 
     #[Test]
@@ -101,7 +102,7 @@ class AceiteInscricaoTest extends TestCase
     }
 
     #[Test]
-    public function nova_aprovacao_aparece_marcada_e_pode_ser_aceita(): void
+    public function nova_aprovacao_aparece_como_nova_e_pode_ser_aceita(): void
     {
         $periodo = Periodo::factory()->create();
         $inscricao = Inscricao::factory()
@@ -127,7 +128,7 @@ class AceiteInscricaoTest extends TestCase
 
         $this->get($this->urlShow($aceite))
             ->assertOk()
-            ->assertViewHas('selecionados', ['obrigatoria', 'opcional_1'])
+            ->assertViewHas('selecionados', ['obrigatoria'])
             ->assertViewHas('novas', ['opcional_1']);
 
         $this->post($this->urlStore($aceite), [
@@ -168,7 +169,7 @@ class AceiteInscricaoTest extends TestCase
         $this->get($this->urlShow($aceite))
             ->assertOk()
             ->assertViewHas('novas', ['obrigatoria'])
-            ->assertViewHas('selecionados', ['obrigatoria', 'opcional_1']);
+            ->assertViewHas('selecionados', ['opcional_1']);
     }
 
     #[Test]

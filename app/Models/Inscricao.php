@@ -343,6 +343,66 @@ class Inscricao extends Model
         $this->save();
     }
 
+    /**
+     * Slots com taxa obrigatória, pagamento em aberto e ainda sem reprovação automática.
+     *
+     * @return list<string>
+     */
+    public function slotsComPagamentoEmAbertoParaReprovacao(): array
+    {
+        if (! $this->isCandidatoSujeitoAPagamento()) {
+            return [];
+        }
+
+        $slots = [];
+
+        foreach (self::SLOTS_DISCIPLINA as $slot) {
+            $field = match ($slot) {
+                'obrigatoria' => 'aprovacao_obrigatoria_secretaria',
+                'opcional_1' => 'aprovacao_opcional_1_secretaria',
+                'opcional_2' => 'aprovacao_opcional_2_secretaria',
+            };
+
+            if ($this->{$field} === AprovacaoSecretariaDisciplina::Reprovado) {
+                continue;
+            }
+
+            if ($this->requerPagamentoNoSlot($slot) && $this->pagamentoEmAbertoNoSlot($slot)) {
+                $slots[] = $slot;
+            }
+        }
+
+        return $slots;
+    }
+
+    /**
+     * Reprova somente as disciplinas com taxa que permanecem com pagamento em aberto.
+     */
+    public function reprovarDisciplinasComPagamentoEmAbertoPelaSecretaria(?string $justificativa = null): int
+    {
+        $slots = $this->slotsComPagamentoEmAbertoParaReprovacao();
+
+        if ($slots === []) {
+            return 0;
+        }
+
+        foreach ($slots as $slot) {
+            match ($slot) {
+                'obrigatoria' => ($this->aprovacao_obrigatoria_secretaria = AprovacaoSecretariaDisciplina::Reprovado),
+                'opcional_1' => ($this->aprovacao_opcional_1_secretaria = AprovacaoSecretariaDisciplina::Reprovado),
+                'opcional_2' => ($this->aprovacao_opcional_2_secretaria = AprovacaoSecretariaDisciplina::Reprovado),
+                default => null,
+            };
+        }
+
+        $this->justificativa_reprovacao_secretaria = $this->normalizarJustificativaReprovacao($justificativa);
+
+        $this->sincronizarStatusSecretaria();
+        $this->save();
+
+        return count($slots);
+    }
+
     private function normalizarJustificativaReprovacao(?string $justificativa): ?string
     {
         $texto = trim((string) $justificativa);

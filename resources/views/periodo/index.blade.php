@@ -32,36 +32,46 @@
                                 <thead>
                                     <tr class="text-left text-gray-600">
                                         <th class="px-4 py-3 font-semibold">Período</th>
-                                        <th class="px-4 py-3 font-semibold">Início</th>
-                                        <th class="px-4 py-3 font-semibold">Fim</th>
+                                        <th class="px-4 py-3 font-semibold">Inscrições</th>
+                                        <th class="px-4 py-3 font-semibold">Análise</th>
+                                        <th class="px-4 py-3 font-semibold">Aceite</th>
                                         <th class="px-4 py-3 font-semibold">Status</th>
                                         <th class="px-4 py-3 font-semibold text-right">Ações</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @foreach ($periodos as $p)
-                                        <tr class="bg-white shadow-sm ring-1 ring-gray-200 {{ $p->status === 'aberto' ? '!bg-green-50 !ring-green-200' : '' }}">
+                                        @php
+                                            $status = $p->status;
+                                            $statusClasses = match ($status) {
+                                                \App\Enums\PeriodoStatus::Inscricoes => 'bg-blue-100 text-blue-800',
+                                                \App\Enums\PeriodoStatus::Analise => 'bg-amber-100 text-amber-800',
+                                                \App\Enums\PeriodoStatus::Aceite => 'bg-green-100 text-green-800',
+                                                \App\Enums\PeriodoStatus::Fechado => 'bg-gray-100 text-gray-800',
+                                            };
+                                        @endphp
+                                        <tr class="bg-white shadow-sm ring-1 ring-gray-200 {{ $status !== \App\Enums\PeriodoStatus::Fechado ? '!bg-green-50 !ring-green-200' : '' }}">
                                             <td class="px-4 py-4 font-semibold rounded-l-lg">
                                                 <a class="text-blue-700 hover:underline" href="{{ route('periodo.show', $p) }}">
                                                     {{ $p->nomeExibicao() }}
                                                 </a>
                                             </td>
-                                            <td class="px-4 py-4">
-                                                {{ optional($p->data_inicio_inscricao)->format('d/m/Y') }}
+                                            <td class="px-4 py-4 text-sm">
+                                                <div>{{ optional($p->data_inicio_inscricao)->format('d/m/Y') ?? '—' }}</div>
+                                                <div class="text-xs text-gray-500">até {{ optional($p->data_fim_inscricao)->format('d/m/Y') ?? '—' }}</div>
+                                            </td>
+                                            <td class="px-4 py-4 text-sm">
+                                                <div>{{ optional($p->data_inicio_analise)->format('d/m/Y') ?? '—' }}</div>
+                                                <div class="text-xs text-gray-500">até {{ optional($p->data_fim_analise)->format('d/m/Y') ?? '—' }}</div>
+                                            </td>
+                                            <td class="px-4 py-4 text-sm">
+                                                <div>{{ optional($p->data_inicio_aceite)->format('d/m/Y') ?? '—' }}</div>
+                                                <div class="text-xs text-gray-500">até {{ optional($p->data_fim_aceite)->format('d/m/Y') ?? '—' }}</div>
                                             </td>
                                             <td class="px-4 py-4">
-                                                {{ optional($p->data_fim_inscricao)->format('d/m/Y') }}
-                                            </td>
-                                            <td class="px-4 py-4">
-                                                @if ($p->status === 'aberto')
-                                                    <span class="inline-flex items-center rounded-full bg-green-100 px-2 py-1 text-xs font-semibold text-green-800">
-                                                        Aberto
-                                                    </span>
-                                                @else
-                                                    <span class="inline-flex items-center rounded-full bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-800">
-                                                        Fechado
-                                                    </span>
-                                                @endif
+                                                <span class="inline-flex items-center rounded-full px-2 py-1 text-xs font-semibold {{ $statusClasses }}">
+                                                    {{ $status->label() }}
+                                                </span>
                                             </td>
                                             <td class="px-4 py-4 text-right rounded-r-lg">
                                                 <div class="inline-flex flex-wrap items-center justify-end gap-2">

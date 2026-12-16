@@ -62,6 +62,10 @@ class PeriodoCadastroTiposTest extends TestCase
                 'nome' => 'Verão 2026',
                 'data_inicio_inscricao' => '2026-02-01',
                 'data_fim_inscricao' => '2026-02-28',
+                'data_inicio_analise' => '2026-03-01',
+                'data_fim_analise' => '2026-03-31',
+                'data_inicio_aceite' => '2026-04-01',
+                'data_fim_aceite' => '2026-04-30',
             ])
             ->assertRedirect()
             ->assertSessionHasNoErrors();
@@ -89,6 +93,10 @@ class PeriodoCadastroTiposTest extends TestCase
                 'nome' => null,
                 'data_inicio_inscricao' => '2026-02-01',
                 'data_fim_inscricao' => '2026-02-28',
+                'data_inicio_analise' => '2026-03-01',
+                'data_fim_analise' => '2026-03-31',
+                'data_inicio_aceite' => '2026-04-01',
+                'data_fim_aceite' => '2026-04-30',
             ])
             ->assertSessionHasErrors('ano');
 
@@ -109,6 +117,10 @@ class PeriodoCadastroTiposTest extends TestCase
                 'nome' => 'Verão 2026',
                 'data_inicio_inscricao' => '2026-01-15',
                 'data_fim_inscricao' => '2026-02-15',
+                'data_inicio_analise' => '2026-02-16',
+                'data_fim_analise' => '2026-03-15',
+                'data_inicio_aceite' => '2026-03-16',
+                'data_fim_aceite' => '2026-04-15',
             ])
             ->assertSessionHasErrors('data_inicio_inscricao');
 
@@ -123,6 +135,10 @@ class PeriodoCadastroTiposTest extends TestCase
             'tipo' => PeriodoTipo::Regular,
             'data_inicio_inscricao' => $inicio,
             'data_fim_inscricao' => $fim,
+            'data_inicio_analise' => '2026-02-01',
+            'data_fim_analise' => '2026-02-28',
+            'data_inicio_aceite' => '2026-03-01',
+            'data_fim_aceite' => '2026-03-31',
         ]);
     }
 

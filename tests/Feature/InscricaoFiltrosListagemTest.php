@@ -44,6 +44,10 @@ class InscricaoFiltrosListagemTest extends TestCase
             'semestre' => 1,
             'data_inicio_inscricao' => now()->subMonths(6),
             'data_fim_inscricao' => now()->subMonths(5),
+            'data_inicio_analise' => now()->subMonths(5),
+            'data_fim_analise' => now()->subMonths(4),
+            'data_inicio_aceite' => now()->subMonths(4),
+            'data_fim_aceite' => now()->subMonths(3),
         ]);
 
         $this->secretario = User::factory()->create();

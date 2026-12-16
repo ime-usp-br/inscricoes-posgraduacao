@@ -33,27 +33,49 @@
             @endif
 
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
-                <div class="p-6 lg:p-8 text-gray-900">
+                <div class="p-6 lg:p-8 text-gray-900 dark:text-gray-100 space-y-4">
+                    @php
+                        $status = $periodo->status;
+                        $statusClasses = match ($status) {
+                            \App\Enums\PeriodoStatus::Inscricoes => 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
+                            \App\Enums\PeriodoStatus::Analise => 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+                            \App\Enums\PeriodoStatus::Aceite => 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',
+                            \App\Enums\PeriodoStatus::Fechado => 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200',
+                        };
+                    @endphp
                     <div class="flex flex-wrap items-center gap-3">
-                        @if ($periodo->status === 'aberto')
-                            <span class="inline-flex items-center rounded-full bg-green-100 px-2 py-1 text-xs font-semibold text-green-800">
-                                Aberto
-                            </span>
-                        @else
-                            <span class="inline-flex items-center rounded-full bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-800">
-                                Fechado
-                            </span>
-                        @endif
-
-                        <span class="text-sm text-gray-700">
-                            Inscrições: {{ optional($periodo->data_inicio_inscricao)->format('d/m/Y') }}
-                            até {{ optional($periodo->data_fim_inscricao)->format('d/m/Y') }}
+                        <span class="inline-flex items-center rounded-full px-2 py-1 text-xs font-semibold {{ $statusClasses }}">
+                            {{ $status->label() }}
                         </span>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
+                        <div class="rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3">
+                            <p class="font-medium text-gray-700 dark:text-gray-300">Inscrições</p>
+                            <p class="mt-1 text-gray-900 dark:text-gray-100">
+                                {{ optional($periodo->data_inicio_inscricao)->format('d/m/Y') ?? '—' }}
+                                até {{ optional($periodo->data_fim_inscricao)->format('d/m/Y') ?? '—' }}
+                            </p>
+                        </div>
+                        <div class="rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3">
+                            <p class="font-medium text-gray-700 dark:text-gray-300">Análise</p>
+                            <p class="mt-1 text-gray-900 dark:text-gray-100">
+                                {{ optional($periodo->data_inicio_analise)->format('d/m/Y') ?? '—' }}
+                                até {{ optional($periodo->data_fim_analise)->format('d/m/Y') ?? '—' }}
+                            </p>
+                        </div>
+                        <div class="rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3">
+                            <p class="font-medium text-gray-700 dark:text-gray-300">Aceite</p>
+                            <p class="mt-1 text-gray-900 dark:text-gray-100">
+                                {{ optional($periodo->data_inicio_aceite)->format('d/m/Y') ?? '—' }}
+                                até {{ optional($periodo->data_fim_aceite)->format('d/m/Y') ?? '—' }}
+                            </p>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            @if ($periodo->status === 'aberto')
+            @if ($periodo->inscricoesAbertas())
                 <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                     <div class="p-6 lg:p-8 text-gray-900 space-y-4">
                         <div>

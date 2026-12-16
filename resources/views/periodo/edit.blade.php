@@ -10,13 +10,6 @@
 
     <div class="py-6">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-            @php
-                $fimAceitePadrao = old(
-                    'data_fim_aceite',
-                    $periodo->data_fim_aceite?->format('Y-m-d')
-                        ?? $periodo->data_inicio_inscricao?->copy()->addMonthNoOverflow()->format('Y-m-d')
-                );
-            @endphp
 
             <form action="{{ route('periodo.update', $periodo) }}" method="POST" class="mt-6 space-y-6">
                 @csrf
@@ -81,41 +74,7 @@
                             </div>
                         </div>
 
-                        <div class="mb-4">
-                            <label for="data_inicio_inscricao" class="block font-medium text-gray-700">Início das Inscrições</label>
-                            <input type="date" id="data_inicio_inscricao" name="data_inicio_inscricao"
-                                   value="{{ old('data_inicio_inscricao', optional($periodo->data_inicio_inscricao)->format('Y-m-d')) }}"
-                                   required
-                                   class="mt-1 block w-full rounded-md shadow-sm bg-gray-100 text-gray-900 border-gray-300 focus:border-blue-500 focus:ring-blue-500">
-                            @error('data_inicio_inscricao')
-                                <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
-                            @enderror
-                        </div>
-
-                        <div class="mb-4">
-                            <label for="data_fim_inscricao" class="block font-medium text-gray-700">Fim das Inscrições</label>
-                            <input type="date" id="data_fim_inscricao" name="data_fim_inscricao"
-                                   value="{{ old('data_fim_inscricao', optional($periodo->data_fim_inscricao)->format('Y-m-d')) }}"
-                                   required
-                                   class="mt-1 block w-full rounded-md shadow-sm bg-gray-100 text-gray-900 border-gray-300 focus:border-blue-500 focus:ring-blue-500">
-                            @error('data_fim_inscricao')
-                                <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
-                            @enderror
-                        </div>
-
-                        <div class="mb-6">
-                            <label for="data_fim_aceite" class="block font-medium text-gray-700">Fim do Aceite</label>
-                            <input type="date" id="data_fim_aceite" name="data_fim_aceite"
-                                   value="{{ $fimAceitePadrao }}"
-                                   class="mt-1 block w-full rounded-md shadow-sm bg-gray-100 text-gray-900 border-gray-300 focus:border-blue-500 focus:ring-blue-500">
-                            <p class="mt-1 text-sm text-gray-600">
-                                Data final para os candidatos responderem ao aceite, independentemente do envio do e-mail.
-                                Se não informada, será definida como um mês após o início das inscrições.
-                            </p>
-                            @error('data_fim_aceite')
-                                <p class="text-sm text-red-600 mt-1">{{ $message }}</p>
-                            @enderror
-                        </div>
+                        @include('periodo._datas-etapas', ['periodo' => $periodo])
 
                         <div class="flex items-center gap-3">
                             <x-primary-button>

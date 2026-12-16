@@ -10,10 +10,15 @@
 
     <div class="py-6 max-w-7xl mx-auto sm:px-6 lg:px-8">
         @php
-            $inicioInscricoes = \Carbon\Carbon::parse($validated['data_inicio_inscricao'], 'America/Sao_Paulo')->startOfDay();
-            $fimInscricoes = \Carbon\Carbon::parse($validated['data_fim_inscricao'], 'America/Sao_Paulo')->endOfDay();
-            $statusAtual = \Carbon\Carbon::now('America/Sao_Paulo')->gte($inicioInscricoes)
-                && \Carbon\Carbon::now('America/Sao_Paulo')->lte($fimInscricoes);
+            $periodoPreview = new \App\Models\Periodo([
+                'data_inicio_inscricao' => $validated['data_inicio_inscricao'],
+                'data_fim_inscricao' => $validated['data_fim_inscricao'],
+                'data_inicio_analise' => $validated['data_inicio_analise'],
+                'data_fim_analise' => $validated['data_fim_analise'],
+                'data_inicio_aceite' => $validated['data_inicio_aceite'],
+                'data_fim_aceite' => $validated['data_fim_aceite'],
+            ]);
+            $statusAtual = $periodoPreview->statusAtual();
         @endphp
 
         <div class="bg-white shadow-sm sm:rounded-lg p-6">
@@ -26,15 +31,12 @@
                 @if (filled($validated['nome'] ?? null))
                     <li><strong>Nome:</strong> {{ $validated['nome'] }}</li>
                 @endif
-                <li><strong>Início das Inscrições:</strong> {{ \Carbon\Carbon::parse($validated['data_inicio_inscricao'])->format('d/m/Y') }}</li>
-                <li><strong>Fim das Inscrições:</strong> {{ \Carbon\Carbon::parse($validated['data_fim_inscricao'])->format('d/m/Y') }}</li>
-                <li>
-                    <strong>Fim do Aceite:</strong>
-                    {{ filled($validated['data_fim_aceite'] ?? null) ? \Carbon\Carbon::parse($validated['data_fim_aceite'])->format('d/m/Y') : 'Não definido' }}
-                </li>
+                <li><strong>Inscrições:</strong> {{ \Carbon\Carbon::parse($validated['data_inicio_inscricao'])->format('d/m/Y') }} até {{ \Carbon\Carbon::parse($validated['data_fim_inscricao'])->format('d/m/Y') }}</li>
+                <li><strong>Análise:</strong> {{ \Carbon\Carbon::parse($validated['data_inicio_analise'])->format('d/m/Y') }} até {{ \Carbon\Carbon::parse($validated['data_fim_analise'])->format('d/m/Y') }}</li>
+                <li><strong>Aceite:</strong> {{ \Carbon\Carbon::parse($validated['data_inicio_aceite'])->format('d/m/Y') }} até {{ \Carbon\Carbon::parse($validated['data_fim_aceite'])->format('d/m/Y') }}</li>
                 <li>
                     <strong>Status atual:</strong>
-                    {{ $statusAtual ? 'Aberto' : 'Fechado' }}
+                    {{ $statusAtual->label() }}
                 </li>
             </ul>
 

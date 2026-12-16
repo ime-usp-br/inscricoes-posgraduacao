@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\PeriodoStatus;
 use App\Enums\PeriodoTipo;
 use Carbon\Carbon;
 use Carbon\Month;
@@ -26,6 +27,9 @@ class Periodo extends Model
         'nome',
         'data_inicio_inscricao',
         'data_fim_inscricao',
+        'data_inicio_analise',
+        'data_fim_analise',
+        'data_inicio_aceite',
         'data_fim_aceite',
     ];
 
@@ -33,25 +37,32 @@ class Periodo extends Model
         'tipo' => PeriodoTipo::class,
         'data_inicio_inscricao' => 'datetime',
         'data_fim_inscricao' => 'datetime',
+        'data_inicio_analise' => 'datetime',
+        'data_fim_analise' => 'datetime',
+        'data_inicio_aceite' => 'datetime',
         'data_fim_aceite' => 'datetime',
     ];
 
-    protected static function booted(): void
+    public function getStatusAttribute(mixed $value): PeriodoStatus
     {
-        static::creating(function (Periodo $periodo): void {
-            if ($periodo->data_fim_aceite === null && $periodo->data_inicio_inscricao !== null) {
-                $periodo->data_fim_aceite = $periodo->data_inicio_inscricao
-                    ->copy()
-                    ->setTimezone(self::BRASILIA_TIMEZONE)
-                    ->addMonthNoOverflow()
-                    ->endOfDay();
-            }
-        });
+        return $this->statusAtual();
     }
 
-    public function getStatusAttribute(mixed $value): string
+    public function statusAtual(?Carbon $momento = null): PeriodoStatus
     {
-        return $this->inscricoesAbertas() ? 'aberto' : 'fechado';
+        if ($this->aceitesAbertos($momento)) {
+            return PeriodoStatus::Aceite;
+        }
+
+        if ($this->analiseAberta($momento)) {
+            return PeriodoStatus::Analise;
+        }
+
+        if ($this->inscricoesAbertas($momento)) {
+            return PeriodoStatus::Inscricoes;
+        }
+
+        return PeriodoStatus::Fechado;
     }
 
     public function nomeExibicao(): string
@@ -78,6 +89,21 @@ class Periodo extends Model
         $this->attributes['data_fim_inscricao'] = $this->normalizarLimiteInscricao($value, true);
     }
 
+    public function setDataInicioAnaliseAttribute(DateTimeInterface|Month|WeekDay|string|int|float|null $value): void
+    {
+        $this->attributes['data_inicio_analise'] = $this->normalizarLimiteInscricao($value, false);
+    }
+
+    public function setDataFimAnaliseAttribute(DateTimeInterface|Month|WeekDay|string|int|float|null $value): void
+    {
+        $this->attributes['data_fim_analise'] = $this->normalizarLimiteInscricao($value, true);
+    }
+
+    public function setDataInicioAceiteAttribute(DateTimeInterface|Month|WeekDay|string|int|float|null $value): void
+    {
+        $this->attributes['data_inicio_aceite'] = $this->normalizarLimiteInscricao($value, false);
+    }
+
     public function setDataFimAceiteAttribute(DateTimeInterface|Month|WeekDay|string|int|float|null $value): void
     {
         $this->attributes['data_fim_aceite'] = $this->normalizarLimiteInscricao($value, true);
@@ -93,15 +119,29 @@ class Periodo extends Model
 
     public function inscricoesAbertas(?Carbon $momento = null): bool
     {
-        if ($this->data_inicio_inscricao === null || $this->data_fim_inscricao === null) {
-            return false;
-        }
+        return $this->janelaAberta(
+            $this->data_inicio_inscricao,
+            $this->data_fim_inscricao,
+            $momento,
+        );
+    }
 
-        $agora = ($momento ?? now(self::BRASILIA_TIMEZONE))->copy()->setTimezone(self::BRASILIA_TIMEZONE);
-        $inicio = $this->data_inicio_inscricao->copy()->setTimezone(self::BRASILIA_TIMEZONE);
-        $fim = $this->data_fim_inscricao->copy()->setTimezone(self::BRASILIA_TIMEZONE);
+    public function analiseAberta(?Carbon $momento = null): bool
+    {
+        return $this->janelaAberta(
+            $this->data_inicio_analise,
+            $this->data_fim_analise,
+            $momento,
+        );
+    }
 
-        return $inicio->lte($agora) && $fim->gte($agora);
+    public function aceitesAbertos(?Carbon $momento = null): bool
+    {
+        return $this->janelaAberta(
+            $this->data_inicio_aceite,
+            $this->data_fim_aceite,
+            $momento,
+        );
     }
 
     /**
@@ -110,11 +150,46 @@ class Periodo extends Model
      */
     public function scopeAbertos(Builder $query, ?Carbon $momento = null): Builder
     {
-        $agora = ($momento ?? now(self::BRASILIA_TIMEZONE))->copy()->setTimezone(self::BRASILIA_TIMEZONE);
+        return $this->scopeComJanelaAberta($query, 'data_inicio_inscricao', 'data_fim_inscricao', $momento);
+    }
 
-        return $query
-            ->where('data_inicio_inscricao', '<=', $agora)
-            ->where('data_fim_inscricao', '>=', $agora);
+    /**
+     * @param  Builder<Periodo>  $query
+     * @return Builder<Periodo>
+     */
+    public function scopeAnaliseAberta(Builder $query, ?Carbon $momento = null): Builder
+    {
+        return $this->scopeComJanelaAberta($query, 'data_inicio_analise', 'data_fim_analise', $momento);
+    }
+
+    /**
+     * @param  Builder<Periodo>  $query
+     * @return Builder<Periodo>
+     */
+    public function scopeAceitesAbertos(Builder $query, ?Carbon $momento = null): Builder
+    {
+        return $this->scopeComJanelaAberta($query, 'data_inicio_aceite', 'data_fim_aceite', $momento);
+    }
+
+    /**
+     * @param  Builder<Periodo>  $query
+     * @return Builder<Periodo>
+     */
+    public function scopeEmAndamento(Builder $query, ?Carbon $momento = null): Builder
+    {
+        $agora = $this->agoraBrasilia($momento);
+
+        return $query->where(function (Builder $query) use ($agora): void {
+            foreach ([
+                ['data_inicio_inscricao', 'data_fim_inscricao'],
+                ['data_inicio_analise', 'data_fim_analise'],
+                ['data_inicio_aceite', 'data_fim_aceite'],
+            ] as [$inicio, $fim]) {
+                $query->orWhere(function (Builder $janela) use ($inicio, $fim, $agora): void {
+                    $janela->where($inicio, '<=', $agora)->where($fim, '>=', $agora);
+                });
+            }
+        });
     }
 
     public static function ativoParaInscricoes(): ?self
@@ -126,6 +201,75 @@ class Periodo extends Model
             ->orderByDesc('data_inicio_inscricao')
             ->orderByDesc('id')
             ->first();
+    }
+
+    public static function ativoParaAnalise(): ?self
+    {
+        return static::query()
+            ->analiseAberta()
+            ->orderByDesc('ano')
+            ->orderByDesc('semestre')
+            ->orderByDesc('data_inicio_analise')
+            ->orderByDesc('id')
+            ->first();
+    }
+
+    public static function ativoParaAceites(): ?self
+    {
+        return static::query()
+            ->aceitesAbertos()
+            ->orderByDesc('ano')
+            ->orderByDesc('semestre')
+            ->orderByDesc('data_inicio_aceite')
+            ->orderByDesc('id')
+            ->first();
+    }
+
+    public static function emAndamento(): ?self
+    {
+        return static::query()
+            ->emAndamento()
+            ->orderByDesc('ano')
+            ->orderByDesc('semestre')
+            ->orderByDesc('data_inicio_inscricao')
+            ->orderByDesc('id')
+            ->first();
+    }
+
+    private function janelaAberta(?Carbon $inicio, ?Carbon $fim, ?Carbon $momento = null): bool
+    {
+        if ($inicio === null || $fim === null) {
+            return false;
+        }
+
+        $agora = $this->agoraBrasilia($momento);
+
+        return $inicio->copy()->setTimezone(self::BRASILIA_TIMEZONE)->lte($agora)
+            && $fim->copy()->setTimezone(self::BRASILIA_TIMEZONE)->gte($agora);
+    }
+
+    private function agoraBrasilia(?Carbon $momento = null): Carbon
+    {
+        return ($momento ?? now(self::BRASILIA_TIMEZONE))
+            ->copy()
+            ->setTimezone(self::BRASILIA_TIMEZONE);
+    }
+
+    /**
+     * @param  Builder<Periodo>  $query
+     * @return Builder<Periodo>
+     */
+    private function scopeComJanelaAberta(
+        Builder $query,
+        string $inicio,
+        string $fim,
+        ?Carbon $momento = null,
+    ): Builder {
+        $agora = $this->agoraBrasilia($momento);
+
+        return $query
+            ->where($inicio, '<=', $agora)
+            ->where($fim, '>=', $agora);
     }
 
     private function normalizarLimiteInscricao(DateTimeInterface|Month|WeekDay|string|int|float|null $value, bool $fimDoDia): ?string

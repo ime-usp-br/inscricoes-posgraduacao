@@ -60,8 +60,8 @@ class InscricaoProfessorPeriodoTest extends TestCase
         $this->actingAs($this->professor)
             ->get(route('professor.inscricoes.index'))
             ->assertOk()
-            ->assertSeeText('Nenhum período de inscrições está ativo no momento.')
-            ->assertSeeText('As inscrições ficam disponíveis para análise somente durante um período ativo. Se isso parecer um erro, entre em contato com a secretaria.')
+            ->assertSeeText('Nenhum período de análise está ativo no momento.')
+            ->assertSeeText('As inscrições ficam disponíveis para análise somente durante o período de análise. Se isso parecer um erro, entre em contato com a secretaria.')
             ->assertDontSee('Candidato Antigo')
             ->assertDontSee('Nenhuma inscrição disponível para avaliação do professor.')
             ->assertViewHas('semPeriodoAtivo', true)
@@ -133,6 +133,10 @@ class InscricaoProfessorPeriodoTest extends TestCase
             'semestre' => 2,
             'data_inicio_inscricao' => now()->subWeek(),
             'data_fim_inscricao' => now()->addWeek(),
+            'data_inicio_analise' => now()->subWeek(),
+            'data_fim_analise' => now()->addWeek(),
+            'data_inicio_aceite' => now()->subWeek(),
+            'data_fim_aceite' => now()->addWeek(),
         ]);
     }
 
@@ -143,6 +147,10 @@ class InscricaoProfessorPeriodoTest extends TestCase
             'semestre' => 1,
             'data_inicio_inscricao' => now()->subMonths(6),
             'data_fim_inscricao' => now()->subMonths(5),
+            'data_inicio_analise' => now()->subMonths(5),
+            'data_fim_analise' => now()->subMonths(4),
+            'data_inicio_aceite' => now()->subMonths(4),
+            'data_fim_aceite' => now()->subMonths(3),
         ]);
     }
 

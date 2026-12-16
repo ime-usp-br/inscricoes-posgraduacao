@@ -86,7 +86,7 @@ class DisciplinaOfertadaFiltroPeriodoTest extends TestCase
         $this->actingAs($this->secretario)
             ->get(route('disciplina-ofertada.index'))
             ->assertOk()
-            ->assertSeeText('Nenhum período de inscrições está ativo no momento.')
+            ->assertSeeText('Nenhum período em andamento no momento.')
             ->assertSee('Use o filtro de período para consultar disciplinas de períodos anteriores ou selecione "Todos".', false)
             ->assertDontSee('Disciplina do Periodo Antigo')
             ->assertDontSee('Nenhuma disciplina encontrada.')
@@ -104,7 +104,7 @@ class DisciplinaOfertadaFiltroPeriodoTest extends TestCase
             ->get(route('disciplina-ofertada.index', ['periodo_id' => '']))
             ->assertOk()
             ->assertSee('Disciplina do Periodo Antigo')
-            ->assertDontSee('Nenhum período de inscrições está ativo no momento.')
+            ->assertDontSee('Nenhum período em andamento no momento.')
             ->assertViewHas('aguardandoSelecaoPeriodo', fn ($aguardando): bool => $aguardando === false);
     }
 
@@ -118,7 +118,7 @@ class DisciplinaOfertadaFiltroPeriodoTest extends TestCase
             ->get(route('disciplina-ofertada.index', ['periodo_id' => $periodoAntigo->id]))
             ->assertOk()
             ->assertSee('Disciplina do Periodo Antigo')
-            ->assertDontSee('Nenhum período de inscrições está ativo no momento.')
+            ->assertDontSee('Nenhum período em andamento no momento.')
             ->assertViewHas('aguardandoSelecaoPeriodo', fn ($aguardando): bool => $aguardando === false);
     }
 
@@ -139,6 +139,10 @@ class DisciplinaOfertadaFiltroPeriodoTest extends TestCase
             'semestre' => 1,
             'data_inicio_inscricao' => now()->subMonths(6),
             'data_fim_inscricao' => now()->subMonths(5),
+            'data_inicio_analise' => now()->subMonths(5),
+            'data_fim_analise' => now()->subMonths(4),
+            'data_inicio_aceite' => now()->subMonths(4),
+            'data_fim_aceite' => now()->subMonths(3),
         ]);
     }
 

@@ -21,7 +21,7 @@ class DisciplinaOfertadaController extends Controller
     {
         $departamento = $request->string('departamento')->toString();
         $docente = $request->string('docente')->toString();
-        $periodoAtivo = Periodo::ativoParaInscricoes();
+        $periodoAtivo = Periodo::emAndamento();
         $periodoId = $request->integer('periodo_id');
         $periodoInformado = $request->has('periodo_id');
         $todosPeriodos = $periodoInformado && $periodoId <= 0;

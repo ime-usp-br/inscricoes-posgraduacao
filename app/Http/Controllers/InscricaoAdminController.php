@@ -57,7 +57,7 @@ class InscricaoAdminController extends Controller
     {
         $filtros = $this->resolverFiltros($request);
 
-        $periodoAtivo = Periodo::ativoParaInscricoes();
+        $periodoAtivo = Periodo::emAndamento();
 
         $limparFiltros = $filtros['search'] !== ''
             || $filtros['disciplinaId'] > 0
@@ -85,6 +85,10 @@ class InscricaoAdminController extends Controller
             ->orderByDesc('semestre')
             ->get();
 
+        $periodoSelecionado = $filtros['periodoId'] > 0
+            ? $periodos->firstWhere('id', $filtros['periodoId'])
+            : null;
+
         return view('inscricao.admin.index', compact(
             'inscricoes',
             'periodos',
@@ -98,6 +102,7 @@ class InscricaoAdminController extends Controller
             'disciplinaId' => $filtros['disciplinaId'],
             'filtroAprovacao' => $filtros['filtroAprovacao'],
             'filtroPagamento' => $filtros['filtroPagamento'],
+            'analiseAberta' => $periodoSelecionado?->analiseAberta() ?? false,
         ]);
     }
 
@@ -129,7 +134,7 @@ class InscricaoAdminController extends Controller
             default => '',
         };
 
-        $periodoAtivo = Periodo::ativoParaInscricoes();
+        $periodoAtivo = Periodo::emAndamento();
         $periodoId = $request->integer('periodo_id');
         $periodoInformado = $request->has('periodo_id');
         $todosPeriodos = $periodoInformado && $periodoId <= 0;
@@ -538,9 +543,23 @@ class InscricaoAdminController extends Controller
         $ids = $request->validated('inscricoes');
 
         $inscricoes = Inscricao::query()
+            ->with('periodo')
             ->whereIn('id', $ids)
             ->where('etapa_concluida', '>=', 3)
             ->get();
+
+        if ($inscricoes->contains(fn (Inscricao $inscricao): bool => ! ($inscricao->periodo?->analiseAberta() ?? false))) {
+            return redirect()->route('inscricoes.index', $request->only([
+                'q',
+                'periodo_id',
+                'disciplina_id',
+                'aprovacao',
+                'pagamento',
+                'page',
+            ]))->withErrors([
+                'aprovacao' => 'A aprovação só pode ser feita durante o período de análise.',
+            ]);
+        }
 
         $inscricoesAtualizadas = 0;
         $disciplinasAprovadas = 0;
@@ -614,6 +633,10 @@ class InscricaoAdminController extends Controller
         Inscricao $inscricao,
         AceiteInscricaoService $aceiteService,
     ): RedirectResponse {
+        if ($erroAnalise = $this->redirecionarSeAnaliseFechada($inscricao, $request)) {
+            return $erroAnalise;
+        }
+
         if ($inscricao->etapa_concluida < 3) {
             return redirect()
                 ->route('inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
@@ -724,6 +747,10 @@ class InscricaoAdminController extends Controller
         Inscricao $inscricao,
         AceiteInscricaoService $aceiteService,
     ): RedirectResponse {
+        if ($erroAnalise = $this->redirecionarSeAnaliseFechada($inscricao, $request)) {
+            return $erroAnalise;
+        }
+
         if ($inscricao->etapa_concluida < 3) {
             return redirect()
                 ->route('inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
@@ -784,6 +811,17 @@ class InscricaoAdminController extends Controller
         return redirect()
             ->route('inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
             ->with('success', "Disciplina {$codigo} reprovada pela secretaria.");
+    }
+
+    private function redirecionarSeAnaliseFechada(Inscricao $inscricao, Request $request): ?RedirectResponse
+    {
+        if ($inscricao->periodo?->analiseAberta()) {
+            return null;
+        }
+
+        return redirect()
+            ->route('inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
+            ->withErrors(['aprovacao' => 'A aprovação só pode ser feita durante o período de análise.']);
     }
 
     private function disciplinaAprovadaPorAmbosNoSlot(

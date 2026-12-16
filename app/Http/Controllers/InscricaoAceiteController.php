@@ -28,7 +28,7 @@ class InscricaoAceiteController extends Controller
             abort(404);
         }
 
-        if ($aceite->estaExpirado()) {
+        if (! $aceite->aceiteIniciado() || $aceite->estaExpirado()) {
             return response()->view('inscricao.aceite.link-expirado', [], 403);
         }
 

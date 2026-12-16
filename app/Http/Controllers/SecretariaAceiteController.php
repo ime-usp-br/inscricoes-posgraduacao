@@ -595,7 +595,7 @@ class SecretariaAceiteController extends Controller
         $todosPeriodos = $periodoInformado && $periodoId <= 0;
 
         if (! $periodoInformado) {
-            $periodoAtivo = Periodo::ativoParaInscricoes();
+            $periodoAtivo = Periodo::ativoParaAceites() ?? Periodo::emAndamento();
             $ultimoPeriodo = Periodo::query()->orderByDesc('ano')->orderByDesc('semestre')->first();
 
             $periodoId = 0;

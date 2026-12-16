@@ -47,7 +47,8 @@ class EnviarLembretesAceiteCommand extends Command
             return Periodo::query()->find((int) $periodoId);
         }
 
-        return Periodo::ativoParaInscricoes()
+        return Periodo::ativoParaAceites()
+            ?? Periodo::emAndamento()
             ?? Periodo::query()->orderByDesc('ano')->orderByDesc('semestre')->first();
     }
 }

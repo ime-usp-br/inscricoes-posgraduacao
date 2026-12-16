@@ -72,7 +72,7 @@ class AceitePeriodoAceiteTest extends TestCase
         $inscricao = $this->criarInscricaoAprovada($periodo);
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('Defina a data final de aceite do período antes de criar convites.');
+        $this->expectExceptionMessage('Defina as datas de início e fim de aceite do período antes de criar convites.');
 
         app(AceiteInscricaoService::class)->criarConvite($inscricao, false);
     }

@@ -47,12 +47,28 @@ class EnviarConviteAceiteJob implements ShouldBeUnique, ShouldQueue
             return;
         }
 
-        $aceite->loadMissing('inscricao');
+        $aceite->loadMissing('inscricao.periodo');
 
         if (
             $aceite->status !== AceiteInscricaoStatus::Pendente
             || $aceite->notificacao_status !== AceiteNotificacaoStatus::Agendada
         ) {
+            return;
+        }
+
+        $inicioAceite = $aceite->inscricao?->periodo?->data_inicio_aceite;
+
+        if (
+            $inicioAceite === null
+            || now()->lessThan($inicioAceite)
+            || $aceite->prazo_aceite_em === null
+            || now()->greaterThan($aceite->prazo_aceite_em)
+        ) {
+            $aceite->fill([
+                'notificacao_status' => AceiteNotificacaoStatus::NaoEnviada,
+                'notificacao_agendada_em' => null,
+            ])->save();
+
             return;
         }
 

@@ -730,9 +730,9 @@ Criar um novo export em `SecretariaAceiteController::relatorio()`, usando `PhpSp
 ### 9.1 Escopo
 
 - Filtro por período e, opcionalmente, por disciplina.
-- Aba “Aceites”: somente disciplinas com decisão atual `aceita` e ainda ofertadas.
+- Aba “Aceites”: um registro por inscrição/aluno com convite, com resumo das disciplinas com decisão atual `aceita` e ainda ofertadas.
 - Aba “Situação geral”: todos os convites do período, incluindo pendentes, respondidos, expirados, sem e-mail e falhas.
-- Uma linha por disciplina aceita é o formato mais útil para cadastro no sistema USP, pois o cadastro é por disciplina.
+- A aba “Aceites” mantém uma linha por inscrição/aluno; as disciplinas aceitas são consolidadas em uma única coluna de resumo.
 
 ### 9.2 Colunas sugeridas — aba “Aceites”
 
@@ -748,10 +748,7 @@ Criar um novo export em `SecretariaAceiteController::relatorio()`, usando `PhpSp
 - Telefone.
 - Unidade USP.
 - Tipo de cadastro.
-- Disciplina aceita (código + nome).
-- Slot (obrigatória/opcional 1/opcional 2).
-- Departamento.
-- Professor.
+- Disciplinas aceitas (resumo com código + nome e slot, separadas por `; `).
 - Data/hora da última resposta.
 - Status do aceite.
 - Observação (se houver).

@@ -24,7 +24,7 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
     *   Convites automáticos são enviados somente a partir do início do período de aceite, que funciona mesmo com as inscrições encerradas.
     *   Data final de aceite definida no período, desvinculada do envio do e-mail, com possibilidade de reabertura em lote pela Secretaria ou administração e reabertura individual de um aceite.
     *   Tela da Secretaria em `/secretaria/aceites` com indicadores, filtros, resumo por disciplina, sincronização de notificações e menu de ações por candidato, com reenvio, ações administrativas e alteração da data final com reabertura em lote em modais; o detalhe da inscrição usa o mesmo padrão de menu e modais no card de aceite.
-    *   Exportação XLSX dos aceites confirmados e da situação geral para cadastro de alunos especiais.
+    *   Exportação XLSX dos aceites confirmados e da situação geral para cadastro de alunos especiais, com uma linha por inscrição/aluno e resumo das disciplinas aceitas na aba **Aceites**.
     *   Feature flag `ACEITE_HABILITADO` e envio automático controlado por configuração.
 
 *   **Normalização dos nomes dos candidatos:**

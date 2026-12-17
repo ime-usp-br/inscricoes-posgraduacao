@@ -23,7 +23,7 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
     *   Um e-mail inicial por inscrição e um lembrete no último dia para pendências de aceite.
     *   Convites automáticos são enviados somente a partir do início do período de aceite, que funciona mesmo com as inscrições encerradas.
     *   Data final de aceite definida no período, desvinculada do envio do e-mail, com possibilidade de reabertura em lote pela Secretaria ou administração e reabertura individual de um aceite.
-    *   Tela da Secretaria em `/secretaria/aceites` com indicadores, filtros, resumo por disciplina, sincronização de notificações e menu de ações por candidato, com reenvio e ações administrativas em modais.
+    *   Tela da Secretaria em `/secretaria/aceites` com indicadores, filtros, resumo por disciplina, sincronização de notificações e menu de ações por candidato, com reenvio e ações administrativas em modais; o detalhe da inscrição usa o mesmo padrão de menu e modais no card de aceite.
     *   Exportação XLSX dos aceites confirmados e da situação geral para cadastro de alunos especiais.
     *   Feature flag `ACEITE_HABILITADO` e envio automático controlado por configuração.
 

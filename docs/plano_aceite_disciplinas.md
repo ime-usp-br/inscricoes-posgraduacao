@@ -714,11 +714,12 @@ Conteúdo:
 - Status do lembrete.
 - Datas de envio, prazo e última resposta.
 - Lista de disciplinas com decisão atual (aceita/recusada/revogada/nova).
-- Ações:
-  - Reenviar e-mail.
+- Ações agrupadas em menu dropdown no cabeçalho do card:
+  - Abrir aceite.
   - Copiar link assinado.
-  - Reabrir (Admin).
-  - Cancelar (Admin).
+  - Reenviar e-mail (quando pendente).
+  - Reabrir aceite (Admin, em modal).
+  - Cancelar convite (Admin, em modal).
 
 A seção também deve indicar quando a página do candidato tem novas disciplinas pendentes de confirmação.
 

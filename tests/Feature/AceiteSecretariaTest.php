@@ -74,6 +74,54 @@ class AceiteSecretariaTest extends TestCase
     }
 
     #[Test]
+    public function tela_de_aceites_agrupa_acoes_no_menu_e_modais_para_admin(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('Admin');
+
+        $periodo = Periodo::factory()->create();
+        $inscricao = $this->criarInscricaoAprovada($periodo);
+        $aceite = app(AceiteInscricaoService::class)->criarConvite($inscricao, false);
+
+        $this->actingAs($admin)
+            ->get(route('secretaria.aceites.index', ['periodo_id' => $periodo->id]))
+            ->assertOk()
+            ->assertSee('Abrir aceite')
+            ->assertSee('Copiar link')
+            ->assertSee('Reenviar e-mail')
+            ->assertSee('Reabrir aceite')
+            ->assertSee('Cancelar convite')
+            ->assertSee('Confirmar reabertura')
+            ->assertSee('Confirmar cancelamento')
+            ->assertSee(route('secretaria.aceites.reabrir', $aceite), false)
+            ->assertSee(route('secretaria.aceites.cancelar', $aceite), false)
+            ->assertSee('name="novo_prazo"', false)
+            ->assertDontSee('w-64', false);
+    }
+
+    #[Test]
+    public function tela_de_aceites_oculta_acoes_administrativas_para_secretaria(): void
+    {
+        $secretario = User::factory()->create();
+        $secretario->assignRole('Secretario');
+
+        $periodo = Periodo::factory()->create();
+        $inscricao = $this->criarInscricaoAprovada($periodo);
+        $aceite = app(AceiteInscricaoService::class)->criarConvite($inscricao, false);
+
+        $this->actingAs($secretario)
+            ->get(route('secretaria.aceites.index', ['periodo_id' => $periodo->id]))
+            ->assertOk()
+            ->assertSee('Abrir aceite')
+            ->assertSee('Copiar link')
+            ->assertSee('Reenviar e-mail')
+            ->assertDontSee('Reabrir aceite')
+            ->assertDontSee('Cancelar convite')
+            ->assertDontSee(route('secretaria.aceites.reabrir', $aceite), false)
+            ->assertDontSee(route('secretaria.aceites.cancelar', $aceite), false);
+    }
+
+    #[Test]
     public function professor_nao_acessa_tela_de_aceites(): void
     {
         $professor = User::factory()->create();

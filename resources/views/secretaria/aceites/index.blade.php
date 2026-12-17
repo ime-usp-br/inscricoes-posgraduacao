@@ -292,50 +292,70 @@
                                         @endif
                                     </td>
                                     <td class="px-4 py-4 text-right rounded-r-lg text-sm">
-                                        <div class="inline-flex flex-col items-end gap-2">
-                                            @if ($aceite && $urlAceite)
-                                                <a href="{{ $urlAceite }}" target="_blank" rel="noopener"
-                                                   class="text-blue-700 dark:text-blue-400 hover:underline">
-                                                    Abrir aceite
-                                                </a>
-                                                <details class="text-left">
-                                                    <summary class="cursor-pointer text-xs text-gray-600 dark:text-gray-400">Copiar link</summary>
-                                                    <input type="text" readonly value="{{ $urlAceite }}"
-                                                           onclick="this.select()"
-                                                           class="mt-1 w-64 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-2 py-1 text-xs" />
-                                                </details>
-                                            @endif
+                                        <div class="inline-flex justify-end">
+                                            @if ($aceite)
+                                                @php
+                                                    $menuItemClass = 'block w-full px-4 py-2 text-start text-sm leading-5 text-gray-700 transition hover:bg-gray-100 focus:bg-gray-100 focus:outline-none dark:text-gray-300 dark:hover:bg-gray-800 dark:focus:bg-gray-800';
+                                                @endphp
 
-                                            @if ($aceite && $aceite->status === \App\Enums\AceiteInscricaoStatus::Pendente)
-                                                <form method="POST" action="{{ route('secretaria.aceites.reenviar', $aceite) }}">
-                                                    @csrf
-                                                    <button type="submit" class="text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:underline">
-                                                        Reenviar e-mail
-                                                    </button>
-                                                </form>
-                                            @endif
+                                                <x-table-actions-menu>
+                                                    @if ($urlAceite)
+                                                        <a href="{{ $urlAceite }}" target="_blank" rel="noopener"
+                                                           role="menuitem"
+                                                           class="{{ $menuItemClass }}"
+                                                           x-on:click="open = false">
+                                                            Abrir aceite
+                                                        </a>
+                                                        <button
+                                                            type="button"
+                                                            role="menuitem"
+                                                            x-data="{ copied: false }"
+                                                            x-on:click.stop="
+                                                                const url = @js($urlAceite);
+                                                                const done = () => {
+                                                                    copied = true;
+                                                                    setTimeout(() => copied = false, 2000);
+                                                                };
 
-                                            @if (auth()->user()?->isAdmin() && $aceite)
-                                                <details class="text-left">
-                                                    <summary class="cursor-pointer text-xs text-gray-600 dark:text-gray-400">Reabrir</summary>
-                                                    <form method="POST" action="{{ route('secretaria.aceites.reabrir', $aceite) }}" class="mt-2 space-y-2">
-                                                        @csrf
-                                                        <input type="date" name="novo_prazo" required
-                                                               class="block w-40 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-2 py-1 text-xs" />
-                                                        <input type="text" name="motivo" placeholder="Motivo (opcional)"
-                                                               class="block w-48 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-2 py-1 text-xs" />
-                                                        <button type="submit" class="text-xs font-semibold text-amber-700 dark:text-amber-300 hover:underline">
-                                                            Confirmar reabertura
+                                                                if (navigator.clipboard?.writeText) {
+                                                                    navigator.clipboard.writeText(url).then(done).catch(() => window.prompt('Copie o link:', url));
+                                                                } else {
+                                                                    window.prompt('Copie o link:', url);
+                                                                }
+                                                            "
+                                                            class="{{ $menuItemClass }}"
+                                                        >
+                                                            <span x-text="copied ? 'Link copiado!' : 'Copiar link'">Copiar link</span>
                                                         </button>
-                                                    </form>
-                                                </details>
-                                                <form method="POST" action="{{ route('secretaria.aceites.cancelar', $aceite) }}"
-                                                      onsubmit="return confirm('Cancelar este convite de aceite?');">
-                                                    @csrf
-                                                    <button type="submit" class="text-xs font-semibold text-red-700 dark:text-red-300 hover:underline">
-                                                        Cancelar convite
-                                                    </button>
-                                                </form>
+                                                    @endif
+
+                                                    @if ($aceite->status === \App\Enums\AceiteInscricaoStatus::Pendente)
+                                                        <form method="POST" action="{{ route('secretaria.aceites.reenviar', $aceite) }}">
+                                                            @csrf
+                                                            <button type="submit" role="menuitem"
+                                                                    class="{{ $menuItemClass }}"
+                                                                    x-on:click="open = false">
+                                                                Reenviar e-mail
+                                                            </button>
+                                                        </form>
+                                                    @endif
+
+                                                    @if (auth()->user()?->isAdmin())
+                                                        <div class="my-1 border-t border-gray-200 dark:border-gray-600"></div>
+                                                        <button type="button" role="menuitem"
+                                                                class="{{ $menuItemClass }}"
+                                                                x-on:click="open = false; $dispatch('open-modal', 'reabrir-aceite-{{ $aceite->id }}')">
+                                                            Reabrir aceite
+                                                        </button>
+                                                        <button type="button" role="menuitem"
+                                                                class="block w-full px-4 py-2 text-start text-sm leading-5 text-red-700 transition hover:bg-red-50 focus:bg-red-50 focus:outline-none dark:text-red-300 dark:hover:bg-red-900/30 dark:focus:bg-red-900/30"
+                                                                x-on:click="open = false; $dispatch('open-modal', 'cancelar-aceite-{{ $aceite->id }}')">
+                                                            Cancelar convite
+                                                        </button>
+                                                    @endif
+                                                </x-table-actions-menu>
+                                            @else
+                                                <span class="text-gray-400 dark:text-gray-500">—</span>
                                             @endif
                                         </div>
                                     </td>
@@ -349,6 +369,95 @@
                             @endforelse
                         </tbody>
                     </x-data-table>
+
+                    @if (auth()->user()?->isAdmin())
+                        @foreach ($inscricoes as $inscricao)
+                            @php
+                                $aceiteModal = $inscricao->aceiteInscricao;
+                            @endphp
+                            @if ($aceiteModal)
+                                <x-modal name="reabrir-aceite-{{ $aceiteModal->id }}" maxWidth="lg">
+                                    <form method="POST" action="{{ route('secretaria.aceites.reabrir', $aceiteModal) }}" class="p-6 space-y-4">
+                                        @csrf
+                                        <div>
+                                            <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">
+                                                Reabrir aceite de {{ $inscricao->nome_completo }}
+                                            </h2>
+                                            <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
+                                                A reabertura apaga as decisões salvas e volta o aceite para pendente. Informe o novo prazo.
+                                            </p>
+                                        </div>
+
+                                        <div>
+                                            <x-input-label for="novo_prazo_{{ $aceiteModal->id }}" value="Novo prazo" />
+                                            <input id="novo_prazo_{{ $aceiteModal->id }}"
+                                                   type="date"
+                                                   name="novo_prazo"
+                                                   required
+                                                   min="{{ now()->toDateString() }}"
+                                                   class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
+                                        </div>
+
+                                        <div>
+                                            <x-input-label for="motivo_reabertura_{{ $aceiteModal->id }}" value="Motivo (opcional)" />
+                                            <input id="motivo_reabertura_{{ $aceiteModal->id }}"
+                                                   type="text"
+                                                   name="motivo"
+                                                   maxlength="2000"
+                                                   placeholder="Ex.: prorrogação solicitada pelo candidato"
+                                                   class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
+                                        </div>
+
+                                        <div class="flex flex-wrap justify-end gap-3 pt-2">
+                                            <x-secondary-button type="button"
+                                                                x-on:click="$dispatch('close-modal', 'reabrir-aceite-{{ $aceiteModal->id }}')">
+                                                Cancelar
+                                            </x-secondary-button>
+                                            <button type="submit"
+                                                    class="inline-flex items-center rounded-md bg-amber-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2">
+                                                Confirmar reabertura
+                                            </button>
+                                        </div>
+                                    </form>
+                                </x-modal>
+
+                                <x-modal name="cancelar-aceite-{{ $aceiteModal->id }}" maxWidth="lg">
+                                    <form method="POST" action="{{ route('secretaria.aceites.cancelar', $aceiteModal) }}" class="p-6 space-y-4">
+                                        @csrf
+                                        <div>
+                                            <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">
+                                                Cancelar convite de {{ $inscricao->nome_completo }}
+                                            </h2>
+                                            <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
+                                                Esta ação marca o convite como cancelado. O candidato não poderá responder enquanto ele estiver cancelado.
+                                            </p>
+                                        </div>
+
+                                        <div>
+                                            <x-input-label for="motivo_cancelamento_{{ $aceiteModal->id }}" value="Motivo (opcional)" />
+                                            <input id="motivo_cancelamento_{{ $aceiteModal->id }}"
+                                                   type="text"
+                                                   name="motivo"
+                                                   maxlength="2000"
+                                                   placeholder="Ex.: convite emitido indevidamente"
+                                                   class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
+                                        </div>
+
+                                        <div class="flex flex-wrap justify-end gap-3 pt-2">
+                                            <x-secondary-button type="button"
+                                                                x-on:click="$dispatch('close-modal', 'cancelar-aceite-{{ $aceiteModal->id }}')">
+                                                Voltar
+                                            </x-secondary-button>
+                                            <button type="submit"
+                                                    class="inline-flex items-center rounded-md bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-red-500 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2">
+                                                Confirmar cancelamento
+                                            </button>
+                                        </div>
+                                    </form>
+                                </x-modal>
+                            @endif
+                        @endforeach
+                    @endif
 
                     <div>{{ $inscricoes->links() }}</div>
                 </div>

@@ -588,10 +588,10 @@ Alterar `resources/views/secretaria/index.blade.php`:
 
 - Grid responsivo: `grid-cols-1 md:grid-cols-2 xl:grid-cols-4`.
 - Novo card “Aceites de disciplinas”, com descrição:
-  - “Acompanhe as confirmações dos candidatos e sincronize as notificações.”
+  - “Acompanhe as confirmações dos candidatos e gere o relatório de aceites.”
 - Botões:
   - “Ver aceites” → `secretaria.aceites.index`.
-  - “Sincronizar notificações” → pode abrir a tela com a ação em destaque, ou apontar para a tela com `?sincronizar=1`.
+  - “Gerar relatório” → `secretaria.aceites.relatorio` (exporta o XLSX).
 - O card só aparece se `config('aceite.habilitado')` for verdadeiro.
 
 ### 8.2 Tela `resources/views/secretaria/aceites/index.blade.php`

@@ -631,7 +631,7 @@ Estrutura:
    - Situação do aceite.
    - Disciplinas aceitas (badges com código).
    - Pendências (badge “Nova disciplina” quando houver).
-   - Ações: reenviar, copiar link, reabrir (Admin), cancelar (Admin).
+   - Ações agrupadas em menu dropdown: abrir aceite, copiar link, reenviar e-mail, reabrir (Admin, em modal) e cancelar (Admin, em modal).
 6. Bloco “Pendências para convite”:
    - Inscrições com disciplinas aprovadas pela Secretaria aguardando resolução do professor.
    - Explica por que ainda não foram notificadas.

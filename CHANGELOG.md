@@ -68,6 +68,10 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Corrigido
 
+*   **Perfil do candidato no detalhe da inscrição:**
+    *   A página de detalhe exibe todos os estados de perfil (`Aluno USP regular`, `Ex-aluno USP regular` e `Público externo`), inclusive no campo de tipo de cadastro da etapa 2.
+    *   Inscrições antigas com o antigo campo booleano `aluno_usp` continuam sendo classificadas corretamente pelo perfil efetivo.
+
 *   **Links assinados atrás de proxy HTTPS em produção:**
     *   O Nginx do container de produção agora informa `HTTPS on` ao PHP-FPM, garantindo que o Laravel valide URLs assinadas como HTTPS mesmo quando o tráfego interno chega via HTTP após o término do TLS nos proxies reversos.
     *   Corrige os links de aceite, pagamento e isenção que exibiam “Prazo encerrado” ou assinatura inválida em produção.

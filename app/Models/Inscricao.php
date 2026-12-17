@@ -1016,8 +1016,12 @@ class Inscricao extends Model
         }
 
         $dados = is_array($this->dados_etapa_2) ? $this->dados_etapa_2 : [];
+        $formadoGraduacaoUsp = $dados['formado_graduacao_usp'] ?? null;
 
-        if (($dados['formado_graduacao_usp'] ?? null) === 'sim') {
+        if (
+            in_array($formadoGraduacaoUsp, ['sim', true, 1, '1'], true)
+            || (is_string($formadoGraduacaoUsp) && strtolower(trim($formadoGraduacaoUsp)) === 'sim')
+        ) {
             return PerfilCandidato::ExAlunoUspRegular;
         }
 

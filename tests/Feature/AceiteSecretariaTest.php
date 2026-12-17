@@ -273,7 +273,7 @@ class AceiteSecretariaTest extends TestCase
         $inscricao = $this->criarInscricaoAprovada($periodo);
 
         $aceite = app(AceiteInscricaoService::class)->criarConvite($inscricao, false);
-        $aceite = app(AceiteInscricaoService::class)->responder($aceite, ['obrigatoria']);
+        $aceite = app(AceiteInscricaoService::class)->responder($aceite, ['obrigatoria', 'opcional_1']);
 
         $response = $this->actingAs($secretario)
             ->get(route('secretaria.aceites.relatorio', ['periodo_id' => $periodo->id]));
@@ -293,14 +293,53 @@ class AceiteSecretariaTest extends TestCase
 
             $this->assertSame('Aceites', $sheet->getTitle());
             $this->assertSame('ID inscrição', $sheet->getCell('A1')->getValue());
+            $this->assertSame('Disciplinas aceitas', $sheet->getCell('M1')->getValue());
+            $this->assertSame('Última resposta', $sheet->getCell('N1')->getValue());
+            $this->assertSame('Status do aceite', $sheet->getCell('O1')->getValue());
             $this->assertSame('2027/1 — Verão', $sheet->getCell('B2')->getValue());
             $this->assertSame($inscricao->nome_completo, $sheet->getCell('C2')->getValue());
-            $this->assertStringContainsString(
-                $inscricao->disciplinaObrigatoria->codigo_completo,
-                (string) $sheet->getCell('M2')->getValue()
-            );
+            $this->assertSame(2, $sheet->getHighestDataRow());
+
+            $resumo = (string) $sheet->getCell('M2')->getValue();
+            $this->assertStringContainsString($inscricao->disciplinaObrigatoria->codigo_completo, $resumo);
+            $this->assertStringContainsString('Obrigatória', $resumo);
+            $this->assertStringContainsString($inscricao->disciplinaOpcional1->codigo_completo, $resumo);
+            $this->assertStringContainsString('Opcional 1', $resumo);
 
             $this->assertSame('Situação geral', $spreadsheet->getSheet(1)->getTitle());
+        } finally {
+            @unlink($tempPath);
+        }
+    }
+
+    #[Test]
+    public function relatorio_inclui_inscricao_sem_disciplinas_aceitas_como_linha_unica(): void
+    {
+        $secretario = User::factory()->create();
+        $secretario->assignRole('Secretario');
+
+        $periodo = Periodo::factory()->create();
+        $inscricao = $this->criarInscricaoAprovada($periodo);
+
+        $aceite = app(AceiteInscricaoService::class)->criarConvite($inscricao, false);
+        app(AceiteInscricaoService::class)->responder($aceite, []);
+
+        $response = $this->actingAs($secretario)
+            ->get(route('secretaria.aceites.relatorio', ['periodo_id' => $periodo->id]));
+
+        $response->assertOk();
+
+        $tempPath = tempnam(sys_get_temp_dir(), 'aceites_').'.xlsx';
+        file_put_contents($tempPath, $response->streamedContent());
+
+        try {
+            $spreadsheet = IOFactory::load($tempPath);
+            $sheet = $spreadsheet->getSheet(0);
+
+            $this->assertSame('Aceites', $sheet->getTitle());
+            $this->assertSame(2, $sheet->getHighestDataRow());
+            $this->assertSame($inscricao->id, $sheet->getCell('A2')->getValue());
+            $this->assertSame('', (string) $sheet->getCell('M2')->getValue());
         } finally {
             @unlink($tempPath);
         }

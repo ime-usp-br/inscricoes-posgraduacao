@@ -215,10 +215,7 @@ class SecretariaAceiteController extends Controller
             'Telefone',
             'Unidade USP',
             'Tipo de cadastro',
-            'Disciplina aceita',
-            'Slot',
-            'Departamento',
-            'Professor',
+            'Disciplinas aceitas',
             'Última resposta',
             'Status do aceite',
         ];
@@ -297,33 +294,34 @@ class SecretariaAceiteController extends Controller
                 }
             }
 
-            foreach ($aceitas as $aceita) {
-                $item = $aceita['item'];
-                $disciplina = $item['disciplina'];
-
-                $sheetAceites->fromArray([
-                    $inscricao->id,
-                    $periodoLabel,
-                    $inscricao->nome_completo ?? '',
-                    $inscricao->email ?? '',
-                    $inscricao->aluno_usp ? 'Sim' : 'Não',
-                    $inscricao->numero_usp ?? '',
-                    $getDados('cpf'),
-                    $getDados('rg_rne_rnm'),
-                    $getDados('passaporte'),
-                    $getDados('telefone'),
-                    $getDados('unidade'),
-                    $getDados('tipo'),
-                    $disciplina->codigo_completo.' '.$disciplina->nome,
+            $disciplinasAceitasTexto = collect($aceitas)
+                ->map(fn (array $aceita): string => sprintf(
+                    '%s %s (%s)',
+                    $aceita['item']['disciplina']->codigo_completo,
+                    $aceita['item']['disciplina']->nome,
                     $this->slotLabel($aceita['slot']),
-                    $disciplina->departamento,
-                    $disciplina->professor_nome ?? '',
-                    $aceite->respondido_em?->format('d/m/Y H:i') ?? '',
-                    $aceite->status->label(),
-                ], null, 'A'.$linhaAceites);
+                ))
+                ->implode('; ');
 
-                $linhaAceites++;
-            }
+            $sheetAceites->fromArray([
+                $inscricao->id,
+                $periodoLabel,
+                $inscricao->nome_completo ?? '',
+                $inscricao->email ?? '',
+                $inscricao->aluno_usp ? 'Sim' : 'Não',
+                $inscricao->numero_usp ?? '',
+                $getDados('cpf'),
+                $getDados('rg_rne_rnm'),
+                $getDados('passaporte'),
+                $getDados('telefone'),
+                $getDados('unidade'),
+                $getDados('tipo'),
+                $disciplinasAceitasTexto,
+                $aceite->respondido_em?->format('d/m/Y H:i') ?? '',
+                $aceite->status->label(),
+            ], null, 'A'.$linhaAceites);
+
+            $linhaAceites++;
 
             $aprovadas = collect($inscricao->disciplinasComResolucaoFinal())
                 ->filter(fn (array $item): bool => $item['resultado'] === 'aprovada')

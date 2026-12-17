@@ -68,6 +68,10 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Corrigido
 
+*   **Links assinados atrás de proxy HTTPS em produção:**
+    *   O Nginx do container de produção agora informa `HTTPS on` ao PHP-FPM, garantindo que o Laravel valide URLs assinadas como HTTPS mesmo quando o tráfego interno chega via HTTP após o término do TLS nos proxies reversos.
+    *   Corrige os links de aceite, pagamento e isenção que exibiam “Prazo encerrado” ou assinatura inválida em produção.
+
 *   **Empilhamento do diálogo dos modais (`x-modal`) com Tailwind v4:**
     *   O painel do modal agora é posicionado explicitamente (`relative z-10`) acima do backdrop.
     *   No Tailwind v4 o utilitário `transform` é inócuo sem variáveis de transformação, então ao término da transição de entrada o painel perdia o contexto de empilhamento e ficava atrás do backdrop (o fundo escurecido parecia se aplicar ao próprio diálogo).

@@ -76,7 +76,7 @@
 
                         @include('periodo._datas-etapas', ['periodo' => $periodo])
 
-                        <div class="flex items-center gap-3">
+                        <div class="mt-6 flex items-center gap-3">
                             <x-primary-button>
                                 Salvar alterações
                             </x-primary-button>

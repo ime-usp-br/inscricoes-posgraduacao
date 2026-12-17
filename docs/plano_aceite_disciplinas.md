@@ -58,7 +58,7 @@ A feature deve substituir o formulário Google por um fluxo dentro do sistema, m
 | :--- | :--- |
 | Janela de aceite | **Data de início e data final definidas no período**, com fim do dia no fuso `America/Sao_Paulo`, independente da data de envio do e-mail. |
 | Notificação inicial | Enviada a partir da data de início do período de aceite; se a inscrição ficar elegível antes, o convite aguarda o início da janela. |
-| Reabertura | Atualização da data final do período com reabertura em lote dos aceites expirados, além da reabertura individual de um aceite. A data final pode ser alterada diretamente na tela de aceites. |
+| Reabertura | Atualização da data final do período com reabertura em lote dos aceites expirados, além da reabertura individual de um aceite. A data final pode ser alterada diretamente na tela de aceites, por meio de um modal com confirmação explícita. |
 | Limite de aceites | No máximo **2 disciplinas aceitas** por candidato. O limite é validado no servidor e também no formulário. |
 | Checkboxes iniciais | **Nenhuma disciplina vem marcada por padrão**. O candidato marca individualmente as que deseja, até o limite de 2. |
 | Recusar todas | É permitido desmarcar todas as disciplinas. **Não haverá botão único de “recusar todas”.** |

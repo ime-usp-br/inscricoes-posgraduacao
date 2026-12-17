@@ -111,7 +111,11 @@ class AceitePeriodoAceiteTest extends TestCase
             ->assertOk()
             ->assertSee('Período de aceite')
             ->assertSee('10/01/2027 23:59')
-            ->assertSee('Salvar data final e reabrir em lote');
+            ->assertSee('Alterar data final')
+            ->assertSee('Salvar data final e reabrir em lote')
+            ->assertSee("open-modal', 'reabrir-aceite-lote'", false)
+            ->assertSee('name="novo_prazo"', false)
+            ->assertDontSee("onsubmit=\"return confirm('Atualizar a data final", false);
     }
 
     #[Test]

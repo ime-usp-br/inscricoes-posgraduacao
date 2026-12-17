@@ -48,7 +48,7 @@ class InscricaoShowLayoutTest extends TestCase
             ->assertSee('Etapa 2 — Dados complementares')
             ->assertSee('Dados acadêmicos')
             ->assertSee('Exibir dados pessoais, contato e endereço')
-            ->assertSee('Não aluno USP')
+            ->assertSee('Público externo')
             ->assertSee('12345678901')
             ->assertSee('Campo extra')
             ->assertSee('Valor extra preservado');
@@ -71,6 +71,82 @@ class InscricaoShowLayoutTest extends TestCase
         $gradeAcademica = $xpath->query('//section[@aria-labelledby="dados-academicos-candidato"]/dl')->item(0);
         $this->assertInstanceOf(\DOMElement::class, $gradeAcademica);
         $this->assertStringContainsString('md:grid-cols-2', $gradeAcademica->getAttribute('class'));
+    }
+
+    #[Test]
+    public function show_exibe_todos_os_perfis_de_candidato(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('Admin');
+
+        $casos = [
+            [$this->criarInscricaoComPerfil('alunoUspRegular'), 'Aluno USP regular'],
+            [$this->criarInscricaoComPerfil('exAlunoUspRegular'), 'Ex-aluno USP regular'],
+            [$this->criarInscricaoComPerfil('publicoExterno'), 'Público externo'],
+        ];
+
+        foreach ($casos as [$inscricao, $rotulo]) {
+            $this->actingAs($admin)
+                ->get(route('inscricoes.show', $inscricao))
+                ->assertOk()
+                ->assertSee($rotulo);
+        }
+    }
+
+    #[Test]
+    public function show_mantem_compatibilidade_com_aluno_usp_booleano_em_inscricoes_antigas(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('Admin');
+
+        $alunoLegado = Inscricao::factory()->concluida()->create([
+            'perfil' => null,
+            'aluno_usp' => true,
+            'dados_etapa_2' => ['tipo' => 'usp'],
+        ]);
+        $exAlunoLegado = Inscricao::factory()->concluida()->create([
+            'perfil' => null,
+            'aluno_usp' => false,
+            'dados_etapa_2' => [
+                'tipo' => 'nao_usp',
+                'formado_graduacao_usp' => 'sim',
+            ],
+        ]);
+        $externoLegado = Inscricao::factory()->concluida()->create([
+            'perfil' => null,
+            'aluno_usp' => false,
+            'dados_etapa_2' => [
+                'tipo' => 'nao_usp',
+                'formado_graduacao_usp' => 'nao',
+            ],
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('inscricoes.show', $alunoLegado))
+            ->assertOk()
+            ->assertSee('Aluno USP regular');
+
+        $this->actingAs($admin)
+            ->get(route('inscricoes.show', $exAlunoLegado))
+            ->assertOk()
+            ->assertSee('Ex-aluno USP regular')
+            ->assertDontSee('Não aluno USP');
+
+        $this->actingAs($admin)
+            ->get(route('inscricoes.show', $externoLegado))
+            ->assertOk()
+            ->assertSee('Público externo')
+            ->assertDontSee('Não aluno USP');
+    }
+
+    private function criarInscricaoComPerfil(string $estadoFactory): Inscricao
+    {
+        return Inscricao::factory()
+            ->{$estadoFactory}()
+            ->concluida()
+            ->create([
+                'dados_etapa_2' => ['tipo' => 'nao_usp', 'formado_graduacao_usp' => 'nao'],
+            ]);
     }
 
     #[Test]

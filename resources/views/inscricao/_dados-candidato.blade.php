@@ -85,13 +85,9 @@
         ->reject(fn (mixed $valor, string $chave): bool => str_starts_with($chave, 'pdf_'))
         ->except(array_merge($chavesPrincipais, $chavesComplementares));
 
-    $formatarValor = static function (string $chave, mixed $valor): string {
+    $formatarValor = static function (string $chave, mixed $valor) use ($inscricao): string {
         if ($chave === 'tipo') {
-            return match ($valor) {
-                'usp' => 'Aluno USP',
-                'nao_usp' => 'Não aluno USP',
-                default => is_scalar($valor) ? (string) $valor : '',
-            };
+            return $inscricao->perfilEfetivo()->label();
         }
 
         if (in_array($chave, ['pos_graduacao_externo', 'formado_graduacao_usp', 'curso_usp_anterior', 'estrangeiro'], true)) {
@@ -134,10 +130,6 @@
             <div class="rounded-lg bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
                 <dt class="font-medium text-gray-600 dark:text-gray-400">Perfil do candidato</dt>
                 <dd class="mt-1 font-medium">{{ $inscricao->perfilEfetivo()->label() }}</dd>
-            </div>
-            <div class="rounded-lg bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
-                <dt class="font-medium text-gray-600 dark:text-gray-400">Aluno USP</dt>
-                <dd class="mt-1 font-medium">{{ $inscricao->aluno_usp ? 'Sim' : 'Não' }}</dd>
             </div>
             @if ($inscricao->perfilEfetivo()->usaNumeroUsp() && $inscricao->numero_usp)
                 <div class="rounded-lg bg-gray-50 dark:bg-gray-900/40 px-4 py-3">

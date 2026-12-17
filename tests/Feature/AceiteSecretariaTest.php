@@ -45,7 +45,11 @@ class AceiteSecretariaTest extends TestCase
         $this->actingAs($secretario)
             ->get(route('secretaria'))
             ->assertOk()
-            ->assertSee('Aceites de disciplinas');
+            ->assertSee('Aceites de disciplinas')
+            ->assertSee('Gerar relatório')
+            ->assertSee(route('secretaria.aceites.relatorio'), false)
+            ->assertDontSee('Sincronizar notificações')
+            ->assertDontSee('sincronizar=1', false);
 
         $this->actingAs($secretario)
             ->get(route('secretaria.aceites.index'))

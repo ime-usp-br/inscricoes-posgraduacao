@@ -121,7 +121,7 @@ class SecretariaAceiteController extends Controller
     {
         $this->garantirFluxoHabilitado();
 
-        $request->validate([
+        $request->validateWithBag('reabrir-aceite-'.$aceite->id, [
             'novo_prazo' => ['required', 'date', 'after_or_equal:today'],
             'motivo' => ['nullable', 'string', 'max:2000'],
         ]);
@@ -141,7 +141,7 @@ class SecretariaAceiteController extends Controller
     {
         $this->garantirFluxoHabilitado();
 
-        $request->validate([
+        $request->validateWithBag('reabrir-aceite-lote', [
             'periodo_id' => ['required', 'integer', 'exists:periodos,id'],
             'novo_prazo' => ['required', 'date', 'after_or_equal:today'],
             'motivo' => ['nullable', 'string', 'max:2000'],
@@ -169,7 +169,7 @@ class SecretariaAceiteController extends Controller
     {
         $this->garantirFluxoHabilitado();
 
-        $request->validate([
+        $request->validateWithBag('cancelar-aceite-'.$aceite->id, [
             'motivo' => ['nullable', 'string', 'max:2000'],
         ]);
 
@@ -315,7 +315,7 @@ class SecretariaAceiteController extends Controller
                 $getDados('passaporte'),
                 $getDados('telefone'),
                 $getDados('unidade'),
-                $getDados('tipo'),
+                $inscricao->perfilEfetivo()->label(),
                 $disciplinasAceitasTexto,
                 $aceite->respondido_em?->format('d/m/Y H:i') ?? '',
                 $aceite->status->label(),

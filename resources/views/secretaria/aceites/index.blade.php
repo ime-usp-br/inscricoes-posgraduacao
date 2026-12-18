@@ -103,6 +103,9 @@
                     </div>
 
                     @if (! $todosPeriodos && $periodoSelecionado)
+                        @php
+                            $errosLote = $errors->getBag('reabrir-aceite-lote');
+                        @endphp
                         <div id="periodo-aceite" class="scroll-mt-24 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
                             <div class="flex flex-wrap items-start justify-between gap-3">
                                 <div class="text-sm text-gray-600 dark:text-gray-400">
@@ -125,11 +128,18 @@
                             </div>
                         </div>
 
-                        <x-modal name="reabrir-aceite-lote" maxWidth="lg"
-                                 :show="! $todosPeriodos && $periodoSelecionado !== null && $errors->has('novo_prazo')">
+                        <x-modal name="reabrir-aceite-lote" maxWidth="lg" :show="$errosLote->any()">
                             <form method="POST" action="{{ route('secretaria.aceites.reabrir-lote') }}" class="p-6 space-y-4">
                                 @csrf
                                 <input type="hidden" name="periodo_id" value="{{ $periodoSelecionado->id }}">
+
+                                @if ($errosLote->any())
+                                    <div class="rounded-md bg-red-50 dark:bg-red-900/30 p-4 text-sm text-red-800 dark:text-red-200 space-y-1">
+                                        @foreach ($errosLote->all() as $erro)
+                                            <p>{{ $erro }}</p>
+                                        @endforeach
+                                    </div>
+                                @endif
 
                                 <div>
                                     <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">
@@ -147,7 +157,7 @@
                                            name="novo_prazo"
                                            required
                                            min="{{ now()->toDateString() }}"
-                                           value="{{ old('novo_prazo', $periodoSelecionado->data_fim_aceite?->format('Y-m-d')) }}"
+                                           value="{{ $errosLote->any() ? old('novo_prazo', $periodoSelecionado->data_fim_aceite?->format('Y-m-d')) : $periodoSelecionado->data_fim_aceite?->format('Y-m-d') }}"
                                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
                                 </div>
 
@@ -157,7 +167,7 @@
                                            type="text"
                                            name="motivo"
                                            maxlength="2000"
-                                           value="{{ old('motivo') }}"
+                                           value="{{ $errosLote->any() ? old('motivo') : '' }}"
                                            placeholder="Ex.: prorrogação do prazo"
                                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
                                 </div>
@@ -330,8 +340,12 @@
                                             @if ($aceite)
                                                 @php
                                                     $menuItemClass = 'block w-full px-4 py-2 text-start text-sm leading-5 text-gray-700 transition hover:bg-gray-100 focus:bg-gray-100 focus:outline-none dark:text-gray-300 dark:hover:bg-gray-800 dark:focus:bg-gray-800';
+                                                    $temAcoesMenu = $urlAceite !== null
+                                                        || $aceite->status === \App\Enums\AceiteInscricaoStatus::Pendente
+                                                        || auth()->user()?->isAdmin();
                                                 @endphp
 
+                                                @if ($temAcoesMenu)
                                                 <x-table-actions-menu>
                                                     @if ($urlAceite)
                                                         <a href="{{ $urlAceite }}" target="_blank" rel="noopener"
@@ -388,6 +402,9 @@
                                                         </button>
                                                     @endif
                                                 </x-table-actions-menu>
+                                                @else
+                                                    <span class="text-gray-400 dark:text-gray-500">—</span>
+                                                @endif
                                             @else
                                                 <span class="text-gray-400 dark:text-gray-500">—</span>
                                             @endif
@@ -410,9 +427,20 @@
                                 $aceiteModal = $inscricao->aceiteInscricao;
                             @endphp
                             @if ($aceiteModal)
-                                <x-modal name="reabrir-aceite-{{ $aceiteModal->id }}" maxWidth="lg">
+                                @php
+                                    $errosReabrirItem = $errors->getBag('reabrir-aceite-'.$aceiteModal->id);
+                                    $errosCancelarItem = $errors->getBag('cancelar-aceite-'.$aceiteModal->id);
+                                @endphp
+                                <x-modal name="reabrir-aceite-{{ $aceiteModal->id }}" maxWidth="lg" :show="$errosReabrirItem->any()">
                                     <form method="POST" action="{{ route('secretaria.aceites.reabrir', $aceiteModal) }}" class="p-6 space-y-4">
                                         @csrf
+                                        @if ($errosReabrirItem->any())
+                                            <div class="rounded-md bg-red-50 dark:bg-red-900/30 p-4 text-sm text-red-800 dark:text-red-200 space-y-1">
+                                                @foreach ($errosReabrirItem->all() as $erro)
+                                                    <p>{{ $erro }}</p>
+                                                @endforeach
+                                            </div>
+                                        @endif
                                         <div>
                                             <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">
                                                 Reabrir aceite de {{ $inscricao->nome_completo }}
@@ -429,6 +457,7 @@
                                                    name="novo_prazo"
                                                    required
                                                    min="{{ now()->toDateString() }}"
+                                                   value="{{ $errosReabrirItem->any() ? old('novo_prazo') : '' }}"
                                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
                                         </div>
 
@@ -438,6 +467,7 @@
                                                    type="text"
                                                    name="motivo"
                                                    maxlength="2000"
+                                                   value="{{ $errosReabrirItem->any() ? old('motivo') : '' }}"
                                                    placeholder="Ex.: prorrogação solicitada pelo candidato"
                                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
                                         </div>
@@ -455,9 +485,16 @@
                                     </form>
                                 </x-modal>
 
-                                <x-modal name="cancelar-aceite-{{ $aceiteModal->id }}" maxWidth="lg">
+                                <x-modal name="cancelar-aceite-{{ $aceiteModal->id }}" maxWidth="lg" :show="$errosCancelarItem->any()">
                                     <form method="POST" action="{{ route('secretaria.aceites.cancelar', $aceiteModal) }}" class="p-6 space-y-4">
                                         @csrf
+                                        @if ($errosCancelarItem->any())
+                                            <div class="rounded-md bg-red-50 dark:bg-red-900/30 p-4 text-sm text-red-800 dark:text-red-200 space-y-1">
+                                                @foreach ($errosCancelarItem->all() as $erro)
+                                                    <p>{{ $erro }}</p>
+                                                @endforeach
+                                            </div>
+                                        @endif
                                         <div>
                                             <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">
                                                 Cancelar convite de {{ $inscricao->nome_completo }}
@@ -473,6 +510,7 @@
                                                    type="text"
                                                    name="motivo"
                                                    maxlength="2000"
+                                                   value="{{ $errosCancelarItem->any() ? old('motivo') : '' }}"
                                                    placeholder="Ex.: convite emitido indevidamente"
                                                    class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
                                         </div>

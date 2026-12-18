@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\AceiteInscricaoStatus;
 use App\Enums\AprovacaoProfessorDisciplina;
 use App\Enums\AprovacaoSecretariaDisciplina;
 use App\Models\AceiteInscricao;
@@ -175,6 +176,62 @@ class AceiteSecretariaTest extends TestCase
     }
 
     #[Test]
+    public function detalhe_reabre_modal_individual_com_valores_preservados_em_erro_de_validacao(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('Admin');
+
+        $periodo = Periodo::factory()->create();
+        $inscricao = $this->criarInscricaoAprovada($periodo);
+        $aceite = app(AceiteInscricaoService::class)->criarConvite($inscricao, false);
+
+        $this->actingAs($admin)
+            ->from(route('inscricoes.show', $inscricao))
+            ->post(route('secretaria.aceites.reabrir', $aceite), [
+                'novo_prazo' => '2020-01-01',
+                'motivo' => 'Motivo detalhe',
+            ])
+            ->assertRedirect(route('inscricoes.show', $inscricao))
+            ->assertSessionHasErrors('novo_prazo', null, 'reabrir-aceite-'.$aceite->id);
+
+        $response = $this->actingAs($admin)->get(route('inscricoes.show', $inscricao));
+
+        $response->assertOk();
+        $response->assertSeeInOrder([
+            "x-on:open-modal.window=\"\$event.detail == 'reabrir-aceite-{$aceite->id}' ? show = true : null\"",
+            'style="display: block;"',
+        ], false);
+        $response->assertSee('value="2020-01-01"', false);
+        $response->assertSee('value="Motivo detalhe"', false);
+    }
+
+    #[Test]
+    public function menu_de_acoes_nao_e_exibido_quando_nao_ha_acoes_disponiveis(): void
+    {
+        $secretario = User::factory()->create();
+        $secretario->assignRole('Secretario');
+
+        $periodo = Periodo::factory()->create();
+        $inscricao = $this->criarInscricaoAprovada($periodo);
+        AceiteInscricao::factory()->paraInscricao($inscricao)->create([
+            'status' => AceiteInscricaoStatus::Cancelado,
+            'prazo_aceite_em' => null,
+        ]);
+
+        $this->actingAs($secretario)
+            ->get(route('secretaria.aceites.index', ['periodo_id' => $periodo->id]))
+            ->assertOk()
+            ->assertDontSee('aria-haspopup="menu"', false)
+            ->assertDontSee('Abrir aceite');
+
+        $this->actingAs($secretario)
+            ->get(route('inscricoes.show', $inscricao))
+            ->assertOk()
+            ->assertDontSee('Ações')
+            ->assertDontSee('Abrir aceite');
+    }
+
+    #[Test]
     public function professor_nao_acessa_tela_de_aceites(): void
     {
         $professor = User::factory()->create();
@@ -302,6 +359,7 @@ class AceiteSecretariaTest extends TestCase
             $this->assertSame('Status do aceite', $sheet->getCell('O1')->getValue());
             $this->assertSame('2027/1 — Verão', $sheet->getCell('B2')->getValue());
             $this->assertSame($inscricao->nome_completo, $sheet->getCell('C2')->getValue());
+            $this->assertSame('Público externo', $sheet->getCell('L2')->getValue());
             $this->assertSame(2, $sheet->getHighestDataRow());
 
             $resumo = (string) $sheet->getCell('M2')->getValue();

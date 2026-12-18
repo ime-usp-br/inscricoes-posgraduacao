@@ -271,6 +271,106 @@ class AceitePeriodoAceiteTest extends TestCase
     }
 
     #[Test]
+    public function erro_de_validacao_em_lote_preserva_valores_e_reabre_modal_de_lote(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 15, 10, 0, 0, Periodo::BRASILIA_TIMEZONE));
+
+        $secretario = $this->usuarioComRole('Secretario');
+        $periodo = Periodo::factory()->create([
+            'data_fim_aceite' => '2027-01-10',
+        ]);
+        $motivo = str_repeat('b', 2001);
+
+        $this->actingAs($secretario)
+            ->from(route('secretaria.aceites.index', ['periodo_id' => $periodo->id]))
+            ->post(route('secretaria.aceites.reabrir-lote'), [
+                'periodo_id' => $periodo->id,
+                'novo_prazo' => '2027-01-20',
+                'motivo' => $motivo,
+            ])
+            ->assertRedirect(route('secretaria.aceites.index', ['periodo_id' => $periodo->id]))
+            ->assertSessionHasErrors('motivo', null, 'reabrir-aceite-lote');
+
+        $response = $this->actingAs($secretario)
+            ->get(route('secretaria.aceites.index', ['periodo_id' => $periodo->id]));
+
+        $response->assertOk();
+        $response->assertSeeInOrder([
+            "x-on:open-modal.window=\"\$event.detail == 'reabrir-aceite-lote' ? show = true : null\"",
+            'style="display: block;"',
+        ], false);
+        $response->assertSee('value="2027-01-20"', false);
+        $response->assertSee('value="'.$motivo.'"', false);
+    }
+
+    #[Test]
+    public function erro_de_validacao_individual_nao_abre_modal_em_lote_e_preserva_valores(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 15, 10, 0, 0, Periodo::BRASILIA_TIMEZONE));
+
+        $admin = $this->usuarioComRole('Admin');
+        $periodo = Periodo::factory()->create();
+        $inscricao = $this->criarInscricaoAprovada($periodo);
+        $aceite = AceiteInscricao::factory()->paraInscricao($inscricao)->create();
+
+        $this->actingAs($admin)
+            ->from(route('secretaria.aceites.index', ['periodo_id' => $periodo->id]))
+            ->post(route('secretaria.aceites.reabrir', $aceite), [
+                'novo_prazo' => '2026-12-14',
+                'motivo' => 'Motivo preservado',
+            ])
+            ->assertRedirect(route('secretaria.aceites.index', ['periodo_id' => $periodo->id]))
+            ->assertSessionHasErrors('novo_prazo', null, 'reabrir-aceite-'.$aceite->id);
+
+        $response = $this->actingAs($admin)
+            ->get(route('secretaria.aceites.index', ['periodo_id' => $periodo->id]));
+
+        $response->assertOk();
+        $response->assertSeeInOrder([
+            "x-on:open-modal.window=\"\$event.detail == 'reabrir-aceite-lote' ? show = true : null\"",
+            'style="display: none;"',
+        ], false);
+        $response->assertSeeInOrder([
+            "x-on:open-modal.window=\"\$event.detail == 'reabrir-aceite-{$aceite->id}' ? show = true : null\"",
+            'style="display: block;"',
+        ], false);
+        $response->assertSee('value="2026-12-14"', false);
+        $response->assertSee('value="Motivo preservado"', false);
+    }
+
+    #[Test]
+    public function erro_de_validacao_ao_cancelar_preserva_motivo_e_reabre_modal_individual(): void
+    {
+        $admin = $this->usuarioComRole('Admin');
+        $periodo = Periodo::factory()->create();
+        $inscricao = $this->criarInscricaoAprovada($periodo);
+        $aceite = AceiteInscricao::factory()->paraInscricao($inscricao)->create();
+        $motivo = str_repeat('a', 2001);
+
+        $this->actingAs($admin)
+            ->from(route('secretaria.aceites.index', ['periodo_id' => $periodo->id]))
+            ->post(route('secretaria.aceites.cancelar', $aceite), [
+                'motivo' => $motivo,
+            ])
+            ->assertRedirect(route('secretaria.aceites.index', ['periodo_id' => $periodo->id]))
+            ->assertSessionHasErrors('motivo', null, 'cancelar-aceite-'.$aceite->id);
+
+        $response = $this->actingAs($admin)
+            ->get(route('secretaria.aceites.index', ['periodo_id' => $periodo->id]));
+
+        $response->assertOk();
+        $response->assertSeeInOrder([
+            "x-on:open-modal.window=\"\$event.detail == 'reabrir-aceite-lote' ? show = true : null\"",
+            'style="display: none;"',
+        ], false);
+        $response->assertSeeInOrder([
+            "x-on:open-modal.window=\"\$event.detail == 'cancelar-aceite-{$aceite->id}' ? show = true : null\"",
+            'style="display: block;"',
+        ], false);
+        $response->assertSee('value="'.$motivo.'"', false);
+    }
+
+    #[Test]
     public function atualizar_periodo_sincroniza_o_prazo_dos_aceites_existentes(): void
     {
         Carbon::setTestNow(Carbon::create(2026, 12, 15, 10, 0, 0, Periodo::BRASILIA_TIMEZONE));

@@ -8,6 +8,21 @@
         open: false,
         top: 0,
         left: 0,
+        menuId: $id('actions-menu'),
+        positionMenu() {
+            const trigger = this.$refs.trigger.getBoundingClientRect();
+            const menu = document.getElementById(this.menuId);
+            const menuWidth = menu?.offsetWidth || 208;
+            const menuHeight = menu?.offsetHeight || 0;
+            const topAbove = trigger.top - menuHeight - 6;
+            const topBelow = trigger.bottom + 6;
+            const spaceBelow = window.innerHeight - trigger.bottom;
+
+            this.left = Math.max(8, Math.min(trigger.right - menuWidth, window.innerWidth - menuWidth - 8));
+            this.top = menuHeight > 0 && spaceBelow < menuHeight + 8 && topAbove >= 8
+                ? topAbove
+                : Math.min(topBelow, Math.max(8, window.innerHeight - menuHeight - 8));
+        },
         toggle() {
             if (this.open) {
                 this.open = false;
@@ -15,24 +30,33 @@
             }
 
             const trigger = this.$refs.trigger.getBoundingClientRect();
-            const menuWidth = 208;
-
             this.top = trigger.bottom + 6;
-            this.left = Math.max(8, Math.min(trigger.right - menuWidth, window.innerWidth - menuWidth - 8));
+            this.left = Math.max(8, Math.min(trigger.right - 208, window.innerWidth - 208 - 8));
             this.open = true;
+
+            window.setTimeout(() => {
+                this.positionMenu();
+                const firstItem = document.getElementById(this.menuId)?.querySelector('[role=menuitem]');
+                if (firstItem instanceof HTMLElement) {
+                    firstItem.focus();
+                }
+            }, 0);
         },
     }"
-    x-on:click.window="open = false"
-    x-on:keydown.escape.window="open = false"
+    x-on:actions-menu-opened.window="if ($event.detail.source !== $refs.trigger) open = false"
+    x-on:click.window="if (!$event.target.closest('[data-actions-menu-root]')) open = false"
+    x-on:keydown.escape.window="open = false; $refs.trigger?.focus()"
     x-on:resize.window="open = false"
     x-on:scroll.window="open = false"
+    data-actions-menu-root
     class="inline-block text-left"
 >
     <button
         type="button"
         x-ref="trigger"
-        x-on:click.stop="toggle()"
+        x-on:click.stop="toggle(); if (open) $dispatch('actions-menu-opened', { source: $refs.trigger })"
         :aria-expanded="open ? 'true' : 'false'"
+        :aria-controls="menuId"
         aria-haspopup="menu"
         {{ $attributes->merge([
             'class' => 'inline-flex items-center gap-1 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700',
@@ -47,6 +71,7 @@
     <template x-teleport="body">
         <div
             x-show="open"
+            x-ref="menu"
             x-cloak
             x-transition:enter="transition ease-out duration-150"
             x-transition:enter-start="opacity-0 scale-95"
@@ -54,6 +79,7 @@
             x-transition:leave="transition ease-in duration-100"
             x-transition:leave-start="opacity-100 scale-100"
             x-transition:leave-end="opacity-0 scale-95"
+            :id="menuId"
             :style="`top: ${top}px; left: ${left}px;`"
             x-on:click.stop
             role="menu"

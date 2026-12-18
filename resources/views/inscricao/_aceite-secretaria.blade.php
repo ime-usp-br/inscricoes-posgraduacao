@@ -7,6 +7,11 @@
         ? \Illuminate\Support\Facades\URL::temporarySignedRoute('inscricao.aceite.show', $aceite->prazo_aceite_em, ['inscricao' => $inscricao->id])
         : null;
     $menuItemClass = 'block w-full px-4 py-2 text-start text-sm leading-5 text-gray-700 transition hover:bg-gray-100 focus:bg-gray-100 focus:outline-none dark:text-gray-300 dark:hover:bg-gray-800 dark:focus:bg-gray-800';
+    $temAcoesMenu = $aceite !== null && (
+        $urlAceite !== null
+        || $aceite->status === \App\Enums\AceiteInscricaoStatus::Pendente
+        || auth()->user()?->isAdmin()
+    );
 @endphp
 
 @if (config('aceite.habilitado'))
@@ -20,7 +25,7 @@
                     </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-3">
-                    @if ($aceite)
+                    @if ($aceite && $temAcoesMenu)
                         <x-table-actions-menu>
                             @if ($urlAceite)
                                 <a href="{{ $urlAceite }}" target="_blank" rel="noopener"
@@ -181,9 +186,20 @@
         </div>
     </div>
     @if ($aceite && auth()->user()?->isAdmin())
-        <x-modal name="reabrir-aceite-{{ $aceite->id }}" maxWidth="lg">
+        @php
+            $errosReabrirItem = $errors->getBag('reabrir-aceite-'.$aceite->id);
+            $errosCancelarItem = $errors->getBag('cancelar-aceite-'.$aceite->id);
+        @endphp
+        <x-modal name="reabrir-aceite-{{ $aceite->id }}" maxWidth="lg" :show="$errosReabrirItem->any()">
             <form method="POST" action="{{ route('secretaria.aceites.reabrir', $aceite) }}" class="p-6 space-y-4">
                 @csrf
+                @if ($errosReabrirItem->any())
+                    <div class="rounded-md bg-red-50 dark:bg-red-900/30 p-4 text-sm text-red-800 dark:text-red-200 space-y-1">
+                        @foreach ($errosReabrirItem->all() as $erro)
+                            <p>{{ $erro }}</p>
+                        @endforeach
+                    </div>
+                @endif
                 <div>
                     <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">
                         Reabrir aceite de {{ $inscricao->nome_completo }}
@@ -200,6 +216,7 @@
                            name="novo_prazo"
                            required
                            min="{{ now()->toDateString() }}"
+                           value="{{ $errosReabrirItem->any() ? old('novo_prazo') : '' }}"
                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
                 </div>
 
@@ -209,6 +226,7 @@
                            type="text"
                            name="motivo"
                            maxlength="2000"
+                           value="{{ $errosReabrirItem->any() ? old('motivo') : '' }}"
                            placeholder="Ex.: prorrogação solicitada pelo candidato"
                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
                 </div>
@@ -226,9 +244,16 @@
             </form>
         </x-modal>
 
-        <x-modal name="cancelar-aceite-{{ $aceite->id }}" maxWidth="lg">
+        <x-modal name="cancelar-aceite-{{ $aceite->id }}" maxWidth="lg" :show="$errosCancelarItem->any()">
             <form method="POST" action="{{ route('secretaria.aceites.cancelar', $aceite) }}" class="p-6 space-y-4">
                 @csrf
+                @if ($errosCancelarItem->any())
+                    <div class="rounded-md bg-red-50 dark:bg-red-900/30 p-4 text-sm text-red-800 dark:text-red-200 space-y-1">
+                        @foreach ($errosCancelarItem->all() as $erro)
+                            <p>{{ $erro }}</p>
+                        @endforeach
+                    </div>
+                @endif
                 <div>
                     <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-100">
                         Cancelar convite de {{ $inscricao->nome_completo }}
@@ -244,6 +269,7 @@
                            type="text"
                            name="motivo"
                            maxlength="2000"
+                           value="{{ $errosCancelarItem->any() ? old('motivo') : '' }}"
                            placeholder="Ex.: convite emitido indevidamente"
                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100">
                 </div>

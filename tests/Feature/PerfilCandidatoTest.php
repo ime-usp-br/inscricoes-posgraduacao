@@ -60,4 +60,38 @@ class PerfilCandidatoTest extends TestCase
         $this->assertFalse($exAlunoLegado->isCandidatoSujeitoAPagamento());
         $this->assertTrue($externoLegado->isCandidatoSujeitoAPagamento());
     }
+
+    #[Test]
+    public function registros_antigos_normalizam_variacoes_de_formado_graduacao_usp(): void
+    {
+        $periodo = Periodo::factory()->create();
+
+        $negativos = [false, 0, '0', 'NAO', 'nao '];
+
+        foreach ($negativos as $valor) {
+            $inscricao = Inscricao::factory()->create([
+                'periodo_id' => $periodo->id,
+                'perfil' => null,
+                'aluno_usp' => false,
+                'dados_etapa_2' => ['formado_graduacao_usp' => $valor],
+            ]);
+
+            $this->assertSame(PerfilCandidato::PublicoExterno, $inscricao->perfilEfetivo());
+            $this->assertTrue($inscricao->isCandidatoSujeitoAPagamento());
+        }
+
+        $positivos = [true, 1, '1', 'SIM', ' sim '];
+
+        foreach ($positivos as $valor) {
+            $inscricao = Inscricao::factory()->create([
+                'periodo_id' => $periodo->id,
+                'perfil' => null,
+                'aluno_usp' => false,
+                'dados_etapa_2' => ['formado_graduacao_usp' => $valor],
+            ]);
+
+            $this->assertSame(PerfilCandidato::ExAlunoUspRegular, $inscricao->perfilEfetivo());
+            $this->assertFalse($inscricao->isCandidatoSujeitoAPagamento());
+        }
+    }
 }

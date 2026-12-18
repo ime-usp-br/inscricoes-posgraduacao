@@ -1016,12 +1016,8 @@ class Inscricao extends Model
         }
 
         $dados = is_array($this->dados_etapa_2) ? $this->dados_etapa_2 : [];
-        $formadoGraduacaoUsp = $dados['formado_graduacao_usp'] ?? null;
 
-        if (
-            in_array($formadoGraduacaoUsp, ['sim', true, 1, '1'], true)
-            || (is_string($formadoGraduacaoUsp) && strtolower(trim($formadoGraduacaoUsp)) === 'sim')
-        ) {
+        if ($this->formadoGraduacaoUspLegado($dados) === true) {
             return PerfilCandidato::ExAlunoUspRegular;
         }
 
@@ -1040,7 +1036,37 @@ class Inscricao extends Model
 
         $dados = is_array($this->dados_etapa_2) ? $this->dados_etapa_2 : [];
 
-        return ($dados['formado_graduacao_usp'] ?? null) === 'nao';
+        return $this->formadoGraduacaoUspLegado($dados) === false;
+    }
+
+    /**
+     * @param  array<mixed, mixed>  $dados
+     */
+    private function formadoGraduacaoUspLegado(array $dados): ?bool
+    {
+        $valor = $dados['formado_graduacao_usp'] ?? null;
+
+        if (is_bool($valor)) {
+            return $valor;
+        }
+
+        if ($valor === 1 || $valor === '1') {
+            return true;
+        }
+
+        if ($valor === 0 || $valor === '0') {
+            return false;
+        }
+
+        if (! is_string($valor)) {
+            return null;
+        }
+
+        return match (strtolower(trim($valor))) {
+            'sim' => true,
+            'nao' => false,
+            default => null,
+        };
     }
 
     public static function departamentoRequerPagamento(?DisciplinaOfertada $disciplina): bool

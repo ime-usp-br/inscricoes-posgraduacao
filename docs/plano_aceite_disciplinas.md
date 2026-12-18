@@ -747,7 +747,7 @@ Criar um novo export em `SecretariaAceiteController::relatorio()`, usando `PhpSp
 - Passaporte.
 - Telefone.
 - Unidade USP.
-- Tipo de cadastro.
+- Tipo de cadastro (rótulo do perfil efetivo).
 - Disciplinas aceitas (resumo com código + nome e slot, separadas por `; `).
 - Data/hora da última resposta.
 - Status do aceite.

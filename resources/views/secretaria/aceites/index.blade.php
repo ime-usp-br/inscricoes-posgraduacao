@@ -8,7 +8,7 @@
                 <form method="GET" action="{{ route('secretaria.aceites.relatorio') }}">
                     <input type="hidden" name="periodo_id" value="{{ $todosPeriodos ? '' : $periodoId }}">
                     <button type="submit"
-                            class="inline-flex items-center rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-2 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700">
+                            class="inline-flex items-center rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-2 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 hover:cursor-pointer">
                         Exportar XLSX
                     </button>
                 </form>
@@ -140,7 +140,7 @@
                                     <button type="button"
                                             x-data
                                             x-on:click="$dispatch('open-modal', 'reabrir-aceite-lote')"
-                                            class="inline-flex items-center rounded-md bg-amber-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-amber-500">
+                                            class="inline-flex items-center rounded-md bg-amber-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-amber-500 hover:cursor-pointer">
                                         Alterar data final
                                     </button>
                                 </div>
@@ -172,7 +172,7 @@
                                         @csrf
                                         <input type="hidden" name="periodo_id" value="{{ $periodoId }}">
                                         <button type="submit"
-                                                class="inline-flex items-center rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-2 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700">
+                                                class="inline-flex items-center rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-2 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 hover:cursor-pointer">
                                             Reenviar convites pendentes
                                         </button>
                                     </form>

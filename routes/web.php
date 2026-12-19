@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\DisciplinaOfertadaController;
 use App\Http\Controllers\InscricaoAceiteController;
+use App\Http\Controllers\InscricaoAcompanhamentoController;
 use App\Http\Controllers\InscricaoAdminController;
 use App\Http\Controllers\InscricaoController;
 use App\Http\Controllers\InscricaoPagamentoController;
@@ -19,6 +20,12 @@ Route::post('/inscricao/etapa-1', [InscricaoController::class, 'storeEtapa1'])->
 Route::post('/inscricao/etapa-2', [InscricaoController::class, 'storeEtapa2'])->name('inscricao.etapa2');
 Route::post('/inscricao/etapa-3', [InscricaoController::class, 'storeEtapa3'])->name('inscricao.etapa3');
 Route::post('/inscricao/reiniciar', [InscricaoController::class, 'reiniciar'])->name('inscricao.reiniciar');
+Route::get('/inscricao/{inscricao}/acompanhar', [InscricaoAcompanhamentoController::class, 'show'])
+    ->middleware('signed')
+    ->name('inscricao.acompanhar');
+Route::get('/inscricao/{inscricao}/retomar', [InscricaoAcompanhamentoController::class, 'retomar'])
+    ->middleware('signed')
+    ->name('inscricao.acompanhar.retomar');
 Route::get('/inscricao/pagamento', [InscricaoPagamentoController::class, 'show'])->name('inscricao.pagamento');
 Route::get('/inscricao/pagamento/assinada/{inscricao}', [InscricaoPagamentoController::class, 'showAssinada'])
     ->middleware('signed')

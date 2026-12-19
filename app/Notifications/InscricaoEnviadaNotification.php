@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Models\Inscricao;
 use App\Notifications\Concerns\WithEmailLogging;
+use App\Support\LinksInscricao;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -74,6 +75,8 @@ class InscricaoEnviadaNotification extends Notification implements ShouldQueue
         } else {
             $message->line('Não há pagamento pendente para sua inscrição. Ela seguirá para análise da Secretaria e dos professores.');
         }
+
+        $message->line('Acompanhe sua inscrição: '.LinksInscricao::acompanhamento($inscricao));
 
         return $message->line('Em caso de dúvidas, entre em contato com a secretaria.');
     }

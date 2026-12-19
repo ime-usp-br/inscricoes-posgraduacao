@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Models\Inscricao;
 use App\Notifications\Concerns\WithEmailLogging;
+use App\Support\LinksInscricao;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -51,7 +52,8 @@ class PagamentoConfirmadoNotification extends Notification implements ShouldQueu
             $message->line('Pagamento confirmado em '.$inscricao->pix_pago_em->format('d/m/Y H:i').'.');
         }
 
-        $message->line('As disciplinas com taxa de inscrição foram marcadas como pagas e sua inscrição seguirá para análise.');
+        $message->line('As disciplinas com taxa de inscrição foram marcadas como pagas e sua inscrição seguirá para análise.')
+            ->line('Acompanhe sua inscrição: '.LinksInscricao::acompanhamento($inscricao));
 
         return $message->line('Em caso de dúvidas, entre em contato com a secretaria.');
     }

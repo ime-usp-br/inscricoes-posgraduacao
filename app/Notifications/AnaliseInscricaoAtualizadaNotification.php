@@ -5,6 +5,7 @@ namespace App\Notifications;
 use App\Enums\InscricaoStatus;
 use App\Models\Inscricao;
 use App\Notifications\Concerns\WithEmailLogging;
+use App\Support\LinksInscricao;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -84,6 +85,8 @@ class AnaliseInscricaoAtualizadaNotification extends Notification implements Sho
         } elseif ($status === InscricaoStatus::ReprovadoProfessor) {
             $message->line('Sua inscrição foi reprovada pelo professor.');
         }
+
+        $message->line('Acompanhe sua inscrição: '.LinksInscricao::acompanhamento($inscricao));
 
         return $message->line('Em caso de dúvidas, entre em contato com a secretaria.');
     }

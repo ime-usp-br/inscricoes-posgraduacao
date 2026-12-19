@@ -72,11 +72,12 @@ class SecretariaAceiteController extends Controller
             'limparFiltros' => $limparFiltros,
             'resumo' => $this->calcularResumo($periodoId, $todosPeriodos),
             'resumoDisciplinas' => $this->calcularResumoDisciplinas($periodoId, $todosPeriodos),
-            'ultimaSincronizacao' => Cache::get($this->chaveSincronizacao($periodoId, $todosPeriodos)),
+            'resumoConvitesPendentes' => $this->calcularResumoConvitesPendentes($periodoId, $todosPeriodos),
+            'ultimaSincronizacao' => Cache::get(AceiteInscricaoService::chaveUltimaSincronizacao($periodoId, $todosPeriodos)),
         ]);
     }
 
-    public function sincronizar(Request $request, AceiteInscricaoService $service): RedirectResponse
+    public function reprocessar(Request $request, AceiteInscricaoService $service): RedirectResponse
     {
         $this->garantirFluxoHabilitado();
 
@@ -92,10 +93,11 @@ class SecretariaAceiteController extends Controller
             return back()->withErrors(['aceite' => $exception->getMessage()]);
         }
 
-        Cache::put(
-            $this->chaveSincronizacao($periodo->id, false),
-            ['em' => now(), 'por' => Auth::user()?->name],
-            now()->addYear()
+        AceiteInscricaoService::registrarUltimaSincronizacao(
+            $periodo,
+            'manual',
+            $resultado,
+            Auth::user()?->name,
         );
 
         return redirect()
@@ -135,6 +137,28 @@ class SecretariaAceiteController extends Controller
         );
 
         return back()->with('success', 'Aceite reaberto para nova resposta.');
+    }
+
+    public function reenviarEmLote(Request $request, AceiteInscricaoService $service): RedirectResponse
+    {
+        $this->garantirFluxoHabilitado();
+
+        $request->validate([
+            'periodo_id' => ['required', 'integer', 'exists:periodos,id'],
+        ]);
+
+        $periodo = Periodo::query()->findOrFail($request->integer('periodo_id'));
+        $resultado = $service->reenviarEmLote($periodo);
+
+        return redirect()
+            ->route('secretaria.aceites.index', ['periodo_id' => $periodo->id])
+            ->with('success', sprintf(
+                'Reenvio em lote concluído: %d convite(s) reenviado(s); %d ignorado(s); %d sem e-mail; %d falha(s).',
+                $resultado['reenviados'],
+                $resultado['ignorados'],
+                $resultado['sem_email'],
+                $resultado['falhas'],
+            ));
     }
 
     public function reabrirEmLote(Request $request, AceiteInscricaoService $service): RedirectResponse
@@ -517,6 +541,69 @@ class SecretariaAceiteController extends Controller
     }
 
     /**
+     * @return array{
+     *     pendentes: int,
+     *     em_cooldown: int,
+     *     disponiveis: int,
+     *     cooldown_horas: int,
+     *     proximo_reenvio_em: ?Carbon,
+     *     tempo_restante: ?string
+     * }
+     */
+    private function calcularResumoConvitesPendentes(int $periodoId, bool $todosPeriodos): array
+    {
+        $pendentesQuery = AceiteInscricao::query()
+            ->where('status', AceiteInscricaoStatus::Pendente->value)
+            ->when(! $todosPeriodos && $periodoId > 0, fn (Builder $q) => $q->where('periodo_id', $periodoId));
+
+        $pendentes = (clone $pendentesQuery)->count();
+        $cooldownConfig = config('aceite.reenvio_cooldown_horas', 24);
+        $cooldownHoras = is_numeric($cooldownConfig) ? max(0, (int) $cooldownConfig) : 24;
+
+        if ($pendentes === 0 || $cooldownHoras === 0) {
+            return [
+                'pendentes' => $pendentes,
+                'em_cooldown' => 0,
+                'disponiveis' => $pendentes,
+                'cooldown_horas' => $cooldownHoras,
+                'proximo_reenvio_em' => null,
+                'tempo_restante' => null,
+            ];
+        }
+
+        $limiteCooldown = now()->subHours($cooldownHoras);
+        $emCooldownQuery = (clone $pendentesQuery)
+            ->whereNotNull('notificacao_enviada_em')
+            ->where('notificacao_enviada_em', '>', $limiteCooldown);
+
+        $emCooldown = (clone $emCooldownQuery)->count();
+        $primeiroEnviadoEm = (clone $emCooldownQuery)->min('notificacao_enviada_em');
+        $proximoReenvioEm = is_string($primeiroEnviadoEm)
+            ? Carbon::parse($primeiroEnviadoEm, Periodo::BRASILIA_TIMEZONE)->addHours($cooldownHoras)
+            : null;
+
+        $tempoRestante = null;
+
+        if ($proximoReenvioEm !== null) {
+            $segundosRestantes = max(0, $proximoReenvioEm->getTimestamp() - now()->getTimestamp());
+            $horasRestantes = intdiv($segundosRestantes, 3600);
+            $minutosRestantes = intdiv($segundosRestantes % 3600, 60);
+            $tempoRestante = $horasRestantes > 0
+                ? sprintf('%dh %02dmin', $horasRestantes, $minutosRestantes)
+                : sprintf('%dmin', $minutosRestantes);
+        }
+
+        return [
+            'pendentes' => $pendentes,
+            'em_cooldown' => $emCooldown,
+            'disponiveis' => max(0, $pendentes - $emCooldown),
+            'cooldown_horas' => $cooldownHoras,
+            'proximo_reenvio_em' => $proximoReenvioEm,
+            'tempo_restante' => $tempoRestante,
+        ];
+    }
+
+    /**
      * @return list<array{
      *     disciplina_id: int,
      *     codigo: string,
@@ -608,18 +695,13 @@ class SecretariaAceiteController extends Controller
         return [$periodoId, $todosPeriodos];
     }
 
-    private function chaveSincronizacao(int $periodoId, bool $todosPeriodos): string
-    {
-        return 'aceites.ultima_sincronizacao.'.($todosPeriodos ? 'todos' : (string) $periodoId);
-    }
-
     /**
      * @param  array<string, int>  $resultado
      */
     private function mensagemSincronizacao(array $resultado): string
     {
         return sprintf(
-            'Sincronização concluída: %d elegíveis, %d convites criados, %d e-mails enfileirados, %d já notificados, %d respondidos, %d sem e-mail, %d falhas.',
+            'Reprocessamento de envios concluído: %d elegíveis, %d convites criados, %d e-mails enfileirados, %d já notificados, %d respondidos, %d sem e-mail, %d falhas.',
             $resultado['elegiveis'],
             $resultado['criados'],
             $resultado['enfileirados'],

@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\DisciplinaOfertada;
 use App\Models\Inscricao;
+use App\Models\Periodo;
 use App\Models\ProfessorPendencyReminder;
 use App\Models\User;
 use App\Notifications\AprovacaoProfessorPendenteNotification;
@@ -25,7 +26,7 @@ class EnviarLembretesAprovacaoProfessorCommand extends Command
     /**
      * @var string
      */
-    protected $description = 'Envia lembretes aos professores sobre inscrições pendentes de aprovação (disciplinas aprovadas pela secretaria).';
+    protected $description = 'Envia lembretes aos professores sobre inscrições pendentes de aprovação durante o período de análise dos professores.';
 
     public function handle(): int
     {
@@ -41,6 +42,7 @@ class EnviarLembretesAprovacaoProfessorCommand extends Command
                 'disciplinaOpcional1',
                 'disciplinaOpcional2',
             ])
+            ->whereIn('periodo_id', Periodo::query()->analiseProfessorAberta()->select('id'))
             ->comDisciplinaAprovadaPelaSecretaria()
             ->get();
 

@@ -78,6 +78,28 @@
                     </div>
                 </div>
 
+                {{-- Pagamentos e reconciliação --}}
+                <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg border border-gray-200 dark:border-gray-700">
+                    <div class="p-6 space-y-4">
+                        <h3 class="text-lg font-semibold text-gray-900 dark:text-gray-100">
+                            Pagamentos e reconciliação
+                        </h3>
+                        <p class="text-sm text-gray-600 dark:text-gray-400">
+                            Acompanhe pendências, consulte o WSPIX, confirme pagamentos e exporte o relatório financeiro.
+                        </p>
+                        <div class="flex flex-col gap-2">
+                            <a href="{{ route('secretaria.pagamentos.index') }}"
+                               class="inline-flex justify-center rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500">
+                                Ver pagamentos
+                            </a>
+                            <a href="{{ route('secretaria.pagamentos.relatorio') }}"
+                               class="inline-flex justify-center rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-4 py-2 text-sm font-semibold text-gray-800 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-800">
+                                Exportar XLSX
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
                 @if (config('aceite.habilitado'))
                     {{-- Aceites de disciplinas --}}
                     <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg border border-gray-200 dark:border-gray-700">

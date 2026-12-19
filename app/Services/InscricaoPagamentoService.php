@@ -8,6 +8,7 @@ use App\Models\Inscricao;
 use App\Models\Periodo;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Throwable;
 
@@ -153,6 +154,37 @@ class InscricaoPagamentoService
     {
         $this->comBloqueioDaInscricao($inscricao, function (Inscricao $inscricao) use ($dados): void {
             $this->confirmarPagamentoBloqueado($inscricao, $dados);
+        });
+    }
+
+    /**
+     * Confirma manualmente o pagamento de uma inscrição com pagamento pendente,
+     * registrando a operação na auditoria da inscrição e no log da aplicação.
+     */
+    public function confirmarPagamentoManualmente(Inscricao $inscricao, ?string $motivo = null): void
+    {
+        $this->comBloqueioDaInscricao($inscricao, function (Inscricao $inscricao) use ($motivo): void {
+            if ($inscricao->temIsencaoPendente()) {
+                throw new RuntimeException(
+                    'Não é possível confirmar manualmente um pagamento enquanto houver solicitação de isenção pendente.'
+                );
+            }
+
+            if (! $inscricao->temPagamentoPendente()) {
+                throw new RuntimeException(
+                    'Esta inscrição não possui pagamento pendente para confirmação manual.'
+                );
+            }
+
+            $this->confirmarPagamentoBloqueado($inscricao, [
+                'dataPag' => now(Periodo::BRASILIA_TIMEZONE)->format('d/m/Y H:i:s'),
+            ]);
+
+            Log::info('Pagamento confirmado manualmente pela Secretaria.', [
+                'inscricao_id' => $inscricao->id,
+                'motivo' => $motivo,
+                'usuario_id' => auth()->id(),
+            ]);
         });
     }
 

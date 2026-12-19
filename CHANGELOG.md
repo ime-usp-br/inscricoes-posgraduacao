@@ -9,6 +9,11 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Adicionado
 
+*   **Auditoria de modelos críticos:**
+    *   Inscrições, períodos e disciplinas ofertadas passam a registrar criação, atualização e exclusão na auditoria.
+    *   Dados pessoais da etapa 2, QR Code Pix e snapshot bruto de ministrantes são excluídos dos registros de auditoria.
+    *   O registro de auditoria também é habilitado para operações executadas via console/comandos, podendo ser controlado por `AUDITING_CONSOLE`.
+
 *   **Etapas do período (inscrição, análise e aceite):**
     *   Períodos passam a definir datas próprias de início e fim para inscrições, análise da Secretaria, análise dos professores e aceite.
     *   As janelas podem se sobrepor, inclusive entre as análises da Secretaria e dos professores, mas devem respeitar a ordem das etapas.

@@ -9,6 +9,11 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Adicionado
 
+*   **Notificações transacionais ao candidato:**
+    *   Envio de e-mails enfileirados para confirmação da inscrição (com protocolo, disciplinas e orientação/link de pagamento), confirmação de pagamento e mudanças de status na análise da Secretaria e dos professores, incluindo reprovação automática por pagamento.
+    *   As mensagens usam a inscrição como notificável, registram `EmailLog`, respeitam candidatos sem e-mail e podem ser desabilitadas por `NOTIFICACOES_CANDIDATO_HABILITADO`.
+    *   Confirmações duplicadas de pagamento e ações repetidas sem mudança de status não reenviam notificações.
+
 *   **Auditoria de modelos críticos:**
     *   Inscrições, períodos e disciplinas ofertadas passam a registrar criação, atualização e exclusão na auditoria.
     *   Dados pessoais da etapa 2, QR Code Pix e snapshot bruto de ministrantes são excluídos dos registros de auditoria.

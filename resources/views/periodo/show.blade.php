@@ -49,7 +49,7 @@
                         </span>
                     </div>
 
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
                         <div class="rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3">
                             <p class="font-medium text-gray-700 dark:text-gray-300">Inscrições</p>
                             <p class="mt-1 text-gray-900 dark:text-gray-100">
@@ -58,10 +58,17 @@
                             </p>
                         </div>
                         <div class="rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3">
-                            <p class="font-medium text-gray-700 dark:text-gray-300">Análise</p>
+                            <p class="font-medium text-gray-700 dark:text-gray-300">Análise da Secretaria</p>
                             <p class="mt-1 text-gray-900 dark:text-gray-100">
-                                {{ optional($periodo->data_inicio_analise)->format('d/m/Y') ?? '—' }}
-                                até {{ optional($periodo->data_fim_analise)->format('d/m/Y') ?? '—' }}
+                                {{ optional($periodo->data_inicio_analise_secretaria)->format('d/m/Y') ?? '—' }}
+                                até {{ optional($periodo->data_fim_analise_secretaria)->format('d/m/Y') ?? '—' }}
+                            </p>
+                        </div>
+                        <div class="rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3">
+                            <p class="font-medium text-gray-700 dark:text-gray-300">Análise dos Professores</p>
+                            <p class="mt-1 text-gray-900 dark:text-gray-100">
+                                {{ optional($periodo->data_inicio_analise_professor)->format('d/m/Y') ?? '—' }}
+                                até {{ optional($periodo->data_fim_analise_professor)->format('d/m/Y') ?? '—' }}
                             </p>
                         </div>
                         <div class="rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3">

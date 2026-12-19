@@ -146,17 +146,7 @@ class PeriodoEtapasTest extends TestCase
     public function periodo_permite_sobreposicao_entre_as_etapas_e_entre_as_analises(): void
     {
         $secretario = $this->usuarioComRole('Secretario');
-
-        $service = $this->mock(ReplicadoDisciplinaOfertadaService::class);
-        $service->shouldReceive('importarParaPeriodo')->andReturn(0);
-        $service->shouldReceive('resumoUltimaImportacao')->andReturn([
-            'atribuidas' => 0,
-            'multiplos_ministrantes' => 0,
-            'sem_ministrantes' => 0,
-            'sem_email' => 0,
-            'manuais_preservadas' => 0,
-            'sincronizacao_falhou' => false,
-        ]);
+        $this->mockReplicadoSemDisciplinas();
 
         $this->actingAs($secretario)
             ->post(route('periodo.salvar'), [
@@ -185,6 +175,171 @@ class PeriodoEtapasTest extends TestCase
         $this->assertSame('2026-08-20 23:59:59', $periodo->getRawOriginal('data_fim_analise_professor'));
         $this->assertSame('2026-07-20 00:00:00', $periodo->getRawOriginal('data_inicio_aceite'));
         $this->assertSame('2026-08-31 23:59:59', $periodo->getRawOriginal('data_fim_aceite'));
+    }
+
+    #[Test]
+    public function cadastro_de_periodo_rejeita_sobreposicao_de_analises_com_outro_periodo(): void
+    {
+        $secretario = $this->usuarioComRole('Secretario');
+
+        Periodo::factory()->create([
+            'ano' => 2026,
+            'semestre' => 1,
+            'tipo' => PeriodoTipo::Regular,
+            'data_inicio_inscricao' => '2026-01-01',
+            'data_fim_inscricao' => '2026-01-31',
+            'data_inicio_analise_secretaria' => '2026-03-01',
+            'data_fim_analise_secretaria' => '2026-03-31',
+            'data_inicio_analise_professor' => '2026-04-01',
+            'data_fim_analise_professor' => '2026-04-30',
+            'data_inicio_aceite' => '2026-05-01',
+            'data_fim_aceite' => '2026-05-31',
+        ]);
+
+        $this->actingAs($secretario)
+            ->from(route('periodo.create'))
+            ->post(route('periodo.salvar'), [
+                'ano' => 2026,
+                'semestre' => 1,
+                'tipo' => PeriodoTipo::Verao->value,
+                'data_inicio_inscricao' => '2026-02-01',
+                'data_fim_inscricao' => '2026-02-28',
+                'data_inicio_analise_secretaria' => '2026-03-15',
+                'data_fim_analise_secretaria' => '2026-04-15',
+                'data_inicio_analise_professor' => '2026-05-01',
+                'data_fim_analise_professor' => '2026-05-31',
+                'data_inicio_aceite' => '2026-06-01',
+                'data_fim_aceite' => '2026-06-30',
+            ])
+            ->assertSessionHasErrors([
+                'data_inicio_analise_secretaria',
+                'data_inicio_analise_professor',
+            ]);
+
+        $this->assertDatabaseCount('periodos', 1);
+    }
+
+    #[Test]
+    public function cadastro_de_periodo_rejeita_sobreposicao_cruzada_entre_analises_de_periodos(): void
+    {
+        $secretario = $this->usuarioComRole('Secretario');
+
+        Periodo::factory()->create([
+            'ano' => 2026,
+            'semestre' => 1,
+            'tipo' => PeriodoTipo::Regular,
+            'data_inicio_inscricao' => '2026-01-01',
+            'data_fim_inscricao' => '2026-01-31',
+            'data_inicio_analise_secretaria' => '2026-06-01',
+            'data_fim_analise_secretaria' => '2026-06-30',
+            'data_inicio_analise_professor' => '2026-08-01',
+            'data_fim_analise_professor' => '2026-08-31',
+            'data_inicio_aceite' => '2026-09-01',
+            'data_fim_aceite' => '2026-09-30',
+        ]);
+
+        $this->actingAs($secretario)
+            ->from(route('periodo.create'))
+            ->post(route('periodo.salvar'), [
+                'ano' => 2026,
+                'semestre' => 1,
+                'tipo' => PeriodoTipo::Verao->value,
+                'data_inicio_inscricao' => '2026-02-01',
+                'data_fim_inscricao' => '2026-02-28',
+                'data_inicio_analise_secretaria' => '2026-07-01',
+                'data_fim_analise_secretaria' => '2026-07-31',
+                'data_inicio_analise_professor' => '2026-06-15',
+                'data_fim_analise_professor' => '2026-06-20',
+                'data_inicio_aceite' => '2026-09-01',
+                'data_fim_aceite' => '2026-09-30',
+            ])
+            ->assertSessionHasErrors([
+                'data_inicio_analise_secretaria',
+                'data_inicio_analise_professor',
+            ]);
+
+        $this->assertDatabaseCount('periodos', 1);
+    }
+
+    #[Test]
+    public function cadastro_de_periodo_permite_analises_sequenciais_entre_periodos(): void
+    {
+        $secretario = $this->usuarioComRole('Secretario');
+        $this->mockReplicadoSemDisciplinas();
+
+        Periodo::factory()->create([
+            'ano' => 2026,
+            'semestre' => 1,
+            'tipo' => PeriodoTipo::Regular,
+            'data_inicio_inscricao' => '2026-01-01',
+            'data_fim_inscricao' => '2026-01-31',
+            'data_inicio_analise_secretaria' => '2026-03-01',
+            'data_fim_analise_secretaria' => '2026-03-31',
+            'data_inicio_analise_professor' => '2026-04-01',
+            'data_fim_analise_professor' => '2026-04-30',
+            'data_inicio_aceite' => '2026-05-01',
+            'data_fim_aceite' => '2026-05-31',
+        ]);
+
+        $this->actingAs($secretario)
+            ->post(route('periodo.salvar'), [
+                'ano' => 2026,
+                'semestre' => 1,
+                'tipo' => PeriodoTipo::Verao->value,
+                'data_inicio_inscricao' => '2026-02-01',
+                'data_fim_inscricao' => '2026-02-28',
+                'data_inicio_analise_secretaria' => '2026-05-01',
+                'data_fim_analise_secretaria' => '2026-05-31',
+                'data_inicio_analise_professor' => '2026-05-01',
+                'data_fim_analise_professor' => '2026-05-31',
+                'data_inicio_aceite' => '2026-06-01',
+                'data_fim_aceite' => '2026-06-30',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseCount('periodos', 2);
+    }
+
+    #[Test]
+    public function atualizacao_de_periodo_nao_conflita_com_as_proprias_janelas_de_analise(): void
+    {
+        $secretario = $this->usuarioComRole('Secretario');
+
+        $periodo = Periodo::factory()->create([
+            'ano' => 2026,
+            'semestre' => 1,
+            'tipo' => PeriodoTipo::Regular,
+            'nome' => 'Original',
+            'data_inicio_inscricao' => '2026-05-01',
+            'data_fim_inscricao' => '2026-05-31',
+            'data_inicio_analise_secretaria' => '2026-06-01',
+            'data_fim_analise_secretaria' => '2026-06-30',
+            'data_inicio_analise_professor' => '2026-07-01',
+            'data_fim_analise_professor' => '2026-07-31',
+            'data_inicio_aceite' => '2026-08-01',
+            'data_fim_aceite' => '2026-08-31',
+        ]);
+
+        $this->actingAs($secretario)
+            ->put(route('periodo.update', $periodo), [
+                'ano' => 2026,
+                'semestre' => 1,
+                'tipo' => PeriodoTipo::Regular->value,
+                'nome' => 'Atualizado',
+                'data_inicio_inscricao' => '2026-05-01',
+                'data_fim_inscricao' => '2026-05-31',
+                'data_inicio_analise_secretaria' => '2026-06-01',
+                'data_fim_analise_secretaria' => '2026-06-30',
+                'data_inicio_analise_professor' => '2026-07-01',
+                'data_fim_analise_professor' => '2026-07-31',
+                'data_inicio_aceite' => '2026-08-01',
+                'data_fim_aceite' => '2026-08-31',
+            ])
+            ->assertRedirect(route('periodo.index'))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('Atualizado', $periodo->refresh()->nome);
     }
 
     #[Test]
@@ -632,6 +787,20 @@ class PeriodoEtapasTest extends TestCase
             AprovacaoSecretariaDisciplina::Aprovado,
             $inscricao->refresh()->aprovacao_obrigatoria_secretaria,
         );
+    }
+
+    private function mockReplicadoSemDisciplinas(): void
+    {
+        $service = $this->mock(ReplicadoDisciplinaOfertadaService::class);
+        $service->shouldReceive('importarParaPeriodo')->andReturn(0);
+        $service->shouldReceive('resumoUltimaImportacao')->andReturn([
+            'atribuidas' => 0,
+            'multiplos_ministrantes' => 0,
+            'sem_ministrantes' => 0,
+            'sem_email' => 0,
+            'manuais_preservadas' => 0,
+            'sincronizacao_falhou' => false,
+        ]);
     }
 
     private function usuarioComRole(string $role): User

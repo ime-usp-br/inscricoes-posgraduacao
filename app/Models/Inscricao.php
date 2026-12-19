@@ -20,9 +20,11 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use OwenIt\Auditing\Auditable as AuditableTrait;
+use OwenIt\Auditing\Contracts\Auditable;
 use RuntimeException;
 
-class Inscricao extends Model
+class Inscricao extends Model implements Auditable
 {
     /** @var list<string> */
     public const DEPARTAMENTOS_COM_PAGAMENTO = ['MAC', 'MAE'];
@@ -35,7 +37,18 @@ class Inscricao extends Model
     public const SLOTS_DISCIPLINA = ['obrigatoria', 'opcional_1', 'opcional_2'];
 
     /** @use HasFactory<\Database\Factories\InscricaoFactory> */
-    use HasFactory;
+    use AuditableTrait, HasFactory;
+
+    /**
+     * Atributos excluídos da auditoria para evitar duplicação de dados
+     * pessoais sensíveis e payloads técnicos volumosos.
+     *
+     * @var list<string>
+     */
+    protected $auditExclude = [
+        'dados_etapa_2',
+        'pix_qr_code',
+    ];
 
     protected static function booted(): void
     {

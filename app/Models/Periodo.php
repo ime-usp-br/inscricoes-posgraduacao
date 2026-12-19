@@ -12,11 +12,13 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use OwenIt\Auditing\Auditable as AuditableTrait;
+use OwenIt\Auditing\Contracts\Auditable;
 
-class Periodo extends Model
+class Periodo extends Model implements Auditable
 {
     /** @use HasFactory<\Database\Factories\PeriodoFactory> */
-    use HasFactory;
+    use AuditableTrait, HasFactory;
 
     public const BRASILIA_TIMEZONE = 'America/Sao_Paulo';
 

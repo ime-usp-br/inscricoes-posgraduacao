@@ -8,11 +8,23 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use OwenIt\Auditing\Auditable as AuditableTrait;
+use OwenIt\Auditing\Contracts\Auditable;
 
-class DisciplinaOfertada extends Model
+class DisciplinaOfertada extends Model implements Auditable
 {
     /** @use HasFactory<\Database\Factories\DisciplinaOfertadaFactory> */
-    use HasFactory;
+    use AuditableTrait, HasFactory;
+
+    /**
+     * Snapshot bruto do Replicado; as atribuições relevantes já são
+     * registradas nos campos escalares de docente.
+     *
+     * @var list<string>
+     */
+    protected $auditExclude = [
+        'ministrantes_replicado',
+    ];
 
     protected $table = 'disciplinas_ofertadas';
 

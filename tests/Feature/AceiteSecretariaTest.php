@@ -11,6 +11,7 @@ use App\Models\Periodo;
 use App\Models\User;
 use App\Services\AceiteInscricaoService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PHPUnit\Framework\Attributes\Test;
@@ -56,7 +57,31 @@ class AceiteSecretariaTest extends TestCase
             ->get(route('secretaria.aceites.index'))
             ->assertOk()
             ->assertSee('Aceites de disciplinas')
-            ->assertSee('Sincronizar notificações');
+            ->assertSee('Reenviar convites pendentes')
+            ->assertSee('Exportar XLSX')
+            ->assertDontSee('Sincronizar notificações')
+            ->assertDontSee('Reprocessar envios pendentes');
+    }
+
+    #[Test]
+    public function admin_ve_acao_de_reprocessar_envios_pendentes_e_secretario_nao_pode_executar(): void
+    {
+        $admin = User::factory()->create();
+        $admin->assignRole('Admin');
+        $secretario = User::factory()->create();
+        $secretario->assignRole('Secretario');
+        $periodo = Periodo::factory()->create();
+
+        $this->actingAs($admin)
+            ->get(route('secretaria.aceites.index', ['periodo_id' => $periodo->id]))
+            ->assertOk()
+            ->assertSee('Reprocessar envios pendentes')
+            ->assertSee(route('secretaria.aceites.reprocessar'), false)
+            ->assertDontSee('Sincronizar notificações');
+
+        $this->actingAs($secretario)
+            ->post(route('secretaria.aceites.reprocessar'), ['periodo_id' => $periodo->id])
+            ->assertForbidden();
     }
 
     #[Test]
@@ -265,8 +290,8 @@ class AceiteSecretariaTest extends TestCase
     {
         Queue::fake();
 
-        $secretario = User::factory()->create();
-        $secretario->assignRole('Secretario');
+        $admin = User::factory()->create();
+        $admin->assignRole('Admin');
 
         $periodo = Periodo::factory()->create();
         $inscricoes = [
@@ -274,17 +299,21 @@ class AceiteSecretariaTest extends TestCase
             $this->criarInscricaoAprovada($periodo),
         ];
 
-        $this->actingAs($secretario)
-            ->post(route('secretaria.aceites.sincronizar'), ['periodo_id' => $periodo->id])
+        $this->actingAs($admin)
+            ->post(route('secretaria.aceites.reprocessar'), ['periodo_id' => $periodo->id])
             ->assertRedirect(route('secretaria.aceites.index', ['periodo_id' => $periodo->id]))
             ->assertSessionHas('success');
+
+        $ultimaSincronizacao = Cache::get(AceiteInscricaoService::chaveUltimaSincronizacao($periodo->id));
+        $this->assertIsArray($ultimaSincronizacao);
+        $this->assertSame('manual', $ultimaSincronizacao['origem'] ?? null);
 
         $this->assertSame(2, AceiteInscricao::query()->count());
         $this->assertSame(2, AceiteInscricao::query()->where('notificacao_status', 'agendada')->count());
         Queue::assertPushed(\App\Jobs\EnviarConviteAceiteJob::class, 2);
 
-        $this->actingAs($secretario)
-            ->post(route('secretaria.aceites.sincronizar'), ['periodo_id' => $periodo->id])
+        $this->actingAs($admin)
+            ->post(route('secretaria.aceites.reprocessar'), ['periodo_id' => $periodo->id])
             ->assertSessionHas('success');
 
         $this->assertSame(2, AceiteInscricao::query()->count());
@@ -303,8 +332,8 @@ class AceiteSecretariaTest extends TestCase
     {
         Queue::fake();
 
-        $secretario = User::factory()->create();
-        $secretario->assignRole('Secretario');
+        $admin = User::factory()->create();
+        $admin->assignRole('Admin');
 
         $periodo = Periodo::factory()->create();
         $inscricao = Inscricao::factory()
@@ -314,8 +343,8 @@ class AceiteSecretariaTest extends TestCase
                 'aprovacao_obrigatoria_secretaria' => AprovacaoSecretariaDisciplina::Aprovado,
             ]);
 
-        $this->actingAs($secretario)
-            ->post(route('secretaria.aceites.sincronizar'), ['periodo_id' => $periodo->id]);
+        $this->actingAs($admin)
+            ->post(route('secretaria.aceites.reprocessar'), ['periodo_id' => $periodo->id]);
 
         $this->assertDatabaseMissing('aceites_inscricoes', ['inscricao_id' => $inscricao->id]);
         Queue::assertNothingPushed();

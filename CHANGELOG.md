@@ -77,6 +77,10 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
     *   A rota de reinício só apaga inscrições ainda em preenchimento (antes da etapa 3).
     *   Inscrições concluídas ou com pagamento, análise, isenção ou aceite iniciados são preservadas, assim como seus arquivos e a sessão do candidato.
 
+*   **Lembretes de aprovação aos professores fora da janela de análise:**
+    *   O comando `professor:enviar-lembretes-aprovacao` agora considera apenas inscrições de períodos com a análise dos professores aberta.
+    *   Lembretes não são enviados antes da abertura nem depois do encerramento da janela de análise dos professores; a janela da Secretaria não interfere nessa regra.
+
 *   **Idempotência e concorrência no pagamento Pix:**
     *   Operações de geração, consulta, verificação e confirmação do Pix agora bloqueiam a inscrição em transação e releem o estado persistido antes de agir, evitando cobranças duplicadas em requisições simultâneas ou com dados desatualizados.
     *   Confirmações duplicadas do webhook ou da verificação manual são idempotentes, preservam a data do primeiro pagamento e não revertem pagamentos já concluídos.

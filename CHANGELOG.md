@@ -72,6 +72,10 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
     *   A rota de reinício só apaga inscrições ainda em preenchimento (antes da etapa 3).
     *   Inscrições concluídas ou com pagamento, análise, isenção ou aceite iniciados são preservadas, assim como seus arquivos e a sessão do candidato.
 
+*   **Idempotência e concorrência no pagamento Pix:**
+    *   Operações de geração, consulta, verificação e confirmação do Pix agora bloqueiam a inscrição em transação e releem o estado persistido antes de agir, evitando cobranças duplicadas em requisições simultâneas ou com dados desatualizados.
+    *   Confirmações duplicadas do webhook ou da verificação manual são idempotentes, preservam a data do primeiro pagamento e não revertem pagamentos já concluídos.
+
 *   **Perfil do candidato no detalhe da inscrição:**
     *   A página de detalhe exibe todos os estados de perfil (`Aluno USP regular`, `Ex-aluno USP regular` e `Público externo`), inclusive no campo de tipo de cadastro da etapa 2.
     *   Inscrições antigas com o antigo campo booleano `aluno_usp` continuam sendo classificadas corretamente pelo perfil efetivo.

@@ -16,7 +16,8 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 *   **Etapas do período (inscrição, análise e aceite):**
     *   Períodos passam a definir datas próprias de início e fim para inscrições, análise da Secretaria, análise dos professores e aceite.
-    *   As janelas podem se sobrepor, inclusive entre as análises da Secretaria e dos professores, mas devem respeitar a ordem das etapas.
+    *   As janelas podem se sobrepor, inclusive entre as análises da Secretaria e dos professores de um mesmo período, mas devem respeitar a ordem das etapas.
+    *   Períodos diferentes não podem ter análises simultâneas: qualquer janela de análise da Secretaria ou dos professores de um período não pode sobrepor as análises de outro período.
     *   O status do período passa a ser exibido como `Inscrições`, `Análise`, `Aceite` ou `Fechado`.
     *   A listagem e os detalhes de períodos exibem as janelas de inscrições, das análises da Secretaria e dos professores e de aceite, além do status atualizado.
     *   Inscrições ficam limitadas à janela de inscrições, e as aprovações e reprovações da Secretaria e dos professores ficam limitadas às suas próprias janelas de análise.

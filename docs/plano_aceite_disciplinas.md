@@ -9,7 +9,7 @@
 >
 > A revisão 0.4.0 separa as janelas de inscrição, análise (Secretaria e professores) e aceite no período. As datas são obrigatórias para novos períodos e períodos existentes ficam com as novas datas nulas até edição manual. O aceite funciona durante sua própria janela, independentemente das inscrições, e as notificações iniciais são enviadas a partir do início do período de aceite.
 >
-> As análises da Secretaria e dos professores possuem janelas próprias e podem se sobrepor. Cada perfil só pode aprovar ou reprovar inscrições durante sua respectiva janela, e períodos existentes recebem as mesmas datas da análise anterior em ambas as janelas.
+> As análises da Secretaria e dos professores possuem janelas próprias e podem se sobrepor. Cada perfil só pode aprovar ou reprovar inscrições durante sua respectiva janela, e períodos existentes recebem as mesmas datas da análise anterior em ambas as janelas. Períodos diferentes não podem ter análises simultâneas, inclusive entre a análise da Secretaria de um período e a análise dos professores de outro.
 
 ## 1. Contexto e problema
 

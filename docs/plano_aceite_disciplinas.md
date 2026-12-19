@@ -631,7 +631,7 @@ Estrutura:
 4. Ações e organização da tela:
    - “Exportar aceites (XLSX)” e “Exportar situação geral (XLSX)” no cabeçalho.
    - Cartão do período de aceite com “Alterar data final” e data/hora da última verificação de envios.
-   - Cartão de convites pendentes com “Reenviar convites pendentes”.
+   - Cartão de convites pendentes com “Reenviar convites pendentes”, quantidade de pendentes, cooldown e tempo restante/próximo reenvio quando ativo.
    - Bloco administrativo separado, somente Admin, com “Reprocessar envios pendentes” para contingência/backfill.
 5. Tabela principal:
    - Candidato (link para `inscricoes.show`).

@@ -16,6 +16,7 @@ class InscricaoPagamentoService
     public function __construct(
         private readonly WspixClient $wspix,
         private readonly SolicitacaoIsencaoService $isencao,
+        private readonly NotificacaoCandidatoService $notificacoes,
     ) {}
 
     public function valorPorDisciplina(): float
@@ -183,6 +184,8 @@ class InscricaoPagamentoService
         if ($solicitacao !== null) {
             $this->isencao->cancelarPorPagamento($solicitacao, $pagoEm);
         }
+
+        $this->notificacoes->pagamentoConfirmado($inscricao);
     }
 
     /**

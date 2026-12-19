@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Notifications\Notifiable;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -37,7 +38,7 @@ class Inscricao extends Model implements Auditable
     public const SLOTS_DISCIPLINA = ['obrigatoria', 'opcional_1', 'opcional_2'];
 
     /** @use HasFactory<\Database\Factories\InscricaoFactory> */
-    use AuditableTrait, HasFactory;
+    use AuditableTrait, HasFactory, Notifiable;
 
     /**
      * Atributos excluídos da auditoria para evitar duplicação de dados
@@ -992,6 +993,11 @@ class Inscricao extends Model implements Auditable
     public function aceiteInscricao(): HasOne
     {
         return $this->hasOne(AceiteInscricao::class);
+    }
+
+    public function routeNotificationForMail(object $notification): ?string
+    {
+        return $this->email;
     }
 
     /**

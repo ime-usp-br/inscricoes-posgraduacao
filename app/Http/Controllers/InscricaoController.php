@@ -10,6 +10,7 @@ use App\Http\Requests\InscricaoEtapa3Request;
 use App\Models\DisciplinaOfertada;
 use App\Models\Inscricao;
 use App\Models\Periodo;
+use App\Services\NotificacaoCandidatoService;
 use App\Support\Localidades;
 use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Http\FormRequest;
@@ -195,8 +196,10 @@ class InscricaoController extends Controller
         return redirect()->route('home')->with('success', 'Dados da etapa 2 salvos. Selecione as disciplinas na etapa 3.');
     }
 
-    public function storeEtapa3(InscricaoEtapa3Request $request): RedirectResponse
-    {
+    public function storeEtapa3(
+        InscricaoEtapa3Request $request,
+        NotificacaoCandidatoService $notificacoes,
+    ): RedirectResponse {
         $periodoAtivo = Periodo::ativoParaInscricoes();
         if ($periodoAtivo === null) {
             return redirect()->route('home')->withErrors(['periodo' => 'Não há período de inscrições ativo.']);
@@ -227,6 +230,8 @@ class InscricaoController extends Controller
         $inscricao->load(['disciplinaObrigatoria', 'disciplinaOpcional1', 'disciplinaOpcional2']);
         $inscricao->sincronizarPagamentosDisciplinas();
         $inscricao->save();
+
+        $notificacoes->inscricaoEnviada($inscricao);
 
         if ($inscricao->temPagamentoPendente()) {
             return redirect()

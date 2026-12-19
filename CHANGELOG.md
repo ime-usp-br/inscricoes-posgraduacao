@@ -9,6 +9,11 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Adicionado
 
+*   **Relatórios de inscrições com filtros:**
+    *   O relatório XLSX de inscrições passa a aceitar filtros por período, situação (aprovados por Secretaria + professor, todos, em análise, aprovados/reprovados pela Secretaria ou professor) e busca por nome/e-mail.
+    *   O relatório inclui a coluna **Status da inscrição** e passa a exportar também inscrições sem disciplina aprovada por ambos quando o filtro de situação não é o padrão de aprovados.
+    *   A tela de inscrições da Secretaria exibe um formulário de exportação com período, situação e busca, mantendo compatibilidade com o relatório padrão de aprovados quando não há filtros.
+
 *   **Automação e administração dos envios de aceite:**
     *   O botão **Sincronizar notificações** foi removido da tela operacional da Secretaria; o envio inicial dos convites é feito automaticamente pelo comando agendado `aceites:sincronizar-abertos` no início da janela de aceite e pela notificação após a última decisão do professor.
     *   A antiga sincronização ficou disponível somente para Admin como ação de contingência **Reprocessar envios pendentes** (`secretaria.aceites.reprocessar`, mantendo `secretaria.aceites.sincronizar` como alias administrativo), voltada a criar convites faltantes e reprocessar notificações não enviadas ou com falha.

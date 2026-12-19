@@ -146,7 +146,7 @@
                                         Alterar data final do aceite
                                     </h2>
                                     <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
-                                        Atualiza a data final do período e reabre em lote os aceites expirados. Informe a nova data final.
+                                        Atualiza a data final do período e reabre em lote os aceites expirados. Os candidatos reabertos serão notificados por e-mail com o novo link. Informe a nova data final.
                                     </p>
                                 </div>
 
@@ -210,6 +210,16 @@
                             </form>
 
                             @if (! $todosPeriodos && $periodoId > 0)
+                                <form method="POST"
+                                      action="{{ route('secretaria.aceites.reenviar-lote') }}"
+                                      onsubmit="return confirm('Reenviar os convites de aceite pendentes do período selecionado? O intervalo mínimo entre reenvios é respeitado.');">
+                                    @csrf
+                                    <input type="hidden" name="periodo_id" value="{{ $periodoId }}">
+                                    <button type="submit"
+                                            class="inline-flex items-center rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-2 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700">
+                                        Reenviar convites pendentes
+                                    </button>
+                                </form>
                                 <form method="POST"
                                       action="{{ route('secretaria.aceites.sincronizar') }}"
                                       onsubmit="return confirm('Sincronizar as notificações do período selecionado? Será enviado no máximo um e-mail inicial por candidato elegível ainda não notificado.');">
@@ -446,7 +456,7 @@
                                                 Reabrir aceite de {{ $inscricao->nome_completo }}
                                             </h2>
                                             <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
-                                                A reabertura apaga as decisões salvas e volta o aceite para pendente. Informe o novo prazo.
+                                                A reabertura apaga as decisões salvas, volta o aceite para pendente e envia novo e-mail com o link ao candidato. Informe o novo prazo.
                                             </p>
                                         </div>
 

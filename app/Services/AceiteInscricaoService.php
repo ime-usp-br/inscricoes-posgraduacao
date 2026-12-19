@@ -425,6 +425,12 @@ class AceiteInscricaoService
                 'respondido_em' => null,
                 'cancelado_em' => null,
                 'motivo_cancelamento' => $motivo,
+                'notificacao_status' => AceiteNotificacaoStatus::NaoEnviada,
+                'notificacao_agendada_em' => null,
+                'notificacao_enviada_em' => null,
+                'notificacao_falhou_em' => null,
+                'notificacao_erro' => null,
+                'notificacao_tentativas' => 0,
                 'lembrete_status' => AceiteNotificacaoStatus::NaoEnviada,
                 'lembrete_agendado_em' => null,
                 'lembrete_enviado_em' => null,
@@ -433,7 +439,63 @@ class AceiteInscricaoService
             ])->save();
         });
 
+        $aceite = $aceite->fresh(['inscricao', 'disciplinas']) ?? $aceite;
+        $this->enfileirarNotificacaoInicial($aceite, true);
+
         return $aceite->fresh(['inscricao', 'disciplinas']) ?? $aceite;
+    }
+
+    /**
+     * Reenvia o e-mail inicial para todos os convites pendentes do período.
+     *
+     * @return array{avaliados: int, reenviados: int, ignorados: int, sem_email: int, falhas: int}
+     */
+    public function reenviarEmLote(Periodo $periodo, bool $forcar = false): array
+    {
+        $resultado = [
+            'avaliados' => 0,
+            'reenviados' => 0,
+            'ignorados' => 0,
+            'sem_email' => 0,
+            'falhas' => 0,
+        ];
+
+        AceiteInscricao::query()
+            ->where('periodo_id', $periodo->id)
+            ->where('status', AceiteInscricaoStatus::Pendente->value)
+            ->with('inscricao')
+            ->orderBy('id')
+            ->chunkById(100, function (Collection $aceites) use (&$resultado, $forcar): void {
+                foreach ($aceites as $aceite) {
+                    $resultado['avaliados']++;
+
+                    if (! $this->temEmail($aceite->inscricao)) {
+                        $resultado['sem_email']++;
+
+                        continue;
+                    }
+
+                    try {
+                        $enviado = $this->reenviar($aceite, $forcar);
+                    } catch (RuntimeException) {
+                        $resultado['ignorados']++;
+
+                        continue;
+                    } catch (Throwable) {
+                        $resultado['falhas']++;
+
+                        continue;
+                    }
+
+                    if ($enviado) {
+                        $resultado['reenviados']++;
+                    } else {
+                        $resultado['ignorados']++;
+                    }
+                }
+            });
+
+        return $resultado;
     }
 
     /**
@@ -458,8 +520,9 @@ class AceiteInscricaoService
         }
 
         $deveReabrirExpirados = $reabrirExpirados && $prazo->isFuture();
+        $reabertosIds = [];
 
-        return DB::transaction(function () use ($periodo, $prazo, $deveReabrirExpirados, $motivo): array {
+        $resultado = DB::transaction(function () use ($periodo, $prazo, $deveReabrirExpirados, $motivo, &$reabertosIds): array {
             $periodo->data_fim_aceite = $prazo;
             $periodo->save();
 
@@ -478,6 +541,7 @@ class AceiteInscricaoService
                     $motivo,
                     &$reabertos,
                     &$atualizados,
+                    &$reabertosIds,
                 ): void {
                     $eraExpirado = $aceite->status === AceiteInscricaoStatus::Expirado;
 
@@ -498,9 +562,16 @@ class AceiteInscricaoService
                             'respondido_em' => null,
                             'cancelado_em' => null,
                             'motivo_cancelamento' => $motivo,
+                            'notificacao_status' => AceiteNotificacaoStatus::NaoEnviada,
+                            'notificacao_agendada_em' => null,
+                            'notificacao_enviada_em' => null,
+                            'notificacao_falhou_em' => null,
+                            'notificacao_erro' => null,
+                            'notificacao_tentativas' => 0,
                         ];
 
                         $reabertos++;
+                        $reabertosIds[] = $aceite->id;
                     }
 
                     $aceite->fill($dados)->save();
@@ -513,6 +584,16 @@ class AceiteInscricaoService
                 'atualizados' => $atualizados,
             ];
         });
+
+        foreach ($reabertosIds as $aceiteId) {
+            $aceite = AceiteInscricao::query()->find($aceiteId);
+
+            if ($aceite instanceof AceiteInscricao) {
+                $this->enfileirarNotificacaoInicial($aceite, true);
+            }
+        }
+
+        return $resultado;
     }
 
     /**

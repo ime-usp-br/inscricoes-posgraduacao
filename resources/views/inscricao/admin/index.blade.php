@@ -94,6 +94,47 @@
                         </div>
                     @endif
 
+                    <div class="flex flex-wrap items-end justify-between gap-3 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
+                        <div class="text-sm text-gray-600 dark:text-gray-400">
+                            <p class="font-medium text-gray-800 dark:text-gray-200">Relatório de inscrições</p>
+                            <p>Exporte em XLSX as inscrições filtradas por período e situação.</p>
+                        </div>
+
+                        <form method="GET" action="{{ route('inscricoes.relatorio') }}" class="flex flex-wrap items-end gap-2">
+                            <div>
+                                <label for="relatorio_periodo_id" class="block text-xs font-medium text-gray-700 dark:text-gray-300">Período</label>
+                                <select id="relatorio_periodo_id" name="periodo_id" class="mt-1 block rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-900 text-sm shadow-sm">
+                                    <option value="" @selected($todosPeriodos || $periodoId <= 0)>Todos</option>
+                                    @foreach ($periodos as $p)
+                                        <option value="{{ $p->id }}" @selected(! $todosPeriodos && (int) $periodoId === (int) $p->id)>
+                                            {{ $p->nomeExibicao() }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label for="relatorio_status" class="block text-xs font-medium text-gray-700 dark:text-gray-300">Situação</label>
+                                <select id="relatorio_status" name="status" class="mt-1 block rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-900 text-sm shadow-sm">
+                                    <option value="aprovados">Aprovados (Secretaria + professor)</option>
+                                    <option value="todos">Todos</option>
+                                    <option value="em_analise">Em análise / inscrito</option>
+                                    <option value="aprovado_secretaria">Aprovado pela Secretaria</option>
+                                    <option value="reprovado_secretaria">Reprovado pela Secretaria</option>
+                                    <option value="aprovado_professor">Aprovado pelo professor</option>
+                                    <option value="reprovado_professor">Reprovado pelo professor</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="relatorio_q" class="block text-xs font-medium text-gray-700 dark:text-gray-300">Busca (opcional)</label>
+                                <input id="relatorio_q" type="search" name="q" value="" placeholder="Nome ou e-mail..." class="mt-1 block rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-900 text-sm shadow-sm" />
+                            </div>
+                            <button type="submit"
+                                    class="inline-flex items-center rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-2 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700">
+                                Exportar XLSX
+                            </button>
+                        </form>
+                    </div>
+
                     @if (! $aguardandoSelecaoPeriodo)
                     @if (! $analiseAberta)
                         <div class="rounded-md border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/30 px-4 py-3 text-sm text-amber-800 dark:text-amber-200" role="status">

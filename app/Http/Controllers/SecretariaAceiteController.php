@@ -72,11 +72,11 @@ class SecretariaAceiteController extends Controller
             'limparFiltros' => $limparFiltros,
             'resumo' => $this->calcularResumo($periodoId, $todosPeriodos),
             'resumoDisciplinas' => $this->calcularResumoDisciplinas($periodoId, $todosPeriodos),
-            'ultimaSincronizacao' => Cache::get($this->chaveSincronizacao($periodoId, $todosPeriodos)),
+            'ultimaSincronizacao' => Cache::get(AceiteInscricaoService::chaveUltimaSincronizacao($periodoId, $todosPeriodos)),
         ]);
     }
 
-    public function sincronizar(Request $request, AceiteInscricaoService $service): RedirectResponse
+    public function reprocessar(Request $request, AceiteInscricaoService $service): RedirectResponse
     {
         $this->garantirFluxoHabilitado();
 
@@ -92,10 +92,11 @@ class SecretariaAceiteController extends Controller
             return back()->withErrors(['aceite' => $exception->getMessage()]);
         }
 
-        Cache::put(
-            $this->chaveSincronizacao($periodo->id, false),
-            ['em' => now(), 'por' => Auth::user()?->name],
-            now()->addYear()
+        AceiteInscricaoService::registrarUltimaSincronizacao(
+            $periodo,
+            'manual',
+            $resultado,
+            Auth::user()?->name,
         );
 
         return redirect()
@@ -630,18 +631,13 @@ class SecretariaAceiteController extends Controller
         return [$periodoId, $todosPeriodos];
     }
 
-    private function chaveSincronizacao(int $periodoId, bool $todosPeriodos): string
-    {
-        return 'aceites.ultima_sincronizacao.'.($todosPeriodos ? 'todos' : (string) $periodoId);
-    }
-
     /**
      * @param  array<string, int>  $resultado
      */
     private function mensagemSincronizacao(array $resultado): string
     {
         return sprintf(
-            'Sincronização concluída: %d elegíveis, %d convites criados, %d e-mails enfileirados, %d já notificados, %d respondidos, %d sem e-mail, %d falhas.',
+            'Reprocessamento de envios concluído: %d elegíveis, %d convites criados, %d e-mails enfileirados, %d já notificados, %d respondidos, %d sem e-mail, %d falhas.',
             $resultado['elegiveis'],
             $resultado['criados'],
             $resultado['enfileirados'],

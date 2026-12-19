@@ -14,6 +14,7 @@ use App\Models\Periodo;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
@@ -22,6 +23,32 @@ use Throwable;
 
 class AceiteInscricaoService
 {
+    public static function chaveUltimaSincronizacao(int $periodoId, bool $todosPeriodos = false): string
+    {
+        return 'aceites.ultima_sincronizacao.'.($todosPeriodos ? 'todos' : (string) $periodoId);
+    }
+
+    /**
+     * @param  array<string, int>  $resultado
+     */
+    public static function registrarUltimaSincronizacao(
+        Periodo $periodo,
+        string $origem,
+        array $resultado,
+        ?string $por = null,
+    ): void {
+        Cache::put(
+            self::chaveUltimaSincronizacao($periodo->id),
+            [
+                'em' => now(),
+                'por' => $por,
+                'origem' => $origem,
+                'resultado' => $resultado,
+            ],
+            now()->addYear()
+        );
+    }
+
     /**
      * Cria o convite para uma inscrição elegível. É idempotente para convites ainda pendentes.
      */

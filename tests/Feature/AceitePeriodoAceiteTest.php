@@ -82,15 +82,15 @@ class AceitePeriodoAceiteTest extends TestCase
     {
         Queue::fake();
 
-        $secretario = $this->usuarioComRole('Secretario');
+        $admin = $this->usuarioComRole('Admin');
         $periodo = Periodo::factory()->create();
         Periodo::query()->whereKey($periodo->id)->update(['data_fim_aceite' => null]);
         $periodo->refresh();
         $this->criarInscricaoAprovada($periodo);
 
-        $this->actingAs($secretario)
+        $this->actingAs($admin)
             ->from(route('secretaria.aceites.index', ['periodo_id' => $periodo->id]))
-            ->post(route('secretaria.aceites.sincronizar'), ['periodo_id' => $periodo->id])
+            ->post(route('secretaria.aceites.reprocessar'), ['periodo_id' => $periodo->id])
             ->assertRedirect(route('secretaria.aceites.index', ['periodo_id' => $periodo->id]))
             ->assertSessionHasErrors('aceite');
 

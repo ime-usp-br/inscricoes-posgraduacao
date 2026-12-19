@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\AceiteInscricaoService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\Test;
 use Spatie\Permission\Models\Role;
@@ -132,6 +133,11 @@ class AceiteNotificacaoInicioTest extends TestCase
 
         Queue::assertPushed(EnviarConviteAceiteJob::class, 1);
         $this->assertSame(AceiteNotificacaoStatus::Agendada, $aceite->refresh()->notificacao_status);
+
+        $ultimaSincronizacao = Cache::get(AceiteInscricaoService::chaveUltimaSincronizacao($periodo->id));
+        $this->assertIsArray($ultimaSincronizacao);
+        $this->assertSame('automatica', $ultimaSincronizacao['origem'] ?? null);
+        $this->assertSame(1, $ultimaSincronizacao['resultado']['enfileirados'] ?? null);
     }
 
     #[Test]
@@ -141,7 +147,7 @@ class AceiteNotificacaoInicioTest extends TestCase
 
         Carbon::setTestNow(Carbon::create(2026, 12, 15, 10, 0, 0, Periodo::BRASILIA_TIMEZONE));
 
-        $secretario = $this->usuarioComRole('Secretario');
+        $admin = $this->usuarioComRole('Admin');
         $periodo = Periodo::factory()->create([
             'data_inicio_inscricao' => '2026-12-01',
             'data_fim_inscricao' => '2026-12-10',
@@ -154,8 +160,8 @@ class AceiteNotificacaoInicioTest extends TestCase
         ]);
         $this->criarInscricaoAprovada($periodo);
 
-        $this->actingAs($secretario)
-            ->post(route('secretaria.aceites.sincronizar'), ['periodo_id' => $periodo->id])
+        $this->actingAs($admin)
+            ->post(route('secretaria.aceites.reprocessar'), ['periodo_id' => $periodo->id])
             ->assertSessionHasErrors('aceite');
 
         Queue::assertNothingPushed();

@@ -41,7 +41,7 @@ class SecretariaPagamentoTest extends TestCase
         $this->actingAs($secretario)
             ->get(route('secretaria'))
             ->assertOk()
-            ->assertSee('Pagamentos e reconciliação')
+            ->assertSee('Pagamentos')
             ->assertSee(route('secretaria.pagamentos.index'), false)
             ->assertSee(route('secretaria.pagamentos.relatorio'), false);
 

@@ -33,8 +33,8 @@
                                     <tr class="text-left text-gray-600">
                                         <th class="px-4 py-3 font-semibold">Período</th>
                                         <th class="px-4 py-3 font-semibold">Inscrições</th>
-                                        <th class="px-4 py-3 font-semibold">Análise da Secretaria</th>
-                                        <th class="px-4 py-3 font-semibold">Análise dos Professores</th>
+                                        <th class="px-4 py-3 font-semibold">Secretaria</th>
+                                        <th class="px-4 py-3 font-semibold">Professores</th>
                                         <th class="px-4 py-3 font-semibold">Aceite</th>
                                         <th class="px-4 py-3 font-semibold">Status</th>
                                         <th class="px-4 py-3 font-semibold text-right">Ações</th>

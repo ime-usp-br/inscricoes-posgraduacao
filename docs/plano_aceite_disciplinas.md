@@ -305,8 +305,9 @@ Dentro do grupo `auth`, `verified`, `role.any:Admin,Secretario`:
 Route::get('/secretaria/aceites', [SecretariaAceiteController::class, 'index'])
     ->name('secretaria.aceites.index');
 
-Route::post('/secretaria/aceites/sincronizar', [SecretariaAceiteController::class, 'sincronizar'])
-    ->name('secretaria.aceites.sincronizar');
+Route::post('/secretaria/aceites/reprocessar-envios', [SecretariaAceiteController::class, 'reprocessar'])
+    ->middleware('admin')
+    ->name('secretaria.aceites.reprocessar');
 
 Route::get('/secretaria/aceites/relatorio', [SecretariaAceiteController::class, 'relatorio'])
     ->name('secretaria.aceites.relatorio');
@@ -362,11 +363,12 @@ Definir `relatorio` antes de qualquer rota com `{aceite}` para evitar conflito d
   - Carrega inscrições elegíveis e/ou com aceite.
   - Calcula indicadores e resumo por disciplina.
   - Passa para a view.
-- `sincronizar(Request $request, AceiteInscricaoService $service)`:
+- `reprocessar(Request $request, AceiteInscricaoService $service)`:
+  - Somente Admin; ação administrativa de contingência.
   - Valida `periodo_id`.
-  - Executa a sincronização.
+  - Executa a sincronização de convites faltantes e notificações não enviadas/falhas.
   - Retorna com resumo: criados, enfileirados, já notificados, respondidos, sem e-mail, análise incompleta, falhas.
-  - Registra a data/hora da última sincronização (cache/log por período).
+  - Registra data/hora, origem e resultado da última verificação de envios (cache por período).
 - `relatorio(Request $request)`:
   - Gera XLSX com os aceites do período/filtros.
 - `reenviar(AceiteInscricao $aceite, AceiteInscricaoService $service)`:
@@ -626,11 +628,11 @@ Estrutura:
    - Expirados.
    - Falhas de envio.
    - Sem e-mail.
-4. Barra de ações:
-   - “Sincronizar notificações” com modal de confirmação.
-   - “Exportar aceites (XLSX)”.
-   - “Exportar situação geral (XLSX)”.
-   - Texto com a data/hora da última sincronização.
+4. Ações e organização da tela:
+   - “Exportar aceites (XLSX)” e “Exportar situação geral (XLSX)” no cabeçalho.
+   - Cartão do período de aceite com “Alterar data final” e data/hora da última verificação de envios.
+   - Cartão de convites pendentes com “Reenviar convites pendentes”.
+   - Bloco administrativo separado, somente Admin, com “Reprocessar envios pendentes” para contingência/backfill.
 5. Tabela principal:
    - Candidato (link para `inscricoes.show`).
    - E-mail.
@@ -873,12 +875,13 @@ Reaproveitar a lógica de extração de `dados_etapa_2` já usada em `InscricaoA
 - Secretaria/Admin acessam `/secretaria/aceites`; professor e usuário comum recebem 403.
 - Card aparece em `/secretaria` apenas com a flag ligada.
 - Filtros e indicadores da tela.
-- Botão de sincronização:
-  - Cria convites faltantes.
-  - Enfileira um job por inscrição elegível.
-  - Não duplica no segundo clique.
+- Envio automático inicial:
+  - O comando agendado cria convites faltantes e enfileira um job por inscrição elegível no início da janela de aceite.
+  - Não duplica notificações já enviadas/agendadas.
   - Ignora respondidos, já notificados, sem e-mail e análise incompleta.
-  - Registra a última sincronização.
+  - Registra data/hora, origem e resultado da última verificação de envios.
+- Reprocessamento administrativo (Admin, contingência):
+  - Cria convites faltantes e reprocessa notificações não enviadas/falhas.
 - Envio automático:
   - Após a última decisão do professor, o job é despachado.
   - Não despacha se ainda houver pendência.

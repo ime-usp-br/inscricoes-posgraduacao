@@ -9,6 +9,12 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Adicionado
 
+*   **Automação e administração dos envios de aceite:**
+    *   O botão **Sincronizar notificações** foi removido da tela operacional da Secretaria; o envio inicial dos convites é feito automaticamente pelo comando agendado `aceites:sincronizar-abertos` no início da janela de aceite e pela notificação após a última decisão do professor.
+    *   A antiga sincronização ficou disponível somente para Admin como ação de contingência **Reprocessar envios pendentes** (`secretaria.aceites.reprocessar`, mantendo `secretaria.aceites.sincronizar` como alias administrativo), voltada a criar convites faltantes e reprocessar notificações não enviadas ou com falha.
+    *   O comando automático e o reprocessamento manual registram data/hora, origem e resultado da última verificação de envios por período, exibida na tela de aceites.
+    *   Tela de aceites reorganizada: exportação XLSX no cabeçalho, cartões separados para período de aceite e reenvio de convites pendentes, e bloco administrativo separado para reprocessamento de envios.
+
 *   **Reabertura e reenvio em lote de aceites:**
     *   A reabertura individual de aceite limpa os dados de notificação e envia automaticamente um novo convite ao candidato com o novo link e prazo.
     *   A reabertura em lote notifica apenas os aceites expirados efetivamente reabertos, preservando respostas e convites cancelados.

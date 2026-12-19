@@ -72,6 +72,7 @@ class SecretariaAceiteController extends Controller
             'limparFiltros' => $limparFiltros,
             'resumo' => $this->calcularResumo($periodoId, $todosPeriodos),
             'resumoDisciplinas' => $this->calcularResumoDisciplinas($periodoId, $todosPeriodos),
+            'resumoConvitesPendentes' => $this->calcularResumoConvitesPendentes($periodoId, $todosPeriodos),
             'ultimaSincronizacao' => Cache::get(AceiteInscricaoService::chaveUltimaSincronizacao($periodoId, $todosPeriodos)),
         ]);
     }
@@ -536,6 +537,69 @@ class SecretariaAceiteController extends Controller
             'expirados' => $expirados,
             'falhas' => $falhas,
             'sem_email' => $semEmail,
+        ];
+    }
+
+    /**
+     * @return array{
+     *     pendentes: int,
+     *     em_cooldown: int,
+     *     disponiveis: int,
+     *     cooldown_horas: int,
+     *     proximo_reenvio_em: ?Carbon,
+     *     tempo_restante: ?string
+     * }
+     */
+    private function calcularResumoConvitesPendentes(int $periodoId, bool $todosPeriodos): array
+    {
+        $pendentesQuery = AceiteInscricao::query()
+            ->where('status', AceiteInscricaoStatus::Pendente->value)
+            ->when(! $todosPeriodos && $periodoId > 0, fn (Builder $q) => $q->where('periodo_id', $periodoId));
+
+        $pendentes = (clone $pendentesQuery)->count();
+        $cooldownConfig = config('aceite.reenvio_cooldown_horas', 24);
+        $cooldownHoras = is_numeric($cooldownConfig) ? max(0, (int) $cooldownConfig) : 24;
+
+        if ($pendentes === 0 || $cooldownHoras === 0) {
+            return [
+                'pendentes' => $pendentes,
+                'em_cooldown' => 0,
+                'disponiveis' => $pendentes,
+                'cooldown_horas' => $cooldownHoras,
+                'proximo_reenvio_em' => null,
+                'tempo_restante' => null,
+            ];
+        }
+
+        $limiteCooldown = now()->subHours($cooldownHoras);
+        $emCooldownQuery = (clone $pendentesQuery)
+            ->whereNotNull('notificacao_enviada_em')
+            ->where('notificacao_enviada_em', '>', $limiteCooldown);
+
+        $emCooldown = (clone $emCooldownQuery)->count();
+        $primeiroEnviadoEm = (clone $emCooldownQuery)->min('notificacao_enviada_em');
+        $proximoReenvioEm = is_string($primeiroEnviadoEm)
+            ? Carbon::parse($primeiroEnviadoEm, Periodo::BRASILIA_TIMEZONE)->addHours($cooldownHoras)
+            : null;
+
+        $tempoRestante = null;
+
+        if ($proximoReenvioEm !== null) {
+            $segundosRestantes = max(0, $proximoReenvioEm->getTimestamp() - now()->getTimestamp());
+            $horasRestantes = intdiv($segundosRestantes, 3600);
+            $minutosRestantes = intdiv($segundosRestantes % 3600, 60);
+            $tempoRestante = $horasRestantes > 0
+                ? sprintf('%dh %02dmin', $horasRestantes, $minutosRestantes)
+                : sprintf('%dmin', $minutosRestantes);
+        }
+
+        return [
+            'pendentes' => $pendentes,
+            'em_cooldown' => $emCooldown,
+            'disponiveis' => max(0, $pendentes - $emCooldown),
+            'cooldown_horas' => $cooldownHoras,
+            'proximo_reenvio_em' => $proximoReenvioEm,
+            'tempo_restante' => $tempoRestante,
         ];
     }
 

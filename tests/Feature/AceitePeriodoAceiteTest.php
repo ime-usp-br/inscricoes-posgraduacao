@@ -455,6 +455,57 @@ class AceitePeriodoAceiteTest extends TestCase
     }
 
     #[Test]
+    public function card_de_convites_pendentes_exibe_contagem_cooldown_e_tempo_restante(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 15, 10, 0, 0, Periodo::BRASILIA_TIMEZONE));
+
+        $secretario = $this->usuarioComRole('Secretario');
+        $prazo = now()->addDays(5)->endOfDay();
+        $periodo = Periodo::factory()->create([
+            'data_inicio_aceite' => now()->subDay()->startOfDay(),
+            'data_fim_aceite' => $prazo,
+        ]);
+
+        $emCooldown = AceiteInscricao::factory()
+            ->paraInscricao($this->criarInscricaoAprovada($periodo))
+            ->create([
+                'status' => AceiteInscricaoStatus::Pendente,
+                'prazo_aceite_em' => $prazo,
+                'notificacao_status' => AceiteNotificacaoStatus::Enviada,
+                'notificacao_enviada_em' => now()->subHours(2),
+            ]);
+
+        AceiteInscricao::factory()
+            ->paraInscricao($this->criarInscricaoAprovada($periodo))
+            ->create([
+                'status' => AceiteInscricaoStatus::Pendente,
+                'prazo_aceite_em' => $prazo,
+                'notificacao_status' => AceiteNotificacaoStatus::Enviada,
+                'notificacao_enviada_em' => now()->subDays(3),
+            ]);
+
+        AceiteInscricao::factory()
+            ->paraInscricao($this->criarInscricaoAprovada($periodo))
+            ->respondido()
+            ->create([
+                'status' => AceiteInscricaoStatus::Respondido,
+                'prazo_aceite_em' => $prazo,
+                'notificacao_status' => AceiteNotificacaoStatus::Enviada,
+                'notificacao_enviada_em' => now()->subDays(3),
+            ]);
+
+        $this->actingAs($secretario)
+            ->get(route('secretaria.aceites.index', ['periodo_id' => $periodo->id]))
+            ->assertOk()
+            ->assertSeeText('2 convite(s) pendente(s) no período.')
+            ->assertSeeText('Cooldown de reenvio: 24h.')
+            ->assertSeeText('Cooldown ativo: 1 convite(s) em espera; faltam 22h 00min')
+            ->assertSeeText('(próximo reenvio em 16/12/2026 08:00).');
+
+        $this->assertNotNull($emCooldown->fresh());
+    }
+
+    #[Test]
     public function reabertura_individual_notifica_candidato_com_novo_convite(): void
     {
         Queue::fake();

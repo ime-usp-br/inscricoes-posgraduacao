@@ -151,6 +151,19 @@
                                     <div class="text-sm text-gray-600 dark:text-gray-400">
                                         <p class="font-medium text-gray-800 dark:text-gray-200">Convites pendentes</p>
                                         <p>Reenvia apenas convites já existentes e pendentes, respeitando o intervalo mínimo entre reenvios.</p>
+                                        <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                                            <span class="font-medium text-gray-700 dark:text-gray-300">{{ $resumoConvitesPendentes['pendentes'] }}</span> convite(s) pendente(s) no período. Cooldown de reenvio: {{ $resumoConvitesPendentes['cooldown_horas'] }}h.
+                                        </p>
+                                        @if ($resumoConvitesPendentes['em_cooldown'] > 0 && $resumoConvitesPendentes['proximo_reenvio_em'])
+                                            <p class="mt-1 text-xs font-medium text-amber-700 dark:text-amber-300">
+                                                Cooldown ativo: {{ $resumoConvitesPendentes['em_cooldown'] }} convite(s) em espera; faltam {{ $resumoConvitesPendentes['tempo_restante'] }}
+                                                (próximo reenvio em {{ $resumoConvitesPendentes['proximo_reenvio_em']->format('d/m/Y H:i') }}).
+                                            </p>
+                                        @elseif ($resumoConvitesPendentes['pendentes'] > 0)
+                                            <p class="mt-1 text-xs font-medium text-green-700 dark:text-green-300">
+                                                Reenvio disponível agora.
+                                            </p>
+                                        @endif
                                     </div>
 
                                     <form method="POST"

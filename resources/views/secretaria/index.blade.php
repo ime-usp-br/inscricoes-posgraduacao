@@ -82,10 +82,10 @@
                 <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg border border-gray-200 dark:border-gray-700">
                     <div class="p-6 space-y-4">
                         <h3 class="text-lg font-semibold text-gray-900 dark:text-gray-100">
-                            Pagamentos e reconciliação
+                            Pagamentos
                         </h3>
                         <p class="text-sm text-gray-600 dark:text-gray-400">
-                            Acompanhe pendências, consulte o WSPIX, confirme pagamentos e exporte o relatório financeiro.
+                            Acompanhe pendências, confirme pagamentos e exporte o relatório financeiro.
                         </p>
                         <div class="flex flex-col gap-2">
                             <a href="{{ route('secretaria.pagamentos.index') }}"

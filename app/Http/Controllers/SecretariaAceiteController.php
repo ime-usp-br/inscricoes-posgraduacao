@@ -137,6 +137,28 @@ class SecretariaAceiteController extends Controller
         return back()->with('success', 'Aceite reaberto para nova resposta.');
     }
 
+    public function reenviarEmLote(Request $request, AceiteInscricaoService $service): RedirectResponse
+    {
+        $this->garantirFluxoHabilitado();
+
+        $request->validate([
+            'periodo_id' => ['required', 'integer', 'exists:periodos,id'],
+        ]);
+
+        $periodo = Periodo::query()->findOrFail($request->integer('periodo_id'));
+        $resultado = $service->reenviarEmLote($periodo);
+
+        return redirect()
+            ->route('secretaria.aceites.index', ['periodo_id' => $periodo->id])
+            ->with('success', sprintf(
+                'Reenvio em lote concluído: %d convite(s) reenviado(s); %d ignorado(s); %d sem e-mail; %d falha(s).',
+                $resultado['reenviados'],
+                $resultado['ignorados'],
+                $resultado['sem_email'],
+                $resultado['falhas'],
+            ));
+    }
+
     public function reabrirEmLote(Request $request, AceiteInscricaoService $service): RedirectResponse
     {
         $this->garantirFluxoHabilitado();

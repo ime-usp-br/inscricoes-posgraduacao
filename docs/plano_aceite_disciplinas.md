@@ -8,6 +8,8 @@
 > A revisão 0.5.0 adiciona o limite de no máximo 2 disciplinas aceitas por candidato, mesmo quando há 3 disciplinas aprovadas. O servidor rejeita qualquer tentativa de aceitar mais de 2.
 >
 > A revisão 0.4.0 separa as janelas de inscrição, análise (Secretaria e professores) e aceite no período. As datas são obrigatórias para novos períodos e períodos existentes ficam com as novas datas nulas até edição manual. O aceite funciona durante sua própria janela, independentemente das inscrições, e as notificações iniciais são enviadas a partir do início do período de aceite.
+>
+> As análises da Secretaria e dos professores possuem janelas próprias e podem se sobrepor. Cada perfil só pode aprovar ou reprovar inscrições durante sua respectiva janela, e períodos existentes recebem as mesmas datas da análise anterior em ambas as janelas. Períodos diferentes não podem ter análises simultâneas, inclusive entre a análise da Secretaria de um período e a análise dos professores de outro.
 
 ## 1. Contexto e problema
 
@@ -445,9 +447,10 @@ Chamado após qualquer alteração de aprovação de Secretaria ou professor, in
 2. Em transação:
    - Remove as decisões anteriores.
    - Define novo prazo individual do aceite.
-   - Volta status para `pendente`, limpa `respondido_em`.
+   - Volta status para `pendente`, limpa `respondido_em` e os dados de notificação.
    - Mantém o histórico de auditoria.
-3. Não altera a data final do período; serve para exceções individuais.
+3. Enfileira automaticamente um novo convite com o novo link e prazo para o candidato.
+4. Não altera a data final do período; serve para exceções individuais.
 
 #### `reabrirEmLote(...)`
 
@@ -457,6 +460,7 @@ Chamado após qualquer alteração de aprovação de Secretaria ou professor, in
 4. Se a nova data estiver no futuro, reabre os aceites `expirado` como `pendente`, limpando decisões anteriores e permitindo nova resposta.
 5. Preserva respostas de aceites `respondido` e mantém aceites `cancelado` como estão.
 6. Reinicia os dados de lembrete para que o lembrete final ocorra na nova data.
+7. Enfileira automaticamente um novo convite para os aceites expirados efetivamente reabertos.
 
 #### `reenviar(...)`
 
@@ -465,6 +469,12 @@ Chamado após qualquer alteração de aprovação de Secretaria ou professor, in
 - Aplica cooldown de `ACEITE_REENVIO_COOLDOWN_HORAS`, salvo `force` administrativo.
 - Gera a URL assinada no momento do envio.
 - Incrementa tentativas e atualiza status da notificação.
+
+#### `reenviarEmLote(...)`
+
+- Reenvia os convites pendentes do período em lote.
+- Respeita o cooldown de reenvio, ignorando convites recentes, não pendentes ou sem e-mail.
+- Retorna contadores de avaliados, reenviados, ignorados, sem e-mail e falhas.
 
 #### `enviarLembretes(Periodo $periodo, bool $dryRun = false): array`
 
@@ -1073,7 +1083,7 @@ O período atual já está aberto e há candidatos aprovados antes da feature en
 | Lembrete indevido | Regra de pendência bem definida, dry-run e no máximo um lembrete por aceite. |
 | Relatório com dados parciais antes do prazo | Indicar que o relatório é uma fotografia do momento; após o prazo, é final. |
 | Mudança de escopo para integração USP | Relatório XLSX desacopla a feature da integração externa. |
-| Período sem data de análise de professor | O botão de sincronização funciona como marco operacional; não há modelagem de prazo formal. |
+| Análise dos professores fora da janela configurada | Aprovações e reprovações ficam bloqueadas fora da janela de análise dos professores definida no período. |
 
 ### 15.2 Pontos a confirmar
 

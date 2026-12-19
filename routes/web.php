@@ -8,6 +8,7 @@ use App\Http\Controllers\InscricaoPagamentoController;
 use App\Http\Controllers\InscricaoProfessorController;
 use App\Http\Controllers\PeriodoController;
 use App\Http\Controllers\SecretariaAceiteController;
+use App\Http\Controllers\SecretariaPagamentoController;
 use App\Http\Controllers\SolicitacaoIsencaoAdminController;
 use App\Http\Controllers\SolicitacaoIsencaoController;
 use App\Http\Controllers\WspixWebhookController;
@@ -66,6 +67,8 @@ Route::middleware(['auth', 'verified', 'role.any:Admin,Secretario'])->group(func
         ->name('secretaria.aceites.index');
     Route::post('/secretaria/aceites/sincronizar', [SecretariaAceiteController::class, 'sincronizar'])
         ->name('secretaria.aceites.sincronizar');
+    Route::post('/secretaria/aceites/reenviar-em-lote', [SecretariaAceiteController::class, 'reenviarEmLote'])
+        ->name('secretaria.aceites.reenviar-lote');
     Route::post('/secretaria/aceites/reabrir-em-lote', [SecretariaAceiteController::class, 'reabrirEmLote'])
         ->name('secretaria.aceites.reabrir-lote');
     Route::get('/secretaria/aceites/relatorio', [SecretariaAceiteController::class, 'relatorio'])
@@ -78,6 +81,15 @@ Route::middleware(['auth', 'verified', 'role.any:Admin,Secretario'])->group(func
     Route::post('/secretaria/aceites/{aceite}/cancelar', [SecretariaAceiteController::class, 'cancelar'])
         ->middleware('admin')
         ->name('secretaria.aceites.cancelar');
+
+    Route::get('/secretaria/pagamentos', [SecretariaPagamentoController::class, 'index'])
+        ->name('secretaria.pagamentos.index');
+    Route::get('/secretaria/pagamentos/relatorio', [SecretariaPagamentoController::class, 'relatorio'])
+        ->name('secretaria.pagamentos.relatorio');
+    Route::post('/secretaria/pagamentos/{inscricao}/consultar', [SecretariaPagamentoController::class, 'consultar'])
+        ->name('secretaria.pagamentos.consultar');
+    Route::post('/secretaria/pagamentos/{inscricao}/confirmar', [SecretariaPagamentoController::class, 'confirmar'])
+        ->name('secretaria.pagamentos.confirmar');
 
     Route::resource('periodo', PeriodoController::class);
     Route::post('/periodo/confirmar', [PeriodoController::class, 'confirmar'])

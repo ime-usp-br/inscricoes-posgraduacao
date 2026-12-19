@@ -9,13 +9,34 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Adicionado
 
+*   **Reabertura e reenvio em lote de aceites:**
+    *   A reabertura individual de aceite limpa os dados de notificação e envia automaticamente um novo convite ao candidato com o novo link e prazo.
+    *   A reabertura em lote notifica apenas os aceites expirados efetivamente reabertos, preservando respostas e convites cancelados.
+    *   Nova ação **Reenviar convites pendentes** na tela de aceites, com reenvio em lote por período respeitando cooldown, ignorando convites não pendentes ou sem e-mail e exibindo os contadores do resultado.
+
+*   **Tela de pagamentos e reconciliação da Secretaria:**
+    *   Nova tela `/secretaria/pagamentos` com busca, filtros por período e situação (em aberto, pendentes, aguardando isenção, pagos, isentos, quitados, não aplicável e reprovados por pagamento), indicadores e atalho no card em `/secretaria`.
+    *   Permite consultar novamente o status no WSPIX e confirmar manualmente pagamentos pendentes com motivo opcional, registro na auditoria da inscrição, log da operação e notificação ao candidato.
+    *   Exportação XLSX do relatório financeiro respeitando os filtros selecionados, com dados do candidato, Pix, disciplinas com taxa, situação e datas.
+
+*   **Notificações transacionais ao candidato:**
+    *   Envio de e-mails enfileirados para confirmação da inscrição (com protocolo, disciplinas e orientação/link de pagamento), confirmação de pagamento e mudanças de status na análise da Secretaria e dos professores, incluindo reprovação automática por pagamento.
+    *   As mensagens usam a inscrição como notificável, registram `EmailLog`, respeitam candidatos sem e-mail e podem ser desabilitadas por `NOTIFICACOES_CANDIDATO_HABILITADO`.
+    *   Confirmações duplicadas de pagamento e ações repetidas sem mudança de status não reenviam notificações.
+
+*   **Auditoria de modelos críticos:**
+    *   Inscrições, períodos e disciplinas ofertadas passam a registrar criação, atualização e exclusão na auditoria.
+    *   Dados pessoais da etapa 2, QR Code Pix e snapshot bruto de ministrantes são excluídos dos registros de auditoria.
+    *   O registro de auditoria também é habilitado para operações executadas via console/comandos, podendo ser controlado por `AUDITING_CONSOLE`.
+
 *   **Etapas do período (inscrição, análise e aceite):**
-    *   Períodos passam a definir datas próprias de início e fim para inscrições, análise (Secretaria e professores) e aceite.
-    *   As janelas podem se sobrepor, mas devem respeitar a ordem das etapas.
+    *   Períodos passam a definir datas próprias de início e fim para inscrições, análise da Secretaria, análise dos professores e aceite.
+    *   As janelas podem se sobrepor, inclusive entre as análises da Secretaria e dos professores de um mesmo período, mas devem respeitar a ordem das etapas.
+    *   Períodos diferentes não podem ter análises simultâneas: qualquer janela de análise da Secretaria ou dos professores de um período não pode sobrepor as análises de outro período.
     *   O status do período passa a ser exibido como `Inscrições`, `Análise`, `Aceite` ou `Fechado`.
-    *   A listagem de períodos exibe as três janelas de datas e o status atualizado.
-    *   Inscrições ficam limitadas à janela de inscrições, e as aprovações da Secretaria e dos professores à janela de análise.
-    *   Períodos existentes permanecem com as novas datas nulas até edição manual.
+    *   A listagem e os detalhes de períodos exibem as janelas de inscrições, das análises da Secretaria e dos professores e de aceite, além do status atualizado.
+    *   Inscrições ficam limitadas à janela de inscrições, e as aprovações e reprovações da Secretaria e dos professores ficam limitadas às suas próprias janelas de análise.
+    *   Na separação das análises, períodos existentes recebem as mesmas datas da análise anterior nas janelas da Secretaria e dos professores; períodos sem datas de análise permanecem com as novas datas nulas até edição manual.
 
 *   **Aceite de disciplinas pelos candidatos:**
     *   Fluxo público por link assinado para o candidato revisar as resoluções e confirmar quais disciplinas aprovadas deseja cursar.
@@ -67,6 +88,18 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
     *   Restrito à reprovação individual pela secretaria; a área do professor não grava nem edita esse motivo.
 
 ### Corrigido
+
+*   **Proteção contra reinício de inscrição:**
+    *   A rota de reinício só apaga inscrições ainda em preenchimento (antes da etapa 3).
+    *   Inscrições concluídas ou com pagamento, análise, isenção ou aceite iniciados são preservadas, assim como seus arquivos e a sessão do candidato.
+
+*   **Lembretes de aprovação aos professores fora da janela de análise:**
+    *   O comando `professor:enviar-lembretes-aprovacao` agora considera apenas inscrições de períodos com a análise dos professores aberta.
+    *   Lembretes não são enviados antes da abertura nem depois do encerramento da janela de análise dos professores; a janela da Secretaria não interfere nessa regra.
+
+*   **Idempotência e concorrência no pagamento Pix:**
+    *   Operações de geração, consulta, verificação e confirmação do Pix agora bloqueiam a inscrição em transação e releem o estado persistido antes de agir, evitando cobranças duplicadas em requisições simultâneas ou com dados desatualizados.
+    *   Confirmações duplicadas do webhook ou da verificação manual são idempotentes, preservam a data do primeiro pagamento e não revertem pagamentos já concluídos.
 
 *   **Perfil do candidato no detalhe da inscrição:**
     *   A página de detalhe exibe todos os estados de perfil (`Aluno USP regular`, `Ex-aluno USP regular` e `Público externo`), inclusive no campo de tipo de cadastro da etapa 2.

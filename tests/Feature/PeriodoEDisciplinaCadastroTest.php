@@ -56,8 +56,10 @@ class PeriodoEDisciplinaCadastroTest extends TestCase
                 'tipo' => PeriodoTipo::Regular->value,
                 'data_inicio_inscricao' => '2026-05-20',
                 'data_fim_inscricao' => '2026-05-26',
-                'data_inicio_analise' => '2026-05-27',
-                'data_fim_analise' => '2026-06-05',
+                'data_inicio_analise_secretaria' => '2026-05-27',
+                'data_inicio_analise_professor' => '2026-05-27',
+                'data_fim_analise_secretaria' => '2026-06-05',
+                'data_fim_analise_professor' => '2026-06-05',
                 'data_inicio_aceite' => '2026-06-06',
                 'data_fim_aceite' => '2026-06-15',
             ])
@@ -69,8 +71,10 @@ class PeriodoEDisciplinaCadastroTest extends TestCase
         $this->assertSame(\App\Enums\PeriodoStatus::Inscricoes, $periodo->status);
         $this->assertSame('2026-05-20 00:00:00', $periodo->getRawOriginal('data_inicio_inscricao'));
         $this->assertSame('2026-05-26 23:59:59', $periodo->getRawOriginal('data_fim_inscricao'));
-        $this->assertSame('2026-05-27 00:00:00', $periodo->getRawOriginal('data_inicio_analise'));
-        $this->assertSame('2026-06-05 23:59:59', $periodo->getRawOriginal('data_fim_analise'));
+        $this->assertSame('2026-05-27 00:00:00', $periodo->getRawOriginal('data_inicio_analise_secretaria'));
+        $this->assertSame('2026-06-05 23:59:59', $periodo->getRawOriginal('data_fim_analise_secretaria'));
+        $this->assertSame('2026-05-27 00:00:00', $periodo->getRawOriginal('data_inicio_analise_professor'));
+        $this->assertSame('2026-06-05 23:59:59', $periodo->getRawOriginal('data_fim_analise_professor'));
         $this->assertSame('2026-06-06 00:00:00', $periodo->getRawOriginal('data_inicio_aceite'));
         $this->assertSame('2026-06-15 23:59:59', $periodo->getRawOriginal('data_fim_aceite'));
         $this->assertTrue($periodo->is(Periodo::ativoParaInscricoes()));
@@ -99,8 +103,10 @@ class PeriodoEDisciplinaCadastroTest extends TestCase
                 'tipo' => PeriodoTipo::Regular->value,
                 'data_inicio_inscricao' => '2026-05-20',
                 'data_fim_inscricao' => '2026-05-26',
-                'data_inicio_analise' => '2026-05-27',
-                'data_fim_analise' => '2026-06-05',
+                'data_inicio_analise_secretaria' => '2026-05-27',
+                'data_inicio_analise_professor' => '2026-05-27',
+                'data_fim_analise_secretaria' => '2026-06-05',
+                'data_fim_analise_professor' => '2026-06-05',
                 'data_inicio_aceite' => '2026-06-06',
                 'data_fim_aceite' => '2026-06-15',
             ])
@@ -140,8 +146,10 @@ class PeriodoEDisciplinaCadastroTest extends TestCase
                 'tipo' => PeriodoTipo::Regular->value,
                 'data_inicio_inscricao' => '2026-06-01',
                 'data_fim_inscricao' => '2026-06-30',
-                'data_inicio_analise' => '2026-07-01',
-                'data_fim_analise' => '2026-07-31',
+                'data_inicio_analise_secretaria' => '2026-07-01',
+                'data_inicio_analise_professor' => '2026-07-01',
+                'data_fim_analise_secretaria' => '2026-07-31',
+                'data_fim_analise_professor' => '2026-07-31',
                 'data_inicio_aceite' => '2026-08-01',
                 'data_fim_aceite' => '2026-08-31',
             ])
@@ -179,8 +187,10 @@ class PeriodoEDisciplinaCadastroTest extends TestCase
                 'tipo' => PeriodoTipo::Regular->value,
                 'data_inicio_inscricao' => '2026-08-01',
                 'data_fim_inscricao' => '2026-08-31',
-                'data_inicio_analise' => '2026-09-01',
-                'data_fim_analise' => '2026-09-30',
+                'data_inicio_analise_secretaria' => '2026-09-01',
+                'data_inicio_analise_professor' => '2026-09-01',
+                'data_fim_analise_secretaria' => '2026-09-30',
+                'data_fim_analise_professor' => '2026-09-30',
                 'data_inicio_aceite' => '2026-10-01',
                 'data_fim_aceite' => '2026-10-31',
             ])
@@ -238,8 +248,10 @@ class PeriodoEDisciplinaCadastroTest extends TestCase
         $periodo = Periodo::factory()->create([
             'data_inicio_inscricao' => '2026-06-01',
             'data_fim_inscricao' => '2026-06-10',
-            'data_inicio_analise' => '2026-06-05',
-            'data_fim_analise' => '2026-06-20',
+            'data_inicio_analise_secretaria' => '2026-06-05',
+            'data_inicio_analise_professor' => '2026-06-05',
+            'data_fim_analise_secretaria' => '2026-06-20',
+            'data_fim_analise_professor' => '2026-06-20',
             'data_inicio_aceite' => '2026-06-15',
             'data_fim_aceite' => '2026-06-30',
         ]);

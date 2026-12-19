@@ -1155,6 +1155,37 @@ class Inscricao extends Model
         return $resultado;
     }
 
+    public function podeSerReiniciada(): bool
+    {
+        if ($this->etapa_concluida >= 3 || $this->concluido_em !== null) {
+            return false;
+        }
+
+        if ($this->status !== InscricaoStatus::Inscrito) {
+            return false;
+        }
+
+        if (filled($this->pagamentos_disciplinas) || filled($this->pix_idfpix)) {
+            return false;
+        }
+
+        foreach ([
+            'aprovacao_obrigatoria_secretaria',
+            'aprovacao_opcional_1_secretaria',
+            'aprovacao_opcional_2_secretaria',
+            'aprovacao_obrigatoria_professor',
+            'aprovacao_opcional_1_professor',
+            'aprovacao_opcional_2_professor',
+        ] as $campo) {
+            if ($this->{$campo} !== null) {
+                return false;
+            }
+        }
+
+        return ! $this->solicitacaoIsencao()->exists()
+            && ! $this->aceiteInscricao()->exists();
+    }
+
     public function podeSolicitarIsencao(): bool
     {
         if (! config('isencao.habilitado', false)) {

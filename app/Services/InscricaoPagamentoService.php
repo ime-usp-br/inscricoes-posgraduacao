@@ -7,6 +7,7 @@ use App\Enums\SolicitacaoIsencaoStatus;
 use App\Models\Inscricao;
 use App\Models\Periodo;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Throwable;
 
@@ -48,13 +49,15 @@ class InscricaoPagamentoService
      */
     public function gerarPix(Inscricao $inscricao): array
     {
-        if ($inscricao->temSolicitacaoIsencaoDecidida() && $inscricao->prazoPagamentoExpirado()) {
-            throw new RuntimeException(
-                'O prazo para pagamento após a decisão da isenção expirou. Solicite a extensão do prazo à secretaria.'
-            );
-        }
+        return $this->comBloqueioDaInscricao($inscricao, function (Inscricao $inscricao): array {
+            if ($inscricao->temSolicitacaoIsencaoDecidida() && $inscricao->prazoPagamentoExpirado()) {
+                throw new RuntimeException(
+                    'O prazo para pagamento após a decisão da isenção expirou. Solicite a extensão do prazo à secretaria.'
+                );
+            }
 
-        return $this->garantirPixAtivo($inscricao);
+            return $this->garantirPixAtivoBloqueado($inscricao);
+        });
     }
 
     /**
@@ -64,32 +67,34 @@ class InscricaoPagamentoService
      */
     public function pixAtual(Inscricao $inscricao): ?array
     {
-        $idfpix = $inscricao->pix_idfpix;
-        if ($idfpix === null) {
-            return null;
-        }
+        return $this->comBloqueioDaInscricao($inscricao, function (Inscricao $inscricao): ?array {
+            $idfpix = $inscricao->pix_idfpix;
+            if ($idfpix === null) {
+                return null;
+            }
 
-        if ($inscricao->temIsencaoPendente()) {
-            throw new RuntimeException(
-                'O pagamento está indisponível enquanto a solicitação de isenção estiver pendente.'
-            );
-        }
+            if ($inscricao->temIsencaoPendente()) {
+                throw new RuntimeException(
+                    'O pagamento está indisponível enquanto a solicitação de isenção estiver pendente.'
+                );
+            }
 
-        $this->garantirGeracaoDePixPermitida($inscricao);
+            $this->garantirGeracaoDePixPermitida($inscricao);
 
-        $dados = $this->wspix->consultar($idfpix);
+            $dados = $this->wspix->consultar($idfpix);
 
-        $quantidade = $this->quantidadeDisciplinasComPagamento($inscricao);
+            $quantidade = $this->quantidadeDisciplinasComPagamento($inscricao);
 
-        if ($this->pixEstaConcluido($dados)) {
-            $this->confirmarPagamento($inscricao, $dados);
+            if ($this->pixEstaConcluido($dados)) {
+                $this->confirmarPagamentoBloqueado($inscricao, $dados);
+
+                return $dados;
+            }
+
+            $this->atualizarPixDaConsultaBloqueada($inscricao, $dados, $quantidade, $this->valorTotal($inscricao));
 
             return $dados;
-        }
-
-        $this->atualizarPixDaConsulta($inscricao, $dados, $quantidade, $this->valorTotal($inscricao));
-
-        return $dados;
+        });
     }
 
     /**
@@ -98,6 +103,92 @@ class InscricaoPagamentoService
      * @return array<string, mixed> dados do Pix (consulta ou geração)
      */
     public function garantirPixAtivo(Inscricao $inscricao): array
+    {
+        return $this->comBloqueioDaInscricao(
+            $inscricao,
+            fn (Inscricao $inscricao): array => $this->garantirPixAtivoBloqueado($inscricao),
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function verificarPagamento(Inscricao $inscricao): array
+    {
+        return $this->comBloqueioDaInscricao($inscricao, function (Inscricao $inscricao): array {
+            if ($inscricao->temIsencaoPendente()) {
+                throw new RuntimeException(
+                    'O pagamento está indisponível enquanto a solicitação de isenção estiver pendente.'
+                );
+            }
+
+            if ($inscricao->temSolicitacaoIsencaoDecidida() && $inscricao->prazoPagamentoExpirado()) {
+                throw new RuntimeException(
+                    'O prazo para pagamento após a decisão da isenção expirou. Solicite a extensão do prazo à secretaria.'
+                );
+            }
+
+            if ($inscricao->pix_idfpix === null) {
+                throw new RuntimeException('Gere a cobrança Pix antes de verificar o pagamento.');
+            }
+
+            $dados = $this->wspix->consultar($inscricao->pix_idfpix, verificar: true);
+
+            if ($this->pixEstaConcluido($dados)) {
+                $this->confirmarPagamentoBloqueado($inscricao, $dados);
+            } else {
+                $quantidade = $this->quantidadeDisciplinasComPagamento($inscricao);
+                $this->atualizarPixDaConsultaBloqueada($inscricao, $dados, $quantidade, $this->valorTotal($inscricao));
+            }
+
+            return $dados;
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $dados
+     */
+    public function confirmarPagamento(Inscricao $inscricao, array $dados): void
+    {
+        $this->comBloqueioDaInscricao($inscricao, function (Inscricao $inscricao) use ($dados): void {
+            $this->confirmarPagamentoBloqueado($inscricao, $dados);
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $dados
+     */
+    private function confirmarPagamentoBloqueado(Inscricao $inscricao, array $dados): void
+    {
+        $solicitacao = $inscricao->solicitacaoIsencao;
+
+        $isencaoAtiva = $solicitacao !== null && in_array(
+            $solicitacao->status,
+            [SolicitacaoIsencaoStatus::Pendente, SolicitacaoIsencaoStatus::Aprovada],
+            true
+        );
+
+        if (! $inscricao->temPagamentoEmAberto() && ! $isencaoAtiva) {
+            return;
+        }
+
+        $inscricao->marcarTodasDisciplinasPagas();
+
+        $pagoEm = $this->parseDataPagamentoWspix($dados['dataPag'] ?? null);
+
+        $inscricao->pix_status = 'Concluído';
+        $inscricao->pix_pago_em = $pagoEm;
+        $inscricao->save();
+
+        if ($solicitacao !== null) {
+            $this->isencao->cancelarPorPagamento($solicitacao, $pagoEm);
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function garantirPixAtivoBloqueado(Inscricao $inscricao): array
     {
         if ($inscricao->temIsencaoPendente()) {
             throw new RuntimeException(
@@ -125,80 +216,48 @@ class InscricaoPagamentoService
             $dados = $this->wspix->consultar($inscricao->pix_idfpix);
 
             if ($this->pixEstaConcluido($dados)) {
-                $this->confirmarPagamento($inscricao, $dados);
+                $this->confirmarPagamentoBloqueado($inscricao, $dados);
 
                 return $dados;
             }
 
-            $this->atualizarPixDaConsulta($inscricao, $dados, $quantidade, $valor);
+            $this->atualizarPixDaConsultaBloqueada($inscricao, $dados, $quantidade, $valor);
 
             return $dados;
         }
 
-        return $this->gerarNovoPix($inscricao, $quantidade, $valor);
+        return $this->gerarNovoPixBloqueado($inscricao, $quantidade, $valor);
     }
 
     /**
-     * @return array<string, mixed>
+     * Serializa as operações de pagamento da inscrição, relendo o estado
+     * persistido enquanto a linha está bloqueada para evitar cobranças ou
+     * confirmações duplicadas em requisições concorrentes.
+     *
+     * @template T
+     *
+     * @param  callable(Inscricao): T  $callback
+     * @return T
      */
-    public function verificarPagamento(Inscricao $inscricao): array
+    private function comBloqueioDaInscricao(Inscricao $inscricao, callable $callback): mixed
     {
-        if ($inscricao->temIsencaoPendente()) {
-            throw new RuntimeException(
-                'O pagamento está indisponível enquanto a solicitação de isenção estiver pendente.'
-            );
-        }
+        /** @var T $resultado */
+        $resultado = DB::transaction(function () use ($inscricao, $callback): mixed {
+            $bloqueada = Inscricao::query()
+                ->whereKey($inscricao->getKey())
+                ->lockForUpdate()
+                ->first();
 
-        if ($inscricao->temSolicitacaoIsencaoDecidida() && $inscricao->prazoPagamentoExpirado()) {
-            throw new RuntimeException(
-                'O prazo para pagamento após a decisão da isenção expirou. Solicite a extensão do prazo à secretaria.'
-            );
-        }
+            if (! $bloqueada instanceof Inscricao) {
+                throw new RuntimeException('Inscrição não encontrada.');
+            }
 
-        if ($inscricao->pix_idfpix === null) {
-            throw new RuntimeException('Gere a cobrança Pix antes de verificar o pagamento.');
-        }
+            return $callback($bloqueada);
+        });
 
-        $dados = $this->wspix->consultar($inscricao->pix_idfpix, verificar: true);
+        $inscricao->refresh();
 
-        if ($this->pixEstaConcluido($dados)) {
-            $this->confirmarPagamento($inscricao, $dados);
-        } else {
-            $quantidade = $this->quantidadeDisciplinasComPagamento($inscricao);
-            $this->atualizarPixDaConsulta($inscricao, $dados, $quantidade, $this->valorTotal($inscricao));
-        }
-
-        return $dados;
-    }
-
-    /**
-     * @param  array<string, mixed>  $dados
-     */
-    public function confirmarPagamento(Inscricao $inscricao, array $dados): void
-    {
-        $solicitacao = $inscricao->solicitacaoIsencao;
-
-        $isencaoAtiva = $solicitacao !== null && in_array(
-            $solicitacao->status,
-            [SolicitacaoIsencaoStatus::Pendente, SolicitacaoIsencaoStatus::Aprovada],
-            true
-        );
-
-        if (! $inscricao->temPagamentoEmAberto() && ! $isencaoAtiva) {
-            return;
-        }
-
-        $inscricao->marcarTodasDisciplinasPagas();
-
-        $pagoEm = $this->parseDataPagamentoWspix($dados['dataPag'] ?? null);
-
-        $inscricao->pix_status = 'Concluído';
-        $inscricao->pix_pago_em = $pagoEm;
-        $inscricao->save();
-
-        if ($solicitacao !== null) {
-            $this->isencao->cancelarPorPagamento($solicitacao, $pagoEm);
-        }
+        return $resultado;
     }
 
     private function garantirGeracaoDePixPermitida(Inscricao $inscricao): void
@@ -219,7 +278,7 @@ class InscricaoPagamentoService
     /**
      * @return array<string, mixed>
      */
-    private function gerarNovoPix(Inscricao $inscricao, int $quantidade, float $valor): array
+    private function gerarNovoPixBloqueado(Inscricao $inscricao, int $quantidade, float $valor): array
     {
         $cpf = $inscricao->cpfCandidato();
         if ($cpf === null) {
@@ -284,12 +343,19 @@ class InscricaoPagamentoService
     /**
      * @param  array<string, mixed>  $dados
      */
-    private function atualizarPixDaConsulta(
+    private function atualizarPixDaConsultaBloqueada(
         Inscricao $inscricao,
         array $dados,
         int $quantidade,
         float $valor,
     ): void {
+        if (
+            $inscricao->pix_pago_em !== null
+            || in_array($inscricao->pix_status, ['Concluído', 'Pago'], true)
+        ) {
+            return;
+        }
+
         $status = $this->stringDoPayloadWspix($dados['status'] ?? null) ?? $inscricao->pix_status;
 
         $inscricao->pix_status = $status;

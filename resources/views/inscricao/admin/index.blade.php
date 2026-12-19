@@ -97,7 +97,7 @@
                     @if (! $aguardandoSelecaoPeriodo)
                     @if (! $analiseAberta)
                         <div class="rounded-md border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/30 px-4 py-3 text-sm text-amber-800 dark:text-amber-200" role="status">
-                            As aprovações pela Secretaria estão disponíveis somente durante o período de análise.
+                            As aprovações pela Secretaria estão disponíveis somente durante o período de análise da Secretaria.
                         </div>
                     @endif
                     <form

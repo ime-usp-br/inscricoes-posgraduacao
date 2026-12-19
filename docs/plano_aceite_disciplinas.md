@@ -8,6 +8,8 @@
 > A revisão 0.5.0 adiciona o limite de no máximo 2 disciplinas aceitas por candidato, mesmo quando há 3 disciplinas aprovadas. O servidor rejeita qualquer tentativa de aceitar mais de 2.
 >
 > A revisão 0.4.0 separa as janelas de inscrição, análise (Secretaria e professores) e aceite no período. As datas são obrigatórias para novos períodos e períodos existentes ficam com as novas datas nulas até edição manual. O aceite funciona durante sua própria janela, independentemente das inscrições, e as notificações iniciais são enviadas a partir do início do período de aceite.
+>
+> As análises da Secretaria e dos professores possuem janelas próprias e podem se sobrepor. Cada perfil só pode aprovar ou reprovar inscrições durante sua respectiva janela, e períodos existentes recebem as mesmas datas da análise anterior em ambas as janelas.
 
 ## 1. Contexto e problema
 
@@ -1073,7 +1075,7 @@ O período atual já está aberto e há candidatos aprovados antes da feature en
 | Lembrete indevido | Regra de pendência bem definida, dry-run e no máximo um lembrete por aceite. |
 | Relatório com dados parciais antes do prazo | Indicar que o relatório é uma fotografia do momento; após o prazo, é final. |
 | Mudança de escopo para integração USP | Relatório XLSX desacopla a feature da integração externa. |
-| Período sem data de análise de professor | O botão de sincronização funciona como marco operacional; não há modelagem de prazo formal. |
+| Análise dos professores fora da janela configurada | Aprovações e reprovações ficam bloqueadas fora da janela de análise dos professores definida no período. |
 
 ### 15.2 Pontos a confirmar
 

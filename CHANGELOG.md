@@ -9,6 +9,11 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Adicionado
 
+*   **Tela de pagamentos e reconciliação da Secretaria:**
+    *   Nova tela `/secretaria/pagamentos` com busca, filtros por período e situação (em aberto, pendentes, aguardando isenção, pagos, isentos, quitados, não aplicável e reprovados por pagamento), indicadores e atalho no card em `/secretaria`.
+    *   Permite consultar novamente o status no WSPIX e confirmar manualmente pagamentos pendentes com motivo opcional, registro na auditoria da inscrição, log da operação e notificação ao candidato.
+    *   Exportação XLSX do relatório financeiro respeitando os filtros selecionados, com dados do candidato, Pix, disciplinas com taxa, situação e datas.
+
 *   **Notificações transacionais ao candidato:**
     *   Envio de e-mails enfileirados para confirmação da inscrição (com protocolo, disciplinas e orientação/link de pagamento), confirmação de pagamento e mudanças de status na análise da Secretaria e dos professores, incluindo reprovação automática por pagamento.
     *   As mensagens usam a inscrição como notificável, registram `EmailLog`, respeitam candidatos sem e-mail e podem ser desabilitadas por `NOTIFICACOES_CANDIDATO_HABILITADO`.

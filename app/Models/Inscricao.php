@@ -16,13 +16,16 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Notifications\Notifiable;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use OwenIt\Auditing\Auditable as AuditableTrait;
+use OwenIt\Auditing\Contracts\Auditable;
 use RuntimeException;
 
-class Inscricao extends Model
+class Inscricao extends Model implements Auditable
 {
     /** @var list<string> */
     public const DEPARTAMENTOS_COM_PAGAMENTO = ['MAC', 'MAE'];
@@ -35,7 +38,18 @@ class Inscricao extends Model
     public const SLOTS_DISCIPLINA = ['obrigatoria', 'opcional_1', 'opcional_2'];
 
     /** @use HasFactory<\Database\Factories\InscricaoFactory> */
-    use HasFactory;
+    use AuditableTrait, HasFactory, Notifiable;
+
+    /**
+     * Atributos excluídos da auditoria para evitar duplicação de dados
+     * pessoais sensíveis e payloads técnicos volumosos.
+     *
+     * @var list<string>
+     */
+    protected $auditExclude = [
+        'dados_etapa_2',
+        'pix_qr_code',
+    ];
 
     protected static function booted(): void
     {
@@ -981,6 +995,11 @@ class Inscricao extends Model
         return $this->hasOne(AceiteInscricao::class);
     }
 
+    public function routeNotificationForMail(object $notification): ?string
+    {
+        return $this->email;
+    }
+
     /**
      * @phpstan-return BelongsTo<DisciplinaOfertada, $this>
      */
@@ -1153,6 +1172,37 @@ class Inscricao extends Model
         }
 
         return $resultado;
+    }
+
+    public function podeSerReiniciada(): bool
+    {
+        if ($this->etapa_concluida >= 3 || $this->concluido_em !== null) {
+            return false;
+        }
+
+        if ($this->status !== InscricaoStatus::Inscrito) {
+            return false;
+        }
+
+        if (filled($this->pagamentos_disciplinas) || filled($this->pix_idfpix)) {
+            return false;
+        }
+
+        foreach ([
+            'aprovacao_obrigatoria_secretaria',
+            'aprovacao_opcional_1_secretaria',
+            'aprovacao_opcional_2_secretaria',
+            'aprovacao_obrigatoria_professor',
+            'aprovacao_opcional_1_professor',
+            'aprovacao_opcional_2_professor',
+        ] as $campo) {
+            if ($this->{$campo} !== null) {
+                return false;
+            }
+        }
+
+        return ! $this->solicitacaoIsencao()->exists()
+            && ! $this->aceiteInscricao()->exists();
     }
 
     public function podeSolicitarIsencao(): bool

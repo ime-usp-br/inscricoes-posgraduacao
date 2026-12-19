@@ -13,8 +13,10 @@
             $periodoPreview = new \App\Models\Periodo([
                 'data_inicio_inscricao' => $validated['data_inicio_inscricao'],
                 'data_fim_inscricao' => $validated['data_fim_inscricao'],
-                'data_inicio_analise' => $validated['data_inicio_analise'],
-                'data_fim_analise' => $validated['data_fim_analise'],
+                'data_inicio_analise_secretaria' => $validated['data_inicio_analise_secretaria'],
+                'data_fim_analise_secretaria' => $validated['data_fim_analise_secretaria'],
+                'data_inicio_analise_professor' => $validated['data_inicio_analise_professor'],
+                'data_fim_analise_professor' => $validated['data_fim_analise_professor'],
                 'data_inicio_aceite' => $validated['data_inicio_aceite'],
                 'data_fim_aceite' => $validated['data_fim_aceite'],
             ]);
@@ -32,7 +34,8 @@
                     <li><strong>Nome:</strong> {{ $validated['nome'] }}</li>
                 @endif
                 <li><strong>Inscrições:</strong> {{ \Carbon\Carbon::parse($validated['data_inicio_inscricao'])->format('d/m/Y') }} até {{ \Carbon\Carbon::parse($validated['data_fim_inscricao'])->format('d/m/Y') }}</li>
-                <li><strong>Análise:</strong> {{ \Carbon\Carbon::parse($validated['data_inicio_analise'])->format('d/m/Y') }} até {{ \Carbon\Carbon::parse($validated['data_fim_analise'])->format('d/m/Y') }}</li>
+                <li><strong>Análise da Secretaria:</strong> {{ \Carbon\Carbon::parse($validated['data_inicio_analise_secretaria'])->format('d/m/Y') }} até {{ \Carbon\Carbon::parse($validated['data_fim_analise_secretaria'])->format('d/m/Y') }}</li>
+                <li><strong>Análise dos Professores:</strong> {{ \Carbon\Carbon::parse($validated['data_inicio_analise_professor'])->format('d/m/Y') }} até {{ \Carbon\Carbon::parse($validated['data_fim_analise_professor'])->format('d/m/Y') }}</li>
                 <li><strong>Aceite:</strong> {{ \Carbon\Carbon::parse($validated['data_inicio_aceite'])->format('d/m/Y') }} até {{ \Carbon\Carbon::parse($validated['data_fim_aceite'])->format('d/m/Y') }}</li>
                 <li>
                     <strong>Status atual:</strong>

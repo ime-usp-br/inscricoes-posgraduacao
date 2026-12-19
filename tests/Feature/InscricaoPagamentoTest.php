@@ -7,6 +7,7 @@ use App\Models\DisciplinaOfertada;
 use App\Models\Inscricao;
 use App\Models\Periodo;
 use App\Models\User;
+use App\Services\InscricaoPagamentoService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\Test;
@@ -378,6 +379,108 @@ class InscricaoPagamentoTest extends TestCase
             ->assertSee($pago->nome_completo)
             ->assertSee($isento->nome_completo)
             ->assertDontSee($pendente->nome_completo);
+    }
+
+    #[Test]
+    public function gerar_pix_reaproveita_cobranca_existente_com_modelo_desatualizado(): void
+    {
+        $periodo = Periodo::factory()->create();
+        $inscricao = $this->inscricaoComPagamentoPendente($periodo->id);
+        $modeloDesatualizado = Inscricao::query()->findOrFail($inscricao->id);
+
+        $service = app(InscricaoPagamentoService::class);
+        $service->gerarPix($inscricao);
+        $service->gerarPix($modeloDesatualizado);
+
+        $geracoes = Http::recorded()
+            ->filter(fn (array $par): bool => str_contains($par[0]->url(), '/pix/gerar'))
+            ->count();
+
+        $this->assertSame(1, $geracoes);
+        $this->assertSame('PIX-TEST-001', $modeloDesatualizado->pix_idfpix);
+        $this->assertSame('PIX-TEST-001', $inscricao->fresh()->pix_idfpix);
+    }
+
+    #[Test]
+    public function confirmar_pagamento_duplicado_preserva_a_data_do_primeiro_pagamento(): void
+    {
+        $periodo = Periodo::factory()->create();
+        $inscricao = $this->inscricaoComPagamentoPendente($periodo->id);
+        $primeiraLeitura = Inscricao::query()->findOrFail($inscricao->id);
+        $segundaLeitura = Inscricao::query()->findOrFail($inscricao->id);
+
+        $service = app(InscricaoPagamentoService::class);
+        $service->confirmarPagamento($primeiraLeitura, [
+            'dataPag' => '10/12/2026 10:00:00',
+        ]);
+        $service->confirmarPagamento($segundaLeitura, [
+            'dataPag' => '11/12/2026 12:00:00',
+        ]);
+
+        $inscricao->refresh();
+
+        $this->assertSame('2026-12-10 10:00:00', $inscricao->pix_pago_em?->toDateTimeString());
+        $this->assertSame('Concluído', $inscricao->pix_status);
+        $this->assertSame(PagamentoDisciplinaStatus::Pago->value, $inscricao->pagamentos_disciplinas['obrigatoria']);
+        $this->assertSame('2026-12-10 10:00:00', $segundaLeitura->pix_pago_em?->toDateTimeString());
+    }
+
+    #[Test]
+    public function webhook_wspix_e_idempotente_ao_receber_evento_duplicado(): void
+    {
+        $periodo = Periodo::factory()->create();
+        $inscricao = $this->inscricaoComPagamentoPendente($periodo->id, [
+            'pix_idfpix' => 'PIX-WEBHOOK-DUPLICADO',
+            'pix_status' => 'Ativo',
+        ]);
+
+        $payload = [
+            'idfpix' => 'PIX-WEBHOOK-DUPLICADO',
+            'status' => 'Pago',
+            'dataPag' => '10/12/2026 10:00:00',
+        ];
+
+        $this->postJson(route('webhooks.wspix'), $payload, [
+            'X-Token' => 'test-webhook-token',
+        ])->assertOk();
+
+        $inscricao->refresh();
+        $pagoEm = $inscricao->pix_pago_em?->toDateTimeString();
+        $this->assertSame('2026-12-10 10:00:00', $pagoEm);
+
+        $this->postJson(route('webhooks.wspix'), array_merge($payload, [
+            'dataPag' => '11/12/2026 12:00:00',
+        ]), [
+            'X-Token' => 'test-webhook-token',
+        ])->assertOk();
+
+        $inscricao->refresh();
+
+        $this->assertSame($pagoEm, $inscricao->pix_pago_em?->toDateTimeString());
+        $this->assertSame('Concluído', $inscricao->pix_status);
+        $this->assertSame(PagamentoDisciplinaStatus::Pago->value, $inscricao->pagamentos_disciplinas['obrigatoria']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $extras
+     */
+    private function inscricaoComPagamentoPendente(int $periodoId, array $extras = []): Inscricao
+    {
+        $mac = DisciplinaOfertada::factory()->create([
+            'periodo_id' => $periodoId,
+            'departamento' => 'MAC',
+        ]);
+
+        $inscricao = $this->inscricaoNaoUspNaoFormado($periodoId);
+        $inscricao->update(array_merge([
+            'disciplina_obrigatoria_id' => $mac->id,
+            'justificativa_disciplina_obrigatoria' => 'Justificativa.',
+            'etapa_concluida' => 3,
+            'concluido_em' => now(),
+            'pagamentos_disciplinas' => ['obrigatoria' => PagamentoDisciplinaStatus::Pendente->value],
+        ], $extras));
+
+        return $inscricao;
     }
 
     private function inscricaoNaoUspNaoFormado(int $periodoId): Inscricao

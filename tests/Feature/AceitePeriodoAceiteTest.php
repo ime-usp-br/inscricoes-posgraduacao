@@ -401,8 +401,10 @@ class AceitePeriodoAceiteTest extends TestCase
                 'nome' => null,
                 'data_inicio_inscricao' => now()->subWeek()->toDateString(),
                 'data_fim_inscricao' => now()->addWeek()->toDateString(),
-                'data_inicio_analise' => now()->subWeek()->addDay()->toDateString(),
-                'data_fim_analise' => now()->addWeek()->addDays(5)->toDateString(),
+                'data_inicio_analise_secretaria' => now()->subWeek()->addDay()->toDateString(),
+                'data_inicio_analise_professor' => now()->subWeek()->addDay()->toDateString(),
+                'data_fim_analise_secretaria' => now()->addWeek()->addDays(5)->toDateString(),
+                'data_fim_analise_professor' => now()->addWeek()->addDays(5)->toDateString(),
                 'data_inicio_aceite' => now()->subWeek()->addDays(10)->toDateString(),
                 'data_fim_aceite' => $novaData,
             ])

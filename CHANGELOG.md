@@ -9,6 +9,11 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Adicionado
 
+*   **Reabertura e reenvio em lote de aceites:**
+    *   A reabertura individual de aceite limpa os dados de notificação e envia automaticamente um novo convite ao candidato com o novo link e prazo.
+    *   A reabertura em lote notifica apenas os aceites expirados efetivamente reabertos, preservando respostas e convites cancelados.
+    *   Nova ação **Reenviar convites pendentes** na tela de aceites, com reenvio em lote por período respeitando cooldown, ignorando convites não pendentes ou sem e-mail e exibindo os contadores do resultado.
+
 *   **Tela de pagamentos e reconciliação da Secretaria:**
     *   Nova tela `/secretaria/pagamentos` com busca, filtros por período e situação (em aberto, pendentes, aguardando isenção, pagos, isentos, quitados, não aplicável e reprovados por pagamento), indicadores e atalho no card em `/secretaria`.
     *   Permite consultar novamente o status no WSPIX e confirmar manualmente pagamentos pendentes com motivo opcional, registro na auditoria da inscrição, log da operação e notificação ao candidato.

@@ -33,7 +33,8 @@
                                     <tr class="text-left text-gray-600">
                                         <th class="px-4 py-3 font-semibold">Período</th>
                                         <th class="px-4 py-3 font-semibold">Inscrições</th>
-                                        <th class="px-4 py-3 font-semibold">Análise</th>
+                                        <th class="px-4 py-3 font-semibold">Análise da Secretaria</th>
+                                        <th class="px-4 py-3 font-semibold">Análise dos Professores</th>
                                         <th class="px-4 py-3 font-semibold">Aceite</th>
                                         <th class="px-4 py-3 font-semibold">Status</th>
                                         <th class="px-4 py-3 font-semibold text-right">Ações</th>
@@ -61,8 +62,12 @@
                                                 <div class="text-xs text-gray-500">até {{ optional($p->data_fim_inscricao)->format('d/m/Y') ?? '—' }}</div>
                                             </td>
                                             <td class="px-4 py-4 text-sm">
-                                                <div>{{ optional($p->data_inicio_analise)->format('d/m/Y') ?? '—' }}</div>
-                                                <div class="text-xs text-gray-500">até {{ optional($p->data_fim_analise)->format('d/m/Y') ?? '—' }}</div>
+                                                <div>{{ optional($p->data_inicio_analise_secretaria)->format('d/m/Y') ?? '—' }}</div>
+                                                <div class="text-xs text-gray-500">até {{ optional($p->data_fim_analise_secretaria)->format('d/m/Y') ?? '—' }}</div>
+                                            </td>
+                                            <td class="px-4 py-4 text-sm">
+                                                <div>{{ optional($p->data_inicio_analise_professor)->format('d/m/Y') ?? '—' }}</div>
+                                                <div class="text-xs text-gray-500">até {{ optional($p->data_fim_analise_professor)->format('d/m/Y') ?? '—' }}</div>
                                             </td>
                                             <td class="px-4 py-4 text-sm">
                                                 <div>{{ optional($p->data_inicio_aceite)->format('d/m/Y') ?? '—' }}</div>

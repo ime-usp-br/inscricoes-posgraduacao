@@ -52,8 +52,10 @@ class AceiteNotificacaoInicioTest extends TestCase
         $periodo = Periodo::factory()->create([
             'data_inicio_inscricao' => '2026-11-01',
             'data_fim_inscricao' => '2026-11-30',
-            'data_inicio_analise' => '2026-12-01',
-            'data_fim_analise' => '2026-12-20',
+            'data_inicio_analise_secretaria' => '2026-12-01',
+            'data_inicio_analise_professor' => '2026-12-01',
+            'data_fim_analise_secretaria' => '2026-12-20',
+            'data_fim_analise_professor' => '2026-12-20',
             'data_inicio_aceite' => '2026-12-10',
             'data_fim_aceite' => '2027-01-10',
         ]);
@@ -80,8 +82,10 @@ class AceiteNotificacaoInicioTest extends TestCase
         $periodo = Periodo::factory()->create([
             'data_inicio_inscricao' => '2026-11-01',
             'data_fim_inscricao' => '2026-12-10',
-            'data_inicio_analise' => '2026-12-05',
-            'data_fim_analise' => '2026-12-20',
+            'data_inicio_analise_secretaria' => '2026-12-05',
+            'data_inicio_analise_professor' => '2026-12-05',
+            'data_fim_analise_secretaria' => '2026-12-20',
+            'data_fim_analise_professor' => '2026-12-20',
             'data_inicio_aceite' => '2026-12-18',
             'data_fim_aceite' => '2027-01-10',
         ]);
@@ -107,8 +111,10 @@ class AceiteNotificacaoInicioTest extends TestCase
         $periodo = Periodo::factory()->create([
             'data_inicio_inscricao' => '2026-12-01',
             'data_fim_inscricao' => '2026-12-10',
-            'data_inicio_analise' => '2026-12-05',
-            'data_fim_analise' => '2026-12-20',
+            'data_inicio_analise_secretaria' => '2026-12-05',
+            'data_inicio_analise_professor' => '2026-12-05',
+            'data_fim_analise_secretaria' => '2026-12-20',
+            'data_fim_analise_professor' => '2026-12-20',
             'data_inicio_aceite' => '2026-12-18',
             'data_fim_aceite' => '2027-01-10',
         ]);
@@ -139,8 +145,10 @@ class AceiteNotificacaoInicioTest extends TestCase
         $periodo = Periodo::factory()->create([
             'data_inicio_inscricao' => '2026-12-01',
             'data_fim_inscricao' => '2026-12-10',
-            'data_inicio_analise' => '2026-12-05',
-            'data_fim_analise' => '2026-12-20',
+            'data_inicio_analise_secretaria' => '2026-12-05',
+            'data_inicio_analise_professor' => '2026-12-05',
+            'data_fim_analise_secretaria' => '2026-12-20',
+            'data_fim_analise_professor' => '2026-12-20',
             'data_inicio_aceite' => '2026-12-18',
             'data_fim_aceite' => '2027-01-10',
         ]);

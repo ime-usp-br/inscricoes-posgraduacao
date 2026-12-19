@@ -37,7 +37,7 @@ class PeriodoEtapasTest extends TestCase
     }
 
     #[Test]
-    public function cadastro_de_periodo_exige_as_seis_datas_das_etapas(): void
+    public function cadastro_de_periodo_exige_as_oito_datas_das_etapas(): void
     {
         $secretario = $this->usuarioComRole('Secretario');
 
@@ -51,8 +51,10 @@ class PeriodoEtapasTest extends TestCase
             ->assertSessionHasErrors([
                 'data_inicio_inscricao',
                 'data_fim_inscricao',
-                'data_inicio_analise',
-                'data_fim_analise',
+                'data_inicio_analise_secretaria',
+                'data_fim_analise_secretaria',
+                'data_inicio_analise_professor',
+                'data_fim_analise_professor',
                 'data_inicio_aceite',
                 'data_fim_aceite',
             ]);
@@ -73,12 +75,39 @@ class PeriodoEtapasTest extends TestCase
                 'tipo' => PeriodoTipo::Regular->value,
                 'data_inicio_inscricao' => '2026-06-01',
                 'data_fim_inscricao' => '2026-06-10',
-                'data_inicio_analise' => '2026-05-31',
-                'data_fim_analise' => '2026-06-20',
+                'data_inicio_analise_secretaria' => '2026-05-31',
+                'data_fim_analise_secretaria' => '2026-06-20',
+                'data_inicio_analise_professor' => '2026-06-11',
+                'data_fim_analise_professor' => '2026-06-20',
                 'data_inicio_aceite' => '2026-06-21',
                 'data_fim_aceite' => '2026-06-30',
             ])
-            ->assertSessionHasErrors('data_inicio_analise');
+            ->assertSessionHasErrors('data_inicio_analise_secretaria');
+
+        $this->assertDatabaseCount('periodos', 0);
+    }
+
+    #[Test]
+    public function cadastro_de_periodo_rejeita_datas_da_analise_dos_professores_fora_da_ordem(): void
+    {
+        $secretario = $this->usuarioComRole('Secretario');
+
+        $this->actingAs($secretario)
+            ->from(route('periodo.create'))
+            ->post(route('periodo.salvar'), [
+                'ano' => 2026,
+                'semestre' => 1,
+                'tipo' => PeriodoTipo::Regular->value,
+                'data_inicio_inscricao' => '2026-06-01',
+                'data_fim_inscricao' => '2026-06-10',
+                'data_inicio_analise_secretaria' => '2026-06-11',
+                'data_fim_analise_secretaria' => '2026-06-20',
+                'data_inicio_analise_professor' => '2026-05-31',
+                'data_fim_analise_professor' => '2026-06-20',
+                'data_inicio_aceite' => '2026-06-21',
+                'data_fim_aceite' => '2026-06-30',
+            ])
+            ->assertSessionHasErrors('data_inicio_analise_professor');
 
         $this->assertDatabaseCount('periodos', 0);
     }
@@ -96,18 +125,23 @@ class PeriodoEtapasTest extends TestCase
                 'tipo' => PeriodoTipo::Regular->value,
                 'data_inicio_inscricao' => '2026-06-01',
                 'data_fim_inscricao' => '2026-06-30',
-                'data_inicio_analise' => '2026-06-01',
-                'data_fim_analise' => '2026-06-20',
+                'data_inicio_analise_secretaria' => '2026-06-01',
+                'data_fim_analise_secretaria' => '2026-06-20',
+                'data_inicio_analise_professor' => '2026-06-01',
+                'data_fim_analise_professor' => '2026-06-20',
                 'data_inicio_aceite' => '2026-06-21',
                 'data_fim_aceite' => '2026-07-31',
             ])
-            ->assertSessionHasErrors('data_fim_analise');
+            ->assertSessionHasErrors([
+                'data_fim_analise_secretaria',
+                'data_fim_analise_professor',
+            ]);
 
         $this->assertDatabaseCount('periodos', 0);
     }
 
     #[Test]
-    public function periodo_permite_sobreposicao_entre_as_etapas_do_mesmo_periodo(): void
+    public function periodo_permite_sobreposicao_entre_as_etapas_e_entre_as_analises(): void
     {
         $secretario = $this->usuarioComRole('Secretario');
 
@@ -129,9 +163,11 @@ class PeriodoEtapasTest extends TestCase
                 'tipo' => PeriodoTipo::Regular->value,
                 'data_inicio_inscricao' => '2026-06-01',
                 'data_fim_inscricao' => '2026-06-30',
-                'data_inicio_analise' => '2026-06-15',
-                'data_fim_analise' => '2026-07-31',
-                'data_inicio_aceite' => '2026-07-15',
+                'data_inicio_analise_secretaria' => '2026-06-15',
+                'data_fim_analise_secretaria' => '2026-07-31',
+                'data_inicio_analise_professor' => '2026-07-10',
+                'data_fim_analise_professor' => '2026-08-20',
+                'data_inicio_aceite' => '2026-07-20',
                 'data_fim_aceite' => '2026-08-31',
             ])
             ->assertRedirect()
@@ -141,14 +177,16 @@ class PeriodoEtapasTest extends TestCase
 
         $this->assertSame('2026-06-01 00:00:00', $periodo->getRawOriginal('data_inicio_inscricao'));
         $this->assertSame('2026-06-30 23:59:59', $periodo->getRawOriginal('data_fim_inscricao'));
-        $this->assertSame('2026-06-15 00:00:00', $periodo->getRawOriginal('data_inicio_analise'));
-        $this->assertSame('2026-07-31 23:59:59', $periodo->getRawOriginal('data_fim_analise'));
-        $this->assertSame('2026-07-15 00:00:00', $periodo->getRawOriginal('data_inicio_aceite'));
+        $this->assertSame('2026-06-15 00:00:00', $periodo->getRawOriginal('data_inicio_analise_secretaria'));
+        $this->assertSame('2026-07-31 23:59:59', $periodo->getRawOriginal('data_fim_analise_secretaria'));
+        $this->assertSame('2026-07-10 00:00:00', $periodo->getRawOriginal('data_inicio_analise_professor'));
+        $this->assertSame('2026-08-20 23:59:59', $periodo->getRawOriginal('data_fim_analise_professor'));
+        $this->assertSame('2026-07-20 00:00:00', $periodo->getRawOriginal('data_inicio_aceite'));
         $this->assertSame('2026-08-31 23:59:59', $periodo->getRawOriginal('data_fim_aceite'));
     }
 
     #[Test]
-    public function listagem_de_periodos_exibe_as_tres_janelas_e_badges_de_status(): void
+    public function listagem_de_periodos_exibe_as_janelas_e_badges_de_status(): void
     {
         Carbon::setTestNow(Carbon::create(2026, 6, 15, 12, 0, 0, Periodo::BRASILIA_TIMEZONE));
 
@@ -157,8 +195,10 @@ class PeriodoEtapasTest extends TestCase
             'semestre' => 1,
             'data_inicio_inscricao' => '2026-06-01',
             'data_fim_inscricao' => '2026-06-30',
-            'data_inicio_analise' => '2026-07-01',
-            'data_fim_analise' => '2026-07-31',
+            'data_inicio_analise_secretaria' => '2026-07-01',
+            'data_fim_analise_secretaria' => '2026-07-31',
+            'data_inicio_analise_professor' => '2026-07-10',
+            'data_fim_analise_professor' => '2026-08-15',
             'data_inicio_aceite' => '2026-08-01',
             'data_fim_aceite' => '2026-08-31',
         ]);
@@ -167,8 +207,10 @@ class PeriodoEtapasTest extends TestCase
             'semestre' => 2,
             'data_inicio_inscricao' => '2026-05-01',
             'data_fim_inscricao' => '2026-05-31',
-            'data_inicio_analise' => '2026-06-01',
-            'data_fim_analise' => '2026-06-30',
+            'data_inicio_analise_secretaria' => '2026-06-01',
+            'data_fim_analise_secretaria' => '2026-06-30',
+            'data_inicio_analise_professor' => '2026-06-01',
+            'data_fim_analise_professor' => '2026-06-30',
             'data_inicio_aceite' => '2026-07-01',
             'data_fim_aceite' => '2026-07-31',
         ]);
@@ -177,8 +219,10 @@ class PeriodoEtapasTest extends TestCase
             'semestre' => 1,
             'data_inicio_inscricao' => '2026-04-01',
             'data_fim_inscricao' => '2026-04-30',
-            'data_inicio_analise' => '2026-05-01',
-            'data_fim_analise' => '2026-05-31',
+            'data_inicio_analise_secretaria' => '2026-05-01',
+            'data_fim_analise_secretaria' => '2026-05-31',
+            'data_inicio_analise_professor' => '2026-05-01',
+            'data_fim_analise_professor' => '2026-05-31',
             'data_inicio_aceite' => '2026-06-01',
             'data_fim_aceite' => '2026-06-30',
         ]);
@@ -187,8 +231,10 @@ class PeriodoEtapasTest extends TestCase
             'semestre' => 1,
             'data_inicio_inscricao' => '2024-01-01',
             'data_fim_inscricao' => '2024-01-31',
-            'data_inicio_analise' => '2024-02-01',
-            'data_fim_analise' => '2024-02-29',
+            'data_inicio_analise_secretaria' => '2024-02-01',
+            'data_fim_analise_secretaria' => '2024-02-29',
+            'data_inicio_analise_professor' => '2024-02-01',
+            'data_fim_analise_professor' => '2024-02-29',
             'data_inicio_aceite' => '2024-03-01',
             'data_fim_aceite' => '2024-03-31',
         ]);
@@ -204,13 +250,16 @@ class PeriodoEtapasTest extends TestCase
             ->get(route('periodo.index'))
             ->assertOk()
             ->assertSeeText('Inscrições')
-            ->assertSeeText('Análise')
+            ->assertSeeText('Análise da Secretaria')
+            ->assertSeeText('Análise dos Professores')
             ->assertSeeText('Aceite')
             ->assertSeeText('Fechado')
             ->assertSeeText('01/06/2026')
             ->assertSeeText('30/06/2026')
             ->assertSeeText('01/07/2026')
             ->assertSeeText('31/07/2026')
+            ->assertSeeText('10/07/2026')
+            ->assertSeeText('15/08/2026')
             ->assertSeeText('01/08/2026')
             ->assertSeeText('31/08/2026');
     }
@@ -223,13 +272,16 @@ class PeriodoEtapasTest extends TestCase
         $periodo = Periodo::factory()->create([
             'data_inicio_inscricao' => '2026-05-01',
             'data_fim_inscricao' => '2026-05-31',
-            'data_inicio_analise' => '2026-06-01',
-            'data_fim_analise' => '2026-06-30',
+            'data_inicio_analise_secretaria' => '2026-06-01',
+            'data_fim_analise_secretaria' => '2026-06-30',
+            'data_inicio_analise_professor' => '2026-06-01',
+            'data_fim_analise_professor' => '2026-06-30',
             'data_inicio_aceite' => '2026-07-01',
             'data_fim_aceite' => '2026-07-31',
         ]);
 
-        $this->assertTrue($periodo->analiseAberta());
+        $this->assertTrue($periodo->analiseSecretariaAberta());
+        $this->assertTrue($periodo->analiseProfessorAberta());
         $this->assertFalse($periodo->inscricoesAbertas());
 
         $this->get(route('home'))
@@ -254,8 +306,10 @@ class PeriodoEtapasTest extends TestCase
         $periodo = Periodo::factory()->create([
             'data_inicio_inscricao' => '2026-06-01',
             'data_fim_inscricao' => '2026-06-30',
-            'data_inicio_analise' => '2026-07-01',
-            'data_fim_analise' => '2026-07-31',
+            'data_inicio_analise_secretaria' => '2026-07-01',
+            'data_fim_analise_secretaria' => '2026-07-31',
+            'data_inicio_analise_professor' => '2026-07-01',
+            'data_fim_analise_professor' => '2026-07-31',
             'data_inicio_aceite' => '2026-08-01',
             'data_fim_aceite' => '2026-08-31',
         ]);
@@ -280,7 +334,8 @@ class PeriodoEtapasTest extends TestCase
         ]);
 
         $this->assertTrue($periodo->inscricoesAbertas());
-        $this->assertFalse($periodo->analiseAberta());
+        $this->assertFalse($periodo->analiseSecretariaAberta());
+        $this->assertFalse($periodo->analiseProfessorAberta());
 
         $this->actingAs($professor)
             ->get(route('professor.inscricoes.index'))
@@ -307,8 +362,10 @@ class PeriodoEtapasTest extends TestCase
         $periodo = Periodo::factory()->create([
             'data_inicio_inscricao' => '2026-06-01',
             'data_fim_inscricao' => '2026-06-30',
-            'data_inicio_analise' => '2026-07-01',
-            'data_fim_analise' => '2026-07-31',
+            'data_inicio_analise_secretaria' => '2026-07-01',
+            'data_fim_analise_secretaria' => '2026-07-31',
+            'data_inicio_analise_professor' => '2026-07-01',
+            'data_fim_analise_professor' => '2026-07-31',
             'data_inicio_aceite' => '2026-08-01',
             'data_fim_aceite' => '2026-08-31',
         ]);

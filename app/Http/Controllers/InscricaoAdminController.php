@@ -102,7 +102,7 @@ class InscricaoAdminController extends Controller
             'disciplinaId' => $filtros['disciplinaId'],
             'filtroAprovacao' => $filtros['filtroAprovacao'],
             'filtroPagamento' => $filtros['filtroPagamento'],
-            'analiseAberta' => $periodoSelecionado?->analiseAberta() ?? false,
+            'analiseAberta' => $periodoSelecionado?->analiseSecretariaAberta() ?? false,
         ]);
     }
 
@@ -548,7 +548,7 @@ class InscricaoAdminController extends Controller
             ->where('etapa_concluida', '>=', 3)
             ->get();
 
-        if ($inscricoes->contains(fn (Inscricao $inscricao): bool => ! ($inscricao->periodo?->analiseAberta() ?? false))) {
+        if ($inscricoes->contains(fn (Inscricao $inscricao): bool => ! ($inscricao->periodo?->analiseSecretariaAberta() ?? false))) {
             return redirect()->route('inscricoes.index', $request->only([
                 'q',
                 'periodo_id',
@@ -557,7 +557,7 @@ class InscricaoAdminController extends Controller
                 'pagamento',
                 'page',
             ]))->withErrors([
-                'aprovacao' => 'A aprovação só pode ser feita durante o período de análise.',
+                'aprovacao' => 'A aprovação só pode ser feita durante o período de análise da Secretaria.',
             ]);
         }
 
@@ -815,13 +815,13 @@ class InscricaoAdminController extends Controller
 
     private function redirecionarSeAnaliseFechada(Inscricao $inscricao, Request $request): ?RedirectResponse
     {
-        if ($inscricao->periodo?->analiseAberta()) {
+        if ($inscricao->periodo?->analiseSecretariaAberta()) {
             return null;
         }
 
         return redirect()
             ->route('inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
-            ->withErrors(['aprovacao' => 'A aprovação só pode ser feita durante o período de análise.']);
+            ->withErrors(['aprovacao' => 'A aprovação só pode ser feita durante o período de análise da Secretaria.']);
     }
 
     private function disciplinaAprovadaPorAmbosNoSlot(

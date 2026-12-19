@@ -9,6 +9,13 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Adicionado
 
+*   **Acompanhamento da inscrição pelo candidato:**
+    *   Novo portal público por link assinado (`inscricao.acompanhar`) com protocolo, período, status da inscrição, situação de aprovação da Secretaria e dos professores, pagamento, disciplinas selecionadas e resultados da análise.
+    *   Inscrições ainda em preenchimento dentro do período aberto podem ser retomadas pelo link `inscricao.acompanhar.retomar` sem depender da sessão do navegador.
+    *   O portal disponibiliza links assinados para pagamento pendente, solicitação/acompanhamento de isenção e aceite de disciplinas quando aplicáveis.
+    *   As notificações transacionais de inscrição enviada, pagamento confirmado e análise atualizada passam a incluir o link de acompanhamento da inscrição.
+    *   Validade dos links configurável por `INSCRICAO_LINK_VALIDADE_DIAS` (padrão: 90 dias).
+
 *   **Relatórios de inscrições com filtros:**
     *   O relatório XLSX de inscrições passa a aceitar filtros por período, situação (aprovados por Secretaria + professor, todos, em análise, aprovados/reprovados pela Secretaria ou professor) e busca por nome/e-mail.
     *   O relatório inclui a coluna **Status da inscrição** e passa a exportar também inscrições sem disciplina aprovada por ambos quando o filtro de situação não é o padrão de aprovados.

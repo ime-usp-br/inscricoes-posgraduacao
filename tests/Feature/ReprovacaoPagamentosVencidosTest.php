@@ -300,8 +300,10 @@ class ReprovacaoPagamentosVencidosTest extends TestCase
         return Periodo::factory()->create([
             'data_inicio_inscricao' => now()->subMonth(),
             'data_fim_inscricao' => now()->subDay(),
-            'data_inicio_analise' => now()->subMonth(),
-            'data_fim_analise' => now()->subDay(),
+            'data_inicio_analise_secretaria' => now()->subMonth(),
+            'data_inicio_analise_professor' => now()->subMonth(),
+            'data_fim_analise_secretaria' => now()->subDay(),
+            'data_fim_analise_professor' => now()->subDay(),
             'data_inicio_aceite' => now()->subMonth(),
             'data_fim_aceite' => now()->subDay(),
         ]);

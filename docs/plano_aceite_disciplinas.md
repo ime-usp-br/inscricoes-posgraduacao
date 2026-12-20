@@ -8,6 +8,8 @@
 > A revisão 0.5.0 adiciona o limite de no máximo 2 disciplinas aceitas por candidato, mesmo quando há 3 disciplinas aprovadas. O servidor rejeita qualquer tentativa de aceitar mais de 2.
 >
 > A revisão 0.4.0 separa as janelas de inscrição, análise (Secretaria e professores) e aceite no período. As datas são obrigatórias para novos períodos e períodos existentes ficam com as novas datas nulas até edição manual. O aceite funciona durante sua própria janela, independentemente das inscrições, e as notificações iniciais são enviadas a partir do início do período de aceite.
+>
+> As análises da Secretaria e dos professores possuem janelas próprias e podem se sobrepor. Cada perfil só pode aprovar ou reprovar inscrições durante sua respectiva janela, e períodos existentes recebem as mesmas datas da análise anterior em ambas as janelas. Períodos diferentes não podem ter análises simultâneas, inclusive entre a análise da Secretaria de um período e a análise dos professores de outro.
 
 ## 1. Contexto e problema
 
@@ -303,8 +305,9 @@ Dentro do grupo `auth`, `verified`, `role.any:Admin,Secretario`:
 Route::get('/secretaria/aceites', [SecretariaAceiteController::class, 'index'])
     ->name('secretaria.aceites.index');
 
-Route::post('/secretaria/aceites/sincronizar', [SecretariaAceiteController::class, 'sincronizar'])
-    ->name('secretaria.aceites.sincronizar');
+Route::post('/secretaria/aceites/reprocessar-envios', [SecretariaAceiteController::class, 'reprocessar'])
+    ->middleware('admin')
+    ->name('secretaria.aceites.reprocessar');
 
 Route::get('/secretaria/aceites/relatorio', [SecretariaAceiteController::class, 'relatorio'])
     ->name('secretaria.aceites.relatorio');
@@ -360,11 +363,12 @@ Definir `relatorio` antes de qualquer rota com `{aceite}` para evitar conflito d
   - Carrega inscrições elegíveis e/ou com aceite.
   - Calcula indicadores e resumo por disciplina.
   - Passa para a view.
-- `sincronizar(Request $request, AceiteInscricaoService $service)`:
+- `reprocessar(Request $request, AceiteInscricaoService $service)`:
+  - Somente Admin; ação administrativa de contingência.
   - Valida `periodo_id`.
-  - Executa a sincronização.
+  - Executa a sincronização de convites faltantes e notificações não enviadas/falhas.
   - Retorna com resumo: criados, enfileirados, já notificados, respondidos, sem e-mail, análise incompleta, falhas.
-  - Registra a data/hora da última sincronização (cache/log por período).
+  - Registra data/hora, origem e resultado da última verificação de envios (cache por período).
 - `relatorio(Request $request)`:
   - Gera XLSX com os aceites do período/filtros.
 - `reenviar(AceiteInscricao $aceite, AceiteInscricaoService $service)`:
@@ -445,9 +449,10 @@ Chamado após qualquer alteração de aprovação de Secretaria ou professor, in
 2. Em transação:
    - Remove as decisões anteriores.
    - Define novo prazo individual do aceite.
-   - Volta status para `pendente`, limpa `respondido_em`.
+   - Volta status para `pendente`, limpa `respondido_em` e os dados de notificação.
    - Mantém o histórico de auditoria.
-3. Não altera a data final do período; serve para exceções individuais.
+3. Enfileira automaticamente um novo convite com o novo link e prazo para o candidato.
+4. Não altera a data final do período; serve para exceções individuais.
 
 #### `reabrirEmLote(...)`
 
@@ -457,6 +462,7 @@ Chamado após qualquer alteração de aprovação de Secretaria ou professor, in
 4. Se a nova data estiver no futuro, reabre os aceites `expirado` como `pendente`, limpando decisões anteriores e permitindo nova resposta.
 5. Preserva respostas de aceites `respondido` e mantém aceites `cancelado` como estão.
 6. Reinicia os dados de lembrete para que o lembrete final ocorra na nova data.
+7. Enfileira automaticamente um novo convite para os aceites expirados efetivamente reabertos.
 
 #### `reenviar(...)`
 
@@ -465,6 +471,12 @@ Chamado após qualquer alteração de aprovação de Secretaria ou professor, in
 - Aplica cooldown de `ACEITE_REENVIO_COOLDOWN_HORAS`, salvo `force` administrativo.
 - Gera a URL assinada no momento do envio.
 - Incrementa tentativas e atualiza status da notificação.
+
+#### `reenviarEmLote(...)`
+
+- Reenvia os convites pendentes do período em lote.
+- Respeita o cooldown de reenvio, ignorando convites recentes, não pendentes ou sem e-mail.
+- Retorna contadores de avaliados, reenviados, ignorados, sem e-mail e falhas.
 
 #### `enviarLembretes(Periodo $periodo, bool $dryRun = false): array`
 
@@ -616,11 +628,11 @@ Estrutura:
    - Expirados.
    - Falhas de envio.
    - Sem e-mail.
-4. Barra de ações:
-   - “Sincronizar notificações” com modal de confirmação.
-   - “Exportar aceites (XLSX)”.
-   - “Exportar situação geral (XLSX)”.
-   - Texto com a data/hora da última sincronização.
+4. Ações e organização da tela:
+   - “Exportar aceites (XLSX)” e “Exportar situação geral (XLSX)” no cabeçalho.
+   - Cartão do período de aceite com “Alterar data final” e data/hora da última verificação de envios.
+   - Cartão de convites pendentes com “Reenviar convites pendentes”, quantidade de pendentes, cooldown e tempo restante/próximo reenvio quando ativo.
+   - Bloco administrativo separado, somente Admin, com “Reprocessar envios pendentes” para contingência/backfill.
 5. Tabela principal:
    - Candidato (link para `inscricoes.show`).
    - E-mail.
@@ -729,10 +741,11 @@ Criar um novo export em `SecretariaAceiteController::relatorio()`, usando `PhpSp
 
 ### 9.1 Escopo
 
-- Filtro por período e, opcionalmente, por disciplina.
+- Filtros da tela de aceites: período, busca por nome/e-mail, situação do convite e, opcionalmente, disciplina.
 - Aba “Aceites”: um registro por inscrição/aluno com convite, com resumo das disciplinas com decisão atual `aceita` e ainda ofertadas.
-- Aba “Situação geral”: todos os convites do período, incluindo pendentes, respondidos, expirados, sem e-mail e falhas.
+- Aba “Situação geral”: todas as inscrições concluídas no período/escopo, incluindo convites pendentes, respondidos, expirados, sem e-mail, falhas e inscrições sem convite (`Sem disciplina aprovada`, `Em análise`, `Aguardando análise do professor` ou `Convite não criado`).
 - A aba “Aceites” mantém uma linha por inscrição/aluno; as disciplinas aceitas são consolidadas em uma única coluna de resumo.
+- O formulário de exportação no cabeçalho da tela propaga os filtros ativos para o relatório.
 
 ### 9.2 Colunas sugeridas — aba “Aceites”
 
@@ -770,8 +783,8 @@ Reaproveitar a lógica de extração de `dados_etapa_2` já usada em `InscricaoA
 - Disciplinas aprovadas (código e resultado).
 - Disciplinas aceitas.
 - Disciplinas recusadas.
-- Disciplinas novas/revogadas.
-- Pendência de análise do professor (se houver).
+- Disciplinas revogadas.
+- Pendência de análise do professor (código, nome e slot das disciplinas aprovadas pela Secretaria sem decisão do professor).
 
 ### 9.4 Nome do arquivo
 
@@ -863,12 +876,13 @@ Reaproveitar a lógica de extração de `dados_etapa_2` já usada em `InscricaoA
 - Secretaria/Admin acessam `/secretaria/aceites`; professor e usuário comum recebem 403.
 - Card aparece em `/secretaria` apenas com a flag ligada.
 - Filtros e indicadores da tela.
-- Botão de sincronização:
-  - Cria convites faltantes.
-  - Enfileira um job por inscrição elegível.
-  - Não duplica no segundo clique.
+- Envio automático inicial:
+  - O comando agendado cria convites faltantes e enfileira um job por inscrição elegível no início da janela de aceite.
+  - Não duplica notificações já enviadas/agendadas.
   - Ignora respondidos, já notificados, sem e-mail e análise incompleta.
-  - Registra a última sincronização.
+  - Registra data/hora, origem e resultado da última verificação de envios.
+- Reprocessamento administrativo (Admin, contingência):
+  - Cria convites faltantes e reprocessa notificações não enviadas/falhas.
 - Envio automático:
   - Após a última decisão do professor, o job é despachado.
   - Não despacha se ainda houver pendência.
@@ -1073,7 +1087,7 @@ O período atual já está aberto e há candidatos aprovados antes da feature en
 | Lembrete indevido | Regra de pendência bem definida, dry-run e no máximo um lembrete por aceite. |
 | Relatório com dados parciais antes do prazo | Indicar que o relatório é uma fotografia do momento; após o prazo, é final. |
 | Mudança de escopo para integração USP | Relatório XLSX desacopla a feature da integração externa. |
-| Período sem data de análise de professor | O botão de sincronização funciona como marco operacional; não há modelagem de prazo formal. |
+| Análise dos professores fora da janela configurada | Aprovações e reprovações ficam bloqueadas fora da janela de análise dos professores definida no período. |
 
 ### 15.2 Pontos a confirmar
 

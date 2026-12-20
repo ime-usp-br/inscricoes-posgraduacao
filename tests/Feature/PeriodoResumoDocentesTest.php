@@ -43,8 +43,10 @@ class PeriodoResumoDocentesTest extends TestCase
                 'tipo' => \App\Enums\PeriodoTipo::Regular->value,
                 'data_inicio_inscricao' => '2026-08-01',
                 'data_fim_inscricao' => '2026-08-31',
-                'data_inicio_analise' => '2026-09-01',
-                'data_fim_analise' => '2026-09-30',
+                'data_inicio_analise_secretaria' => '2026-09-01',
+                'data_inicio_analise_professor' => '2026-09-01',
+                'data_fim_analise_secretaria' => '2026-09-30',
+                'data_fim_analise_professor' => '2026-09-30',
                 'data_inicio_aceite' => '2026-10-01',
                 'data_fim_aceite' => '2026-10-31',
             ])

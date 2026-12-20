@@ -5,15 +5,19 @@
                 Aceites de disciplinas
             </h2>
             <div class="flex flex-wrap items-center gap-2">
-                <form method="GET" action="{{ route('secretaria.aceites.relatorio') }}">
+                <form method="GET" action="{{ route('secretaria.aceites.relatorio') }}" class="flex flex-wrap items-center gap-2">
                     <input type="hidden" name="periodo_id" value="{{ $todosPeriodos ? '' : $periodoId }}">
                     <input type="hidden" name="q" value="{{ $search }}">
                     <input type="hidden" name="status" value="{{ $status }}">
                     <input type="hidden" name="notificacao_status" value="{{ $notificacaoStatus }}">
                     <input type="hidden" name="disciplina_id" value="{{ $disciplinaId > 0 ? $disciplinaId : '' }}">
-                    <button type="submit"
+                    <button type="submit" name="aba" value="aceites"
                             class="inline-flex items-center rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-2 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 hover:cursor-pointer">
-                        Exportar XLSX
+                        Exportar aceites (XLSX)
+                    </button>
+                    <button type="submit" name="aba" value="situacao"
+                            class="inline-flex items-center rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-2 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 hover:cursor-pointer">
+                        Exportar situação geral (XLSX)
                     </button>
                 </form>
                 <x-back-link :href="route('secretaria')" label="Voltar à Secretaria" />
@@ -63,6 +67,7 @@
                                 <option value="nao_notificado" @selected($status === 'nao_notificado')>Não notificado</option>
                                 <option value="pendente" @selected($status === 'pendente')>Aguardando aceite</option>
                                 <option value="respondido" @selected($status === 'respondido')>Respondido</option>
+                                <option value="respondido_com_pendencias" @selected($status === 'respondido_com_pendencias')>Respondido com pendências</option>
                                 <option value="expirado" @selected($status === 'expirado')>Expirado</option>
                                 <option value="cancelado" @selected($status === 'cancelado')>Cancelado</option>
                             </select>

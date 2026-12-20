@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\AceiteDisciplinaDecisao;
 use App\Enums\AceiteInscricaoStatus;
 use App\Enums\AceiteNotificacaoStatus;
 use App\Enums\AprovacaoProfessorDisciplina;
@@ -59,7 +60,8 @@ class AceiteSecretariaTest extends TestCase
             ->assertOk()
             ->assertSee('Aceites de disciplinas')
             ->assertSee('Reenviar convites pendentes')
-            ->assertSee('Exportar XLSX')
+            ->assertSee('Exportar aceites (XLSX)')
+            ->assertSee('Exportar situação geral (XLSX)')
             ->assertDontSee('Sincronizar notificações')
             ->assertDontSee('Reprocessar envios pendentes');
     }
@@ -387,6 +389,7 @@ class AceiteSecretariaTest extends TestCase
             $this->assertSame('Disciplinas aceitas', $sheet->getCell('M1')->getValue());
             $this->assertSame('Última resposta', $sheet->getCell('N1')->getValue());
             $this->assertSame('Status do aceite', $sheet->getCell('O1')->getValue());
+            $this->assertSame('Observação', $sheet->getCell('P1')->getValue());
             $this->assertSame('2027/1 — Verão', $sheet->getCell('B2')->getValue());
             $this->assertSame($inscricao->nome_completo, $sheet->getCell('C2')->getValue());
             $this->assertSame('Público externo', $sheet->getCell('L2')->getValue());
@@ -459,6 +462,152 @@ class AceiteSecretariaTest extends TestCase
             ->assertOk()
             ->assertSee('Candidato Notificação Falhou')
             ->assertDontSee('Candidata Notificação Enviada');
+    }
+
+    #[Test]
+    public function tela_de_aceites_filtra_por_respondido_com_pendencias(): void
+    {
+        $secretario = User::factory()->create();
+        $secretario->assignRole('Secretario');
+
+        $periodo = Periodo::factory()->create();
+
+        $semPendencia = $this->criarInscricaoAprovada($periodo);
+        $semPendencia->update(['nome_completo' => 'Candidato Sem Pendência']);
+        $aceiteSemPendencia = app(AceiteInscricaoService::class)->criarConvite($semPendencia->fresh(), false);
+        app(AceiteInscricaoService::class)->responder($aceiteSemPendencia, []);
+
+        $comRevogada = $this->criarInscricaoAprovada($periodo);
+        $comRevogada->update(['nome_completo' => 'Candidato Com Revogada']);
+        $aceiteComRevogada = app(AceiteInscricaoService::class)->criarConvite($comRevogada->fresh(), false);
+        app(AceiteInscricaoService::class)->responder($aceiteComRevogada, ['obrigatoria']);
+        $aceiteComRevogada->disciplinas()
+            ->where('slot', 'opcional_1')
+            ->firstOrFail()
+            ->update(['decisao' => AceiteDisciplinaDecisao::Revogada]);
+
+        $semDecisao = $this->criarInscricaoAprovada($periodo);
+        $semDecisao->update(['nome_completo' => 'Candidato Sem Decisão']);
+        $aceiteSemDecisao = app(AceiteInscricaoService::class)->criarConvite($semDecisao->fresh(), false);
+        app(AceiteInscricaoService::class)->responder($aceiteSemDecisao, []);
+        $aceiteSemDecisao->disciplinas()->where('slot', 'opcional_1')->delete();
+
+        $this->actingAs($secretario)
+            ->get(route('secretaria.aceites.index', [
+                'periodo_id' => $periodo->id,
+                'status' => 'respondido_com_pendencias',
+            ]))
+            ->assertOk()
+            ->assertSee('Respondido com pendências')
+            ->assertSee('Candidato Com Revogada')
+            ->assertSee('Candidato Sem Decisão')
+            ->assertDontSee('Candidato Sem Pendência');
+    }
+
+    #[Test]
+    public function relatorio_respeita_filtro_respondido_com_pendencias(): void
+    {
+        $secretario = User::factory()->create();
+        $secretario->assignRole('Secretario');
+
+        $periodo = Periodo::factory()->create();
+
+        $semPendencia = $this->criarInscricaoAprovada($periodo);
+        $semPendencia->update(['nome_completo' => 'Candidata Relatório Sem Pendência']);
+        $aceiteSemPendencia = app(AceiteInscricaoService::class)->criarConvite($semPendencia->fresh(), false);
+        app(AceiteInscricaoService::class)->responder($aceiteSemPendencia, []);
+
+        $comPendencia = $this->criarInscricaoAprovada($periodo);
+        $comPendencia->update(['nome_completo' => 'Candidato Relatório Com Pendência']);
+        $aceiteComPendencia = app(AceiteInscricaoService::class)->criarConvite($comPendencia->fresh(), false);
+        app(AceiteInscricaoService::class)->responder($aceiteComPendencia, []);
+        $aceiteComPendencia->disciplinas()
+            ->where('slot', 'opcional_1')
+            ->firstOrFail()
+            ->update(['decisao' => AceiteDisciplinaDecisao::Revogada]);
+
+        $response = $this->actingAs($secretario)
+            ->get(route('secretaria.aceites.relatorio', [
+                'periodo_id' => $periodo->id,
+                'status' => 'respondido_com_pendencias',
+            ]));
+
+        $response->assertOk();
+
+        $tempPath = tempnam(sys_get_temp_dir(), 'aceites_pendencias_').'.xlsx';
+        file_put_contents($tempPath, $response->streamedContent());
+
+        try {
+            $spreadsheet = IOFactory::load($tempPath);
+
+            foreach ([0, 1] as $indiceAba) {
+                $sheet = $spreadsheet->getSheet($indiceAba);
+                $nome = $indiceAba === 0 ? 'C2' : 'B2';
+                $this->assertSame(2, $sheet->getHighestDataRow());
+                $this->assertSame('Candidato Relatório Com Pendência', $sheet->getCell($nome)->getValue());
+            }
+        } finally {
+            @unlink($tempPath);
+        }
+    }
+
+    #[Test]
+    public function relatorio_exporta_observacao_e_respeita_aba_solicitada(): void
+    {
+        $secretario = User::factory()->create();
+        $secretario->assignRole('Secretario');
+
+        $periodo = Periodo::factory()->create();
+        $inscricao = $this->criarInscricaoAprovada($periodo);
+        $aceite = app(AceiteInscricaoService::class)->criarConvite($inscricao, false);
+        app(AceiteInscricaoService::class)->cancelar($aceite, 'Convite emitido indevidamente.');
+
+        $responseAceites = $this->actingAs($secretario)
+            ->get(route('secretaria.aceites.relatorio', [
+                'periodo_id' => $periodo->id,
+                'aba' => 'aceites',
+            ]));
+
+        $responseAceites->assertOk();
+
+        $tempAceites = tempnam(sys_get_temp_dir(), 'aceites_aba_aceites_').'.xlsx';
+        file_put_contents($tempAceites, $responseAceites->streamedContent());
+
+        try {
+            $spreadsheet = IOFactory::load($tempAceites);
+            $sheet = $spreadsheet->getSheet(0);
+
+            $this->assertSame(1, $spreadsheet->getSheetCount());
+            $this->assertSame('Aceites', $sheet->getTitle());
+            $this->assertSame('Status do aceite', $sheet->getCell('O1')->getValue());
+            $this->assertSame('Observação', $sheet->getCell('P1')->getValue());
+            $this->assertSame('Cancelado', $sheet->getCell('O2')->getValue());
+            $this->assertSame('Convite emitido indevidamente.', $sheet->getCell('P2')->getValue());
+        } finally {
+            @unlink($tempAceites);
+        }
+
+        $responseSituacao = $this->actingAs($secretario)
+            ->get(route('secretaria.aceites.relatorio', [
+                'periodo_id' => $periodo->id,
+                'aba' => 'situacao',
+            ]));
+
+        $responseSituacao->assertOk();
+
+        $tempSituacao = tempnam(sys_get_temp_dir(), 'aceites_aba_situacao_').'.xlsx';
+        file_put_contents($tempSituacao, $responseSituacao->streamedContent());
+
+        try {
+            $spreadsheet = IOFactory::load($tempSituacao);
+            $sheet = $spreadsheet->getSheet(0);
+
+            $this->assertSame(1, $spreadsheet->getSheetCount());
+            $this->assertSame('Situação geral', $sheet->getTitle());
+            $this->assertSame('Cancelado', $sheet->getCell('E2')->getValue());
+        } finally {
+            @unlink($tempSituacao);
+        }
     }
 
     #[Test]

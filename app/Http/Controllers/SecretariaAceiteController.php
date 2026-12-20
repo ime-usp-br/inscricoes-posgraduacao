@@ -216,9 +216,16 @@ class SecretariaAceiteController extends Controller
 
         $inscricoes = $this->consultarInscricoesRelatorio($request, $periodoId, $todosPeriodos)->get();
 
+        $aba = $request->string('aba')->toString();
+        $incluirAceites = ! in_array($aba, ['situacao', 'situacao_geral'], true);
+        $incluirSituacao = $aba !== 'aceites';
+
         $spreadsheet = new Spreadsheet;
-        $sheetAceites = $spreadsheet->getActiveSheet();
-        $sheetAceites->setTitle('Aceites');
+        $sheetAceites = $incluirAceites ? $spreadsheet->getActiveSheet() : null;
+
+        if ($sheetAceites !== null) {
+            $sheetAceites->setTitle('Aceites');
+        }
 
         $headersAceites = [
             'ID inscrição',
@@ -236,12 +243,19 @@ class SecretariaAceiteController extends Controller
             'Disciplinas aceitas',
             'Última resposta',
             'Status do aceite',
+            'Observação',
         ];
 
-        $sheetAceites->fromArray($headersAceites, null, 'A1');
+        if ($sheetAceites !== null) {
+            $sheetAceites->fromArray($headersAceites, null, 'A1');
+        }
 
-        $sheetSituacao = $spreadsheet->createSheet();
-        $sheetSituacao->setTitle('Situação geral');
+        $sheetSituacao = null;
+
+        if ($incluirSituacao) {
+            $sheetSituacao = $incluirAceites ? $spreadsheet->createSheet() : $spreadsheet->getActiveSheet();
+            $sheetSituacao->setTitle('Situação geral');
+        }
 
         $headersSituacao = [
             'ID inscrição',
@@ -262,7 +276,9 @@ class SecretariaAceiteController extends Controller
             'Pendência de análise do professor',
         ];
 
-        $sheetSituacao->fromArray($headersSituacao, null, 'A1');
+        if ($sheetSituacao !== null) {
+            $sheetSituacao->fromArray($headersSituacao, null, 'A1');
+        }
 
         $linhaAceites = 2;
         $linhaSituacao = 2;
@@ -325,7 +341,7 @@ class SecretariaAceiteController extends Controller
                 ))
                 ->implode('; ');
 
-            if ($aceite !== null) {
+            if ($aceite !== null && $sheetAceites !== null) {
                 $sheetAceites->fromArray([
                     $inscricao->id,
                     $periodoLabel,
@@ -342,6 +358,7 @@ class SecretariaAceiteController extends Controller
                     $disciplinasAceitasTexto,
                     $aceite->respondido_em?->format('d/m/Y H:i') ?? '',
                     $aceite->status->label(),
+                    $aceite->motivo_cancelamento ?? '',
                 ], null, 'A'.$linhaAceites);
 
                 $linhaAceites++;
@@ -395,30 +412,38 @@ class SecretariaAceiteController extends Controller
                     default => 'Convite não criado',
                 };
 
-            $sheetSituacao->fromArray([
-                $inscricao->id,
-                $inscricao->nome_completo ?? '',
-                $inscricao->email ?? '',
-                $periodoLabel,
-                $statusAceite,
-                $aceite?->notificacao_status->label() ?? '',
-                $aceite?->notificacao_enviada_em?->format('d/m/Y H:i') ?? '',
-                $aceite?->lembrete_status->label() ?? '',
-                $aceite?->lembrete_enviado_em?->format('d/m/Y H:i') ?? '',
-                $aceite?->prazo_aceite_em?->format('d/m/Y H:i') ?? '',
-                $aceite?->respondido_em?->format('d/m/Y H:i') ?? '',
-                $aprovadas,
-                $aceitasTexto,
-                $recusadasTexto,
-                $revogadasTexto,
-                $pendenciasProfessor,
-            ], null, 'A'.$linhaSituacao);
+            if ($sheetSituacao !== null) {
+                $sheetSituacao->fromArray([
+                    $inscricao->id,
+                    $inscricao->nome_completo ?? '',
+                    $inscricao->email ?? '',
+                    $periodoLabel,
+                    $statusAceite,
+                    $aceite?->notificacao_status->label() ?? '',
+                    $aceite?->notificacao_enviada_em?->format('d/m/Y H:i') ?? '',
+                    $aceite?->lembrete_status->label() ?? '',
+                    $aceite?->lembrete_enviado_em?->format('d/m/Y H:i') ?? '',
+                    $aceite?->prazo_aceite_em?->format('d/m/Y H:i') ?? '',
+                    $aceite?->respondido_em?->format('d/m/Y H:i') ?? '',
+                    $aprovadas,
+                    $aceitasTexto,
+                    $recusadasTexto,
+                    $revogadasTexto,
+                    $pendenciasProfessor,
+                ], null, 'A'.$linhaSituacao);
 
-            $linhaSituacao++;
+                $linhaSituacao++;
+            }
         }
 
-        $this->formatarAba($sheetAceites, count($headersAceites));
-        $this->formatarAba($sheetSituacao, count($headersSituacao));
+        if ($sheetAceites !== null) {
+            $this->formatarAba($sheetAceites, count($headersAceites));
+        }
+
+        if ($sheetSituacao !== null) {
+            $this->formatarAba($sheetSituacao, count($headersSituacao));
+        }
+
         $spreadsheet->setActiveSheetIndex(0);
 
         $filename = 'relatorio-aceites-'.now()->format('Y-m-d-His').'.xlsx';
@@ -462,6 +487,14 @@ class SecretariaAceiteController extends Controller
 
         if ($status === 'nao_notificado') {
             $query->whereDoesntHave('aceiteInscricao');
+        } elseif ($status === 'respondido_com_pendencias') {
+            $query->whereIn(
+                $query->qualifyColumn('id'),
+                AceiteInscricao::query()
+                    ->where('status', AceiteInscricaoStatus::Respondido->value)
+                    ->comPendenciasDeAceite()
+                    ->select('inscricao_id'),
+            );
         } elseif (in_array($status, ['pendente', 'respondido', 'expirado', 'cancelado'], true)) {
             $query->whereHas('aceiteInscricao', fn (Builder $q) => $q->where('status', $status));
         }
@@ -519,6 +552,14 @@ class SecretariaAceiteController extends Controller
 
         if ($status === 'nao_notificado') {
             $query->whereDoesntHave('aceiteInscricao');
+        } elseif ($status === 'respondido_com_pendencias') {
+            $query->whereIn(
+                $query->qualifyColumn('id'),
+                AceiteInscricao::query()
+                    ->where('status', AceiteInscricaoStatus::Respondido->value)
+                    ->comPendenciasDeAceite()
+                    ->select('inscricao_id'),
+            );
         } elseif (in_array($status, ['pendente', 'respondido', 'expirado', 'cancelado'], true)) {
             $query->whereHas('aceiteInscricao', fn (Builder $q) => $q->where('status', $status));
         }

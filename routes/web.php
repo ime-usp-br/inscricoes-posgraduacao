@@ -2,49 +2,83 @@
 
 use App\Http\Controllers\DisciplinaOfertadaController;
 use App\Http\Controllers\InscricaoAceiteController;
+use App\Http\Controllers\InscricaoAcompanhamentoController;
 use App\Http\Controllers\InscricaoAdminController;
 use App\Http\Controllers\InscricaoController;
 use App\Http\Controllers\InscricaoPagamentoController;
 use App\Http\Controllers\InscricaoProfessorController;
 use App\Http\Controllers\PeriodoController;
 use App\Http\Controllers\SecretariaAceiteController;
+use App\Http\Controllers\SecretariaPagamentoController;
 use App\Http\Controllers\SolicitacaoIsencaoAdminController;
 use App\Http\Controllers\SolicitacaoIsencaoController;
 use App\Http\Controllers\WspixWebhookController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [InscricaoController::class, 'home'])->name('home');
-Route::post('/inscricao/etapa-1', [InscricaoController::class, 'storeEtapa1'])->name('inscricao.etapa1');
-Route::post('/inscricao/etapa-2', [InscricaoController::class, 'storeEtapa2'])->name('inscricao.etapa2');
-Route::post('/inscricao/etapa-3', [InscricaoController::class, 'storeEtapa3'])->name('inscricao.etapa3');
-Route::post('/inscricao/reiniciar', [InscricaoController::class, 'reiniciar'])->name('inscricao.reiniciar');
-Route::get('/inscricao/pagamento', [InscricaoPagamentoController::class, 'show'])->name('inscricao.pagamento');
+Route::post('/inscricao/etapa-1', [InscricaoController::class, 'storeEtapa1'])
+    ->middleware('throttle:candidato-publico')
+    ->name('inscricao.etapa1');
+Route::post('/inscricao/etapa-2', [InscricaoController::class, 'storeEtapa2'])
+    ->middleware('throttle:candidato-publico')
+    ->name('inscricao.etapa2');
+Route::post('/inscricao/etapa-3', [InscricaoController::class, 'storeEtapa3'])
+    ->middleware('throttle:candidato-publico')
+    ->name('inscricao.etapa3');
+Route::post('/inscricao/reiniciar', [InscricaoController::class, 'reiniciar'])
+    ->middleware('throttle:candidato-publico')
+    ->name('inscricao.reiniciar');
+Route::get('/inscricao/{inscricao}/acompanhar', [InscricaoAcompanhamentoController::class, 'show'])
+    ->middleware(['signed', 'throttle:candidato-publico'])
+    ->name('inscricao.acompanhar');
+Route::get('/inscricao/{inscricao}/retomar', [InscricaoAcompanhamentoController::class, 'retomar'])
+    ->middleware(['signed', 'throttle:candidato-publico'])
+    ->name('inscricao.acompanhar.retomar');
+Route::get('/inscricao/pagamento', [InscricaoPagamentoController::class, 'show'])
+    ->middleware('throttle:candidato-publico')
+    ->name('inscricao.pagamento');
 Route::get('/inscricao/pagamento/assinada/{inscricao}', [InscricaoPagamentoController::class, 'showAssinada'])
-    ->middleware('signed')
+    ->middleware(['signed', 'throttle:candidato-publico'])
     ->name('inscricao.pagamento.assinada');
-Route::post('/inscricao/pagamento/gerar', [InscricaoPagamentoController::class, 'gerar'])->name('inscricao.pagamento.gerar');
-Route::post('/inscricao/pagamento/verificar', [InscricaoPagamentoController::class, 'verificar'])->name('inscricao.pagamento.verificar');
-Route::get('/inscricao/isencao', [SolicitacaoIsencaoController::class, 'show'])->name('inscricao.isencao.show');
+Route::post('/inscricao/pagamento/gerar', [InscricaoPagamentoController::class, 'gerar'])
+    ->middleware('throttle:candidato-publico')
+    ->name('inscricao.pagamento.gerar');
+Route::post('/inscricao/pagamento/verificar', [InscricaoPagamentoController::class, 'verificar'])
+    ->middleware('throttle:candidato-publico')
+    ->name('inscricao.pagamento.verificar');
+Route::get('/inscricao/isencao', [SolicitacaoIsencaoController::class, 'show'])
+    ->middleware('throttle:candidato-publico')
+    ->name('inscricao.isencao.show');
 Route::get('/inscricao/isencao/assinada/{inscricao}', [SolicitacaoIsencaoController::class, 'showAssinada'])
-    ->middleware('signed')
+    ->middleware(['signed', 'throttle:candidato-publico'])
     ->name('inscricao.isencao.assinada');
-Route::get('/inscricao/isencao/editar', [SolicitacaoIsencaoController::class, 'edit'])->name('inscricao.isencao.edit');
-Route::post('/inscricao/isencao', [SolicitacaoIsencaoController::class, 'store'])->name('inscricao.isencao.store');
-Route::put('/inscricao/isencao', [SolicitacaoIsencaoController::class, 'update'])->name('inscricao.isencao.update');
-Route::post('/inscricao/isencao/cancelar', [SolicitacaoIsencaoController::class, 'cancelar'])->name('inscricao.isencao.cancelar');
+Route::get('/inscricao/isencao/editar', [SolicitacaoIsencaoController::class, 'edit'])
+    ->middleware('throttle:candidato-publico')
+    ->name('inscricao.isencao.edit');
+Route::post('/inscricao/isencao', [SolicitacaoIsencaoController::class, 'store'])
+    ->middleware('throttle:candidato-publico')
+    ->name('inscricao.isencao.store');
+Route::put('/inscricao/isencao', [SolicitacaoIsencaoController::class, 'update'])
+    ->middleware('throttle:candidato-publico')
+    ->name('inscricao.isencao.update');
+Route::post('/inscricao/isencao/cancelar', [SolicitacaoIsencaoController::class, 'cancelar'])
+    ->middleware('throttle:candidato-publico')
+    ->name('inscricao.isencao.cancelar');
 Route::get('/inscricao/isencao/documento/{documento}', [SolicitacaoIsencaoController::class, 'documento'])
+    ->middleware('throttle:candidato-publico')
     ->name('inscricao.isencao.documento');
 Route::get('/inscricao/isencao/documento/assinado/{documento}', [SolicitacaoIsencaoController::class, 'documentoAssinado'])
-    ->middleware('signed')
+    ->middleware(['signed', 'throttle:candidato-publico'])
     ->name('inscricao.isencao.documento.assinado');
 Route::get('/inscricao/{inscricao}/aceite', [InscricaoAceiteController::class, 'show'])
-    ->middleware('signed')
+    ->middleware(['signed', 'throttle:candidato-publico'])
     ->name('inscricao.aceite.show');
 Route::post('/inscricao/{inscricao}/aceite', [InscricaoAceiteController::class, 'store'])
-    ->middleware('signed')
+    ->middleware(['signed', 'throttle:candidato-publico'])
     ->name('inscricao.aceite.store');
 Route::get('/inscricao/pagamento/{slot}', [InscricaoPagamentoController::class, 'redirectLegado'])
-    ->whereIn('slot', ['obrigatoria', 'opcional_1', 'opcional_2']);
+    ->whereIn('slot', ['obrigatoria', 'opcional_1', 'opcional_2'])
+    ->middleware('throttle:candidato-publico');
 Route::post('/webhooks/wspix', WspixWebhookController::class)->name('webhooks.wspix');
 
 Route::view('welcome', 'welcome')->name('welcome');
@@ -64,8 +98,14 @@ Route::middleware(['auth', 'verified', 'role.any:Admin,Secretario'])->group(func
 
     Route::get('/secretaria/aceites', [SecretariaAceiteController::class, 'index'])
         ->name('secretaria.aceites.index');
-    Route::post('/secretaria/aceites/sincronizar', [SecretariaAceiteController::class, 'sincronizar'])
+    Route::post('/secretaria/aceites/reprocessar-envios', [SecretariaAceiteController::class, 'reprocessar'])
+        ->middleware('admin')
+        ->name('secretaria.aceites.reprocessar');
+    Route::post('/secretaria/aceites/sincronizar', [SecretariaAceiteController::class, 'reprocessar'])
+        ->middleware('admin')
         ->name('secretaria.aceites.sincronizar');
+    Route::post('/secretaria/aceites/reenviar-em-lote', [SecretariaAceiteController::class, 'reenviarEmLote'])
+        ->name('secretaria.aceites.reenviar-lote');
     Route::post('/secretaria/aceites/reabrir-em-lote', [SecretariaAceiteController::class, 'reabrirEmLote'])
         ->name('secretaria.aceites.reabrir-lote');
     Route::get('/secretaria/aceites/relatorio', [SecretariaAceiteController::class, 'relatorio'])
@@ -78,6 +118,15 @@ Route::middleware(['auth', 'verified', 'role.any:Admin,Secretario'])->group(func
     Route::post('/secretaria/aceites/{aceite}/cancelar', [SecretariaAceiteController::class, 'cancelar'])
         ->middleware('admin')
         ->name('secretaria.aceites.cancelar');
+
+    Route::get('/secretaria/pagamentos', [SecretariaPagamentoController::class, 'index'])
+        ->name('secretaria.pagamentos.index');
+    Route::get('/secretaria/pagamentos/relatorio', [SecretariaPagamentoController::class, 'relatorio'])
+        ->name('secretaria.pagamentos.relatorio');
+    Route::post('/secretaria/pagamentos/{inscricao}/consultar', [SecretariaPagamentoController::class, 'consultar'])
+        ->name('secretaria.pagamentos.consultar');
+    Route::post('/secretaria/pagamentos/{inscricao}/confirmar', [SecretariaPagamentoController::class, 'confirmar'])
+        ->name('secretaria.pagamentos.confirmar');
 
     Route::resource('periodo', PeriodoController::class);
     Route::post('/periodo/confirmar', [PeriodoController::class, 'confirmar'])

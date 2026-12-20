@@ -48,7 +48,7 @@
 
             @include('inscricao._aprovacao-secretaria', [
                 'inscricao' => $inscricao,
-                'editavel' => $inscricao->periodo?->analiseAberta() ?? false,
+                'editavel' => $inscricao->periodo?->analiseSecretariaAberta() ?? false,
             ])
 
             @include('inscricao._aprovacao-professor', ['inscricao' => $inscricao, 'editavel' => false])

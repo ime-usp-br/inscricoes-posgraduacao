@@ -4,9 +4,11 @@ namespace App\Providers;
 
 use App\Contracts\WspixClient;
 use App\Models\EmailLog;
+use App\Models\Inscricao;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
+use App\Observers\InscricaoObserver;
 use App\Observers\PermissionObserver;
 use App\Observers\RoleObserver;
 use App\Policies\AuditPolicy;
@@ -64,5 +66,7 @@ class AppServiceProvider extends ServiceProvider
         // Register observers for auditing Spatie models
         Role::observe(RoleObserver::class);
         Permission::observe(PermissionObserver::class);
+
+        Inscricao::observe(app(InscricaoObserver::class));
     }
 }

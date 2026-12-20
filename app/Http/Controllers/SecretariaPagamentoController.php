@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\InscricaoStatus;
 use App\Enums\PagamentoDisciplinaStatus;
 use App\Enums\ResumoPagamentoInscricao;
+use App\Http\Requests\ConfirmarPagamentoManualRequest;
 use App\Models\Inscricao;
 use App\Models\Periodo;
 use App\Services\InscricaoPagamentoService;
@@ -98,14 +99,10 @@ class SecretariaPagamentoController extends Controller
     }
 
     public function confirmar(
-        Request $request,
+        ConfirmarPagamentoManualRequest $request,
         Inscricao $inscricao,
         InscricaoPagamentoService $pagamentoService,
     ): RedirectResponse {
-        $request->validate([
-            'motivo' => ['nullable', 'string', 'max:2000'],
-        ]);
-
         $motivo = $request->input('motivo');
         $motivo = is_string($motivo) && trim($motivo) !== '' ? trim($motivo) : null;
 

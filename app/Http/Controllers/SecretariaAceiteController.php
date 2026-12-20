@@ -6,6 +6,11 @@ use App\Enums\AceiteDisciplinaDecisao;
 use App\Enums\AceiteInscricaoStatus;
 use App\Enums\AceiteNotificacaoStatus;
 use App\Enums\AprovacaoSecretariaDisciplina;
+use App\Http\Requests\CancelarAceiteRequest;
+use App\Http\Requests\ReabrirAceiteLoteRequest;
+use App\Http\Requests\ReabrirAceiteRequest;
+use App\Http\Requests\ReenviarConvitesAceiteLoteRequest;
+use App\Http\Requests\ReprocessarEnviosAceiteRequest;
 use App\Models\AceiteDisciplina;
 use App\Models\AceiteInscricao;
 use App\Models\DisciplinaOfertada;
@@ -81,13 +86,9 @@ class SecretariaAceiteController extends Controller
         ]);
     }
 
-    public function reprocessar(Request $request, AceiteInscricaoService $service): RedirectResponse
+    public function reprocessar(ReprocessarEnviosAceiteRequest $request, AceiteInscricaoService $service): RedirectResponse
     {
         $this->garantirFluxoHabilitado();
-
-        $request->validate([
-            'periodo_id' => ['required', 'integer', 'exists:periodos,id'],
-        ]);
 
         $periodo = Periodo::query()->findOrFail($request->integer('periodo_id'));
 
@@ -123,14 +124,9 @@ class SecretariaAceiteController extends Controller
         return back()->with('success', 'Convite de aceite reenviado.');
     }
 
-    public function reabrir(Request $request, AceiteInscricao $aceite, AceiteInscricaoService $service): RedirectResponse
+    public function reabrir(ReabrirAceiteRequest $request, AceiteInscricao $aceite, AceiteInscricaoService $service): RedirectResponse
     {
         $this->garantirFluxoHabilitado();
-
-        $request->validateWithBag('reabrir-aceite-'.$aceite->id, [
-            'novo_prazo' => ['required', 'date', 'after_or_equal:today'],
-            'motivo' => ['nullable', 'string', 'max:2000'],
-        ]);
 
         $motivo = $request->input('motivo');
 
@@ -143,13 +139,9 @@ class SecretariaAceiteController extends Controller
         return back()->with('success', 'Aceite reaberto para nova resposta.');
     }
 
-    public function reenviarEmLote(Request $request, AceiteInscricaoService $service): RedirectResponse
+    public function reenviarEmLote(ReenviarConvitesAceiteLoteRequest $request, AceiteInscricaoService $service): RedirectResponse
     {
         $this->garantirFluxoHabilitado();
-
-        $request->validate([
-            'periodo_id' => ['required', 'integer', 'exists:periodos,id'],
-        ]);
 
         $periodo = Periodo::query()->findOrFail($request->integer('periodo_id'));
         $resultado = $service->reenviarEmLote($periodo);
@@ -165,15 +157,9 @@ class SecretariaAceiteController extends Controller
             ));
     }
 
-    public function reabrirEmLote(Request $request, AceiteInscricaoService $service): RedirectResponse
+    public function reabrirEmLote(ReabrirAceiteLoteRequest $request, AceiteInscricaoService $service): RedirectResponse
     {
         $this->garantirFluxoHabilitado();
-
-        $request->validateWithBag('reabrir-aceite-lote', [
-            'periodo_id' => ['required', 'integer', 'exists:periodos,id'],
-            'novo_prazo' => ['required', 'date', 'after_or_equal:today'],
-            'motivo' => ['nullable', 'string', 'max:2000'],
-        ]);
 
         $periodo = Periodo::query()->findOrFail($request->integer('periodo_id'));
         $motivo = $request->input('motivo');
@@ -193,13 +179,9 @@ class SecretariaAceiteController extends Controller
             ));
     }
 
-    public function cancelar(Request $request, AceiteInscricao $aceite, AceiteInscricaoService $service): RedirectResponse
+    public function cancelar(CancelarAceiteRequest $request, AceiteInscricao $aceite, AceiteInscricaoService $service): RedirectResponse
     {
         $this->garantirFluxoHabilitado();
-
-        $request->validateWithBag('cancelar-aceite-'.$aceite->id, [
-            'motivo' => ['nullable', 'string', 'max:2000'],
-        ]);
 
         $motivo = $request->input('motivo');
 

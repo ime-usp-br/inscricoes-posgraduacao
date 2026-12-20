@@ -12,11 +12,13 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use OwenIt\Auditing\Auditable as AuditableTrait;
+use OwenIt\Auditing\Contracts\Auditable;
 
-class Periodo extends Model
+class Periodo extends Model implements Auditable
 {
     /** @use HasFactory<\Database\Factories\PeriodoFactory> */
-    use HasFactory;
+    use AuditableTrait, HasFactory;
 
     public const BRASILIA_TIMEZONE = 'America/Sao_Paulo';
 
@@ -27,8 +29,10 @@ class Periodo extends Model
         'nome',
         'data_inicio_inscricao',
         'data_fim_inscricao',
-        'data_inicio_analise',
-        'data_fim_analise',
+        'data_inicio_analise_secretaria',
+        'data_fim_analise_secretaria',
+        'data_inicio_analise_professor',
+        'data_fim_analise_professor',
         'data_inicio_aceite',
         'data_fim_aceite',
     ];
@@ -37,8 +41,10 @@ class Periodo extends Model
         'tipo' => PeriodoTipo::class,
         'data_inicio_inscricao' => 'datetime',
         'data_fim_inscricao' => 'datetime',
-        'data_inicio_analise' => 'datetime',
-        'data_fim_analise' => 'datetime',
+        'data_inicio_analise_secretaria' => 'datetime',
+        'data_fim_analise_secretaria' => 'datetime',
+        'data_inicio_analise_professor' => 'datetime',
+        'data_fim_analise_professor' => 'datetime',
         'data_inicio_aceite' => 'datetime',
         'data_fim_aceite' => 'datetime',
     ];
@@ -54,7 +60,7 @@ class Periodo extends Model
             return PeriodoStatus::Aceite;
         }
 
-        if ($this->analiseAberta($momento)) {
+        if ($this->analiseSecretariaAberta($momento) || $this->analiseProfessorAberta($momento)) {
             return PeriodoStatus::Analise;
         }
 
@@ -89,14 +95,24 @@ class Periodo extends Model
         $this->attributes['data_fim_inscricao'] = $this->normalizarLimiteInscricao($value, true);
     }
 
-    public function setDataInicioAnaliseAttribute(DateTimeInterface|Month|WeekDay|string|int|float|null $value): void
+    public function setDataInicioAnaliseSecretariaAttribute(DateTimeInterface|Month|WeekDay|string|int|float|null $value): void
     {
-        $this->attributes['data_inicio_analise'] = $this->normalizarLimiteInscricao($value, false);
+        $this->attributes['data_inicio_analise_secretaria'] = $this->normalizarLimiteInscricao($value, false);
     }
 
-    public function setDataFimAnaliseAttribute(DateTimeInterface|Month|WeekDay|string|int|float|null $value): void
+    public function setDataFimAnaliseSecretariaAttribute(DateTimeInterface|Month|WeekDay|string|int|float|null $value): void
     {
-        $this->attributes['data_fim_analise'] = $this->normalizarLimiteInscricao($value, true);
+        $this->attributes['data_fim_analise_secretaria'] = $this->normalizarLimiteInscricao($value, true);
+    }
+
+    public function setDataInicioAnaliseProfessorAttribute(DateTimeInterface|Month|WeekDay|string|int|float|null $value): void
+    {
+        $this->attributes['data_inicio_analise_professor'] = $this->normalizarLimiteInscricao($value, false);
+    }
+
+    public function setDataFimAnaliseProfessorAttribute(DateTimeInterface|Month|WeekDay|string|int|float|null $value): void
+    {
+        $this->attributes['data_fim_analise_professor'] = $this->normalizarLimiteInscricao($value, true);
     }
 
     public function setDataInicioAceiteAttribute(DateTimeInterface|Month|WeekDay|string|int|float|null $value): void
@@ -126,11 +142,20 @@ class Periodo extends Model
         );
     }
 
-    public function analiseAberta(?Carbon $momento = null): bool
+    public function analiseSecretariaAberta(?Carbon $momento = null): bool
     {
         return $this->janelaAberta(
-            $this->data_inicio_analise,
-            $this->data_fim_analise,
+            $this->data_inicio_analise_secretaria,
+            $this->data_fim_analise_secretaria,
+            $momento,
+        );
+    }
+
+    public function analiseProfessorAberta(?Carbon $momento = null): bool
+    {
+        return $this->janelaAberta(
+            $this->data_inicio_analise_professor,
+            $this->data_fim_analise_professor,
             $momento,
         );
     }
@@ -157,9 +182,28 @@ class Periodo extends Model
      * @param  Builder<Periodo>  $query
      * @return Builder<Periodo>
      */
-    public function scopeAnaliseAberta(Builder $query, ?Carbon $momento = null): Builder
+    public function scopeAnaliseSecretariaAberta(Builder $query, ?Carbon $momento = null): Builder
     {
-        return $this->scopeComJanelaAberta($query, 'data_inicio_analise', 'data_fim_analise', $momento);
+        return $this->scopeComJanelaAberta(
+            $query,
+            'data_inicio_analise_secretaria',
+            'data_fim_analise_secretaria',
+            $momento,
+        );
+    }
+
+    /**
+     * @param  Builder<Periodo>  $query
+     * @return Builder<Periodo>
+     */
+    public function scopeAnaliseProfessorAberta(Builder $query, ?Carbon $momento = null): Builder
+    {
+        return $this->scopeComJanelaAberta(
+            $query,
+            'data_inicio_analise_professor',
+            'data_fim_analise_professor',
+            $momento,
+        );
     }
 
     /**
@@ -182,7 +226,8 @@ class Periodo extends Model
         return $query->where(function (Builder $query) use ($agora): void {
             foreach ([
                 ['data_inicio_inscricao', 'data_fim_inscricao'],
-                ['data_inicio_analise', 'data_fim_analise'],
+                ['data_inicio_analise_secretaria', 'data_fim_analise_secretaria'],
+                ['data_inicio_analise_professor', 'data_fim_analise_professor'],
                 ['data_inicio_aceite', 'data_fim_aceite'],
             ] as [$inicio, $fim]) {
                 $query->orWhere(function (Builder $janela) use ($inicio, $fim, $agora): void {
@@ -203,13 +248,24 @@ class Periodo extends Model
             ->first();
     }
 
-    public static function ativoParaAnalise(): ?self
+    public static function ativoParaAnaliseSecretaria(): ?self
     {
         return static::query()
-            ->analiseAberta()
+            ->analiseSecretariaAberta()
             ->orderByDesc('ano')
             ->orderByDesc('semestre')
-            ->orderByDesc('data_inicio_analise')
+            ->orderByDesc('data_inicio_analise_secretaria')
+            ->orderByDesc('id')
+            ->first();
+    }
+
+    public static function ativoParaAnaliseProfessor(): ?self
+    {
+        return static::query()
+            ->analiseProfessorAberta()
+            ->orderByDesc('ano')
+            ->orderByDesc('semestre')
+            ->orderByDesc('data_inicio_analise_professor')
             ->orderByDesc('id')
             ->first();
     }

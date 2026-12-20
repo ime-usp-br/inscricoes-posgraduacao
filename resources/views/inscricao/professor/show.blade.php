@@ -55,7 +55,7 @@
 
             @include('inscricao._aprovacao-professor', [
                 'inscricao' => $inscricao,
-                'editavel' => $inscricao->periodo?->analiseAberta() ?? false,
+                'editavel' => $inscricao->periodo?->analiseProfessorAberta() ?? false,
                 'usuario' => auth()->user(),
             ])
         </div>

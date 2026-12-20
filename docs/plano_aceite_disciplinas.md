@@ -741,10 +741,11 @@ Criar um novo export em `SecretariaAceiteController::relatorio()`, usando `PhpSp
 
 ### 9.1 Escopo
 
-- Filtro por período e, opcionalmente, por disciplina.
+- Filtros da tela de aceites: período, busca por nome/e-mail, situação do convite e, opcionalmente, disciplina.
 - Aba “Aceites”: um registro por inscrição/aluno com convite, com resumo das disciplinas com decisão atual `aceita` e ainda ofertadas.
-- Aba “Situação geral”: todos os convites do período, incluindo pendentes, respondidos, expirados, sem e-mail e falhas.
+- Aba “Situação geral”: todas as inscrições concluídas no período/escopo, incluindo convites pendentes, respondidos, expirados, sem e-mail, falhas e inscrições sem convite (`Sem disciplina aprovada`, `Em análise`, `Aguardando análise do professor` ou `Convite não criado`).
 - A aba “Aceites” mantém uma linha por inscrição/aluno; as disciplinas aceitas são consolidadas em uma única coluna de resumo.
+- O formulário de exportação no cabeçalho da tela propaga os filtros ativos para o relatório.
 
 ### 9.2 Colunas sugeridas — aba “Aceites”
 
@@ -782,8 +783,8 @@ Reaproveitar a lógica de extração de `dados_etapa_2` já usada em `InscricaoA
 - Disciplinas aprovadas (código e resultado).
 - Disciplinas aceitas.
 - Disciplinas recusadas.
-- Disciplinas novas/revogadas.
-- Pendência de análise do professor (se houver).
+- Disciplinas revogadas.
+- Pendência de análise do professor (código, nome e slot das disciplinas aprovadas pela Secretaria sem decisão do professor).
 
 ### 9.4 Nome do arquivo
 

@@ -9,6 +9,12 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Adicionado
 
+*   **Relatório de aceites com situação geral e filtros:**
+    *   A exportação XLSX de aceites passa a respeitar os filtros ativos da tela: período, busca por nome/e-mail, situação do convite e disciplina.
+    *   A aba **Situação geral** passa a listar todas as inscrições concluídas no escopo, inclusive as que ainda não têm convite, exibindo `Sem disciplina aprovada`, `Em análise`, `Aguardando análise do professor` ou `Convite não criado` quando aplicável.
+    *   A aba **Situação geral** ganhou a coluna **Pendência de análise do professor**, com as disciplinas aprovadas pela Secretaria que aguardam decisão do professor (código, nome e slot).
+    *   A aba **Aceites** continua listando um registro por inscrição com convite e apenas disciplinas aceitas ainda ofertadas.
+
 *   **Acompanhamento da inscrição pelo candidato:**
     *   Novo portal público por link assinado (`inscricao.acompanhar`) com protocolo, período, status da inscrição, situação de aprovação da Secretaria e dos professores, pagamento, disciplinas selecionadas e resultados da análise.
     *   Inscrições ainda em preenchimento dentro do período aberto podem ser retomadas pelo link `inscricao.acompanhar.retomar` sem depender da sessão do navegador.

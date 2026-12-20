@@ -2,12 +2,14 @@
 
 use App\Http\Controllers\DisciplinaOfertadaController;
 use App\Http\Controllers\InscricaoAceiteController;
+use App\Http\Controllers\InscricaoAcompanhamentoController;
 use App\Http\Controllers\InscricaoAdminController;
 use App\Http\Controllers\InscricaoController;
 use App\Http\Controllers\InscricaoPagamentoController;
 use App\Http\Controllers\InscricaoProfessorController;
 use App\Http\Controllers\PeriodoController;
 use App\Http\Controllers\SecretariaAceiteController;
+use App\Http\Controllers\SecretariaPagamentoController;
 use App\Http\Controllers\SolicitacaoIsencaoAdminController;
 use App\Http\Controllers\SolicitacaoIsencaoController;
 use App\Http\Controllers\WspixWebhookController;
@@ -18,6 +20,12 @@ Route::post('/inscricao/etapa-1', [InscricaoController::class, 'storeEtapa1'])->
 Route::post('/inscricao/etapa-2', [InscricaoController::class, 'storeEtapa2'])->name('inscricao.etapa2');
 Route::post('/inscricao/etapa-3', [InscricaoController::class, 'storeEtapa3'])->name('inscricao.etapa3');
 Route::post('/inscricao/reiniciar', [InscricaoController::class, 'reiniciar'])->name('inscricao.reiniciar');
+Route::get('/inscricao/{inscricao}/acompanhar', [InscricaoAcompanhamentoController::class, 'show'])
+    ->middleware('signed')
+    ->name('inscricao.acompanhar');
+Route::get('/inscricao/{inscricao}/retomar', [InscricaoAcompanhamentoController::class, 'retomar'])
+    ->middleware('signed')
+    ->name('inscricao.acompanhar.retomar');
 Route::get('/inscricao/pagamento', [InscricaoPagamentoController::class, 'show'])->name('inscricao.pagamento');
 Route::get('/inscricao/pagamento/assinada/{inscricao}', [InscricaoPagamentoController::class, 'showAssinada'])
     ->middleware('signed')
@@ -64,8 +72,14 @@ Route::middleware(['auth', 'verified', 'role.any:Admin,Secretario'])->group(func
 
     Route::get('/secretaria/aceites', [SecretariaAceiteController::class, 'index'])
         ->name('secretaria.aceites.index');
-    Route::post('/secretaria/aceites/sincronizar', [SecretariaAceiteController::class, 'sincronizar'])
+    Route::post('/secretaria/aceites/reprocessar-envios', [SecretariaAceiteController::class, 'reprocessar'])
+        ->middleware('admin')
+        ->name('secretaria.aceites.reprocessar');
+    Route::post('/secretaria/aceites/sincronizar', [SecretariaAceiteController::class, 'reprocessar'])
+        ->middleware('admin')
         ->name('secretaria.aceites.sincronizar');
+    Route::post('/secretaria/aceites/reenviar-em-lote', [SecretariaAceiteController::class, 'reenviarEmLote'])
+        ->name('secretaria.aceites.reenviar-lote');
     Route::post('/secretaria/aceites/reabrir-em-lote', [SecretariaAceiteController::class, 'reabrirEmLote'])
         ->name('secretaria.aceites.reabrir-lote');
     Route::get('/secretaria/aceites/relatorio', [SecretariaAceiteController::class, 'relatorio'])
@@ -78,6 +92,15 @@ Route::middleware(['auth', 'verified', 'role.any:Admin,Secretario'])->group(func
     Route::post('/secretaria/aceites/{aceite}/cancelar', [SecretariaAceiteController::class, 'cancelar'])
         ->middleware('admin')
         ->name('secretaria.aceites.cancelar');
+
+    Route::get('/secretaria/pagamentos', [SecretariaPagamentoController::class, 'index'])
+        ->name('secretaria.pagamentos.index');
+    Route::get('/secretaria/pagamentos/relatorio', [SecretariaPagamentoController::class, 'relatorio'])
+        ->name('secretaria.pagamentos.relatorio');
+    Route::post('/secretaria/pagamentos/{inscricao}/consultar', [SecretariaPagamentoController::class, 'consultar'])
+        ->name('secretaria.pagamentos.consultar');
+    Route::post('/secretaria/pagamentos/{inscricao}/confirmar', [SecretariaPagamentoController::class, 'confirmar'])
+        ->name('secretaria.pagamentos.confirmar');
 
     Route::resource('periodo', PeriodoController::class);
     Route::post('/periodo/confirmar', [PeriodoController::class, 'confirmar'])

@@ -29,8 +29,10 @@ class PeriodoFactory extends Factory
             'nome' => null,
             'data_inicio_inscricao' => now()->subWeek(),
             'data_fim_inscricao' => now()->addMonth(),
-            'data_inicio_analise' => now()->subWeek(),
-            'data_fim_analise' => now()->addMonth(),
+            'data_inicio_analise_secretaria' => now()->subWeek(),
+            'data_fim_analise_secretaria' => now()->addMonth(),
+            'data_inicio_analise_professor' => now()->subWeek(),
+            'data_fim_analise_professor' => now()->addMonth(),
             'data_inicio_aceite' => now()->subWeek(),
             'data_fim_aceite' => now()->addMonth(),
         ];

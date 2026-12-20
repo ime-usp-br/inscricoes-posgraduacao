@@ -10,6 +10,7 @@ use App\Http\Requests\InscricaoEtapa3Request;
 use App\Models\DisciplinaOfertada;
 use App\Models\Inscricao;
 use App\Models\Periodo;
+use App\Services\NotificacaoCandidatoService;
 use App\Support\Localidades;
 use Illuminate\Contracts\View\View;
 use Illuminate\Foundation\Http\FormRequest;
@@ -195,8 +196,10 @@ class InscricaoController extends Controller
         return redirect()->route('home')->with('success', 'Dados da etapa 2 salvos. Selecione as disciplinas na etapa 3.');
     }
 
-    public function storeEtapa3(InscricaoEtapa3Request $request): RedirectResponse
-    {
+    public function storeEtapa3(
+        InscricaoEtapa3Request $request,
+        NotificacaoCandidatoService $notificacoes,
+    ): RedirectResponse {
         $periodoAtivo = Periodo::ativoParaInscricoes();
         if ($periodoAtivo === null) {
             return redirect()->route('home')->withErrors(['periodo' => 'Não há período de inscrições ativo.']);
@@ -228,6 +231,8 @@ class InscricaoController extends Controller
         $inscricao->sincronizarPagamentosDisciplinas();
         $inscricao->save();
 
+        $notificacoes->inscricaoEnviada($inscricao);
+
         if ($inscricao->temPagamentoPendente()) {
             return redirect()
                 ->route('inscricao.pagamento')
@@ -240,13 +245,27 @@ class InscricaoController extends Controller
     public function reiniciar(): RedirectResponse
     {
         $id = $this->inscricaoIdFromSession();
-        if ($id !== null) {
-            $inscricao = Inscricao::query()->whereKey($id)->first();
-            if ($inscricao !== null) {
-                $inscricao->delete();
-            }
-            session()->forget('inscricao_id');
+        if ($id === null) {
+            return redirect()->route('home');
         }
+
+        $inscricao = Inscricao::query()->whereKey($id)->first();
+        if ($inscricao === null) {
+            session()->forget('inscricao_id');
+
+            return redirect()->route('home');
+        }
+
+        if (! $inscricao->podeSerReiniciada()) {
+            $mensagem = $inscricao->etapa_concluida >= 3
+                ? 'A inscrição já foi concluída e não pode ser reiniciada.'
+                : 'A inscrição já possui etapas em andamento e não pode ser reiniciada.';
+
+            return redirect()->route('home')->withErrors(['fluxo' => $mensagem]);
+        }
+
+        $inscricao->delete();
+        session()->forget('inscricao_id');
 
         return redirect()->route('home');
     }

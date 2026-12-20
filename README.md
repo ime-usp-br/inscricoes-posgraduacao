@@ -157,6 +157,22 @@ Para que as funcionalidades de integração com a USP funcionem corretamente, vo
 
 *Instruções detalhadas sobre a configuração e uso dessas integrações podem ser encontradas na [Wiki do Projeto](https://github.com/ime-usp-br/laravel_12_starter_kit/wiki).*
 
+### 7.1. Verificação das integrações USP
+
+Use o comando abaixo para conferir se as variáveis obrigatórias de Senha Única e Replicado estão preenchidas:
+
+```bash
+php artisan usp:check-integrations
+```
+
+Para também testar a conectividade real (endpoint OAuth da Senha Única e conexão com o banco do Replicado, com timeout configurável por `REPLICADO_TIMEOUT_SEGUNDOS`):
+
+```bash
+php artisan usp:check-integrations --testar-conexao
+```
+
+O comando retorna código de saída diferente de zero se alguma integração estiver incompleta ou indisponível. Em caso de falha de conexão com o Replicado, verifique se o servidor está acessível pela rede/VPN da USP e se a extensão `pdo_sqlsrv`/`dblib` está instalada no ambiente.*
+
 ## 8. Ferramentas e Qualidade de Código
 
 Este Starter Kit inclui ferramentas para ajudar a manter a qualidade e a consistência do código:

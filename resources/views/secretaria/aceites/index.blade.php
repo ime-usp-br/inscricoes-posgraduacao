@@ -9,6 +9,7 @@
                     <input type="hidden" name="periodo_id" value="{{ $todosPeriodos ? '' : $periodoId }}">
                     <input type="hidden" name="q" value="{{ $search }}">
                     <input type="hidden" name="status" value="{{ $status }}">
+                    <input type="hidden" name="notificacao_status" value="{{ $notificacaoStatus }}">
                     <input type="hidden" name="disciplina_id" value="{{ $disciplinaId > 0 ? $disciplinaId : '' }}">
                     <button type="submit"
                             class="inline-flex items-center rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-2 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 hover:cursor-pointer">
@@ -39,12 +40,12 @@
             <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6 lg:p-8 text-gray-900 dark:text-gray-100 space-y-6">
                     <form method="GET" action="{{ route('secretaria.aceites.index') }}" class="grid grid-cols-1 md:grid-cols-12 gap-3">
-                        <div class="md:col-span-3">
+                        <div class="md:col-span-2">
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Busca</label>
                             <input type="search" name="q" value="{{ $search }}" placeholder="Nome ou e-mail..."
                                    class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-900 shadow-sm focus:border-blue-500 focus:ring-blue-500" />
                         </div>
-                        <div class="md:col-span-3">
+                        <div class="md:col-span-2">
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Período</label>
                             <select name="periodo_id" class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-900 shadow-sm">
                                 <option value="" @selected($todosPeriodos)>Todos</option>
@@ -64,6 +65,16 @@
                                 <option value="respondido" @selected($status === 'respondido')>Respondido</option>
                                 <option value="expirado" @selected($status === 'expirado')>Expirado</option>
                                 <option value="cancelado" @selected($status === 'cancelado')>Cancelado</option>
+                            </select>
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Situação da notificação</label>
+                            <select name="notificacao_status" class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-900 shadow-sm">
+                                <option value="">Todas</option>
+                                <option value="nao_enviada" @selected($notificacaoStatus === 'nao_enviada')>Não enviada</option>
+                                <option value="agendada" @selected($notificacaoStatus === 'agendada')>Agendada</option>
+                                <option value="enviada" @selected($notificacaoStatus === 'enviada')>Enviada</option>
+                                <option value="falhou" @selected($notificacaoStatus === 'falhou')>Falhou</option>
                             </select>
                         </div>
                         <div class="md:col-span-2">
@@ -611,10 +622,52 @@
                 </div>
             @endif
 
-            @if ($resumo['analise_incompleta'] > 0)
-                <div class="rounded-md border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/30 p-4 text-sm text-amber-800 dark:text-amber-200">
-                    Há {{ $resumo['analise_incompleta'] }} inscrição(ões) com disciplina aprovada pela Secretaria aguardando avaliação do professor.
-                    Elas ainda não podem ser notificadas.
+            @if ($pendenciasConvite !== [])
+                <div id="pendencias-convite" class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
+                    <div class="p-6 lg:p-8 text-gray-900 dark:text-gray-100 space-y-4">
+                        <div class="rounded-md border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/30 p-4 text-sm text-amber-800 dark:text-amber-200">
+                            Há {{ count($pendenciasConvite) }} inscrição(ões) com disciplina aprovada pela Secretaria aguardando avaliação do professor.
+                            Elas ainda não podem ser notificadas.
+                        </div>
+
+                        <h3 class="text-lg font-semibold">Pendências para convite</h3>
+                        <x-data-table caption="Pendências para convite">
+                            <thead>
+                                <tr class="text-left text-gray-600 dark:text-gray-400">
+                                    <th class="px-4 py-3 font-semibold">Candidato</th>
+                                    <th class="px-4 py-3 font-semibold">Período</th>
+                                    <th class="px-4 py-3 font-semibold">Disciplinas aguardando professor</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($pendenciasConvite as $pendencia)
+                                    @php
+                                        $inscricaoPendente = $pendencia['inscricao'];
+                                    @endphp
+                                    <tr class="bg-white dark:bg-gray-900 shadow-sm ring-1 ring-gray-200 dark:ring-gray-700 align-top">
+                                        <td class="px-4 py-3 rounded-l-lg">
+                                            <a href="{{ route('inscricoes.show', $inscricaoPendente) }}" class="font-medium text-blue-700 dark:text-blue-400 hover:underline">
+                                                {{ $inscricaoPendente->nome_completo }}
+                                            </a>
+                                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ $inscricaoPendente->email ?: 'sem e-mail' }}</p>
+                                        </td>
+                                        <td class="px-4 py-3 text-sm text-gray-700 dark:text-gray-300">
+                                            {{ $inscricaoPendente->periodo?->nomeExibicao() ?? '—' }}
+                                        </td>
+                                        <td class="px-4 py-3 rounded-r-lg text-sm text-gray-700 dark:text-gray-300">
+                                            <div class="flex flex-wrap gap-1">
+                                                @foreach ($pendencia['disciplinas'] as $disciplinaPendente)
+                                                    <span class="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                                                        {{ $disciplinaPendente['slot'] }} · {{ $disciplinaPendente['codigo'] }} — {{ $disciplinaPendente['nome'] }}
+                                                    </span>
+                                                @endforeach
+                                            </div>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </x-data-table>
+                    </div>
                 </div>
             @endif
         </div>

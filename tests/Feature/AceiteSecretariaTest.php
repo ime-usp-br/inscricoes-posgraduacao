@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\AceiteInscricaoStatus;
+use App\Enums\AceiteNotificacaoStatus;
 use App\Enums\AprovacaoProfessorDisciplina;
 use App\Enums\AprovacaoSecretariaDisciplina;
 use App\Models\AceiteInscricao;
@@ -417,13 +418,119 @@ class AceiteSecretariaTest extends TestCase
                 'periodo_id' => $periodo->id,
                 'q' => 'Maria',
                 'status' => 'pendente',
+                'notificacao_status' => 'falhou',
                 'disciplina_id' => $inscricao->disciplinaObrigatoria->id,
             ]))
             ->assertOk()
+            ->assertSee('Situação da notificação')
             ->assertSee('name="periodo_id" value="'.$periodo->id.'"', false)
             ->assertSee('name="q" value="Maria"', false)
             ->assertSee('name="status" value="pendente"', false)
+            ->assertSee('name="notificacao_status" value="falhou"', false)
             ->assertSee('name="disciplina_id" value="'.$inscricao->disciplinaObrigatoria->id.'"', false);
+    }
+
+    #[Test]
+    public function tela_de_aceites_filtra_por_situacao_da_notificacao(): void
+    {
+        $secretario = User::factory()->create();
+        $secretario->assignRole('Secretario');
+
+        $periodo = Periodo::factory()->create();
+
+        $enviada = $this->criarInscricaoAprovada($periodo);
+        $enviada->update(['nome_completo' => 'Candidata Notificação Enviada']);
+        $aceiteEnviada = app(AceiteInscricaoService::class)->criarConvite($enviada->fresh(), false);
+        $aceiteEnviada->update([
+            'notificacao_status' => AceiteNotificacaoStatus::Enviada,
+            'notificacao_enviada_em' => now(),
+        ]);
+
+        $falhou = $this->criarInscricaoAprovada($periodo);
+        $falhou->update(['nome_completo' => 'Candidato Notificação Falhou']);
+        $aceiteFalhou = app(AceiteInscricaoService::class)->criarConvite($falhou->fresh(), false);
+        $aceiteFalhou->update(['notificacao_status' => AceiteNotificacaoStatus::Falhou]);
+
+        $this->actingAs($secretario)
+            ->get(route('secretaria.aceites.index', [
+                'periodo_id' => $periodo->id,
+                'notificacao_status' => 'falhou',
+            ]))
+            ->assertOk()
+            ->assertSee('Candidato Notificação Falhou')
+            ->assertDontSee('Candidata Notificação Enviada');
+    }
+
+    #[Test]
+    public function tela_de_aceites_lista_pendencias_para_convite(): void
+    {
+        $secretario = User::factory()->create();
+        $secretario->assignRole('Secretario');
+
+        $periodo = Periodo::factory()->create();
+
+        $pendenteProfessor = Inscricao::factory()
+            ->concluida()
+            ->comTresDisciplinas($periodo)
+            ->create([
+                'nome_completo' => 'Candidato Pendência Convite',
+                'aprovacao_obrigatoria_secretaria' => AprovacaoSecretariaDisciplina::Aprovado,
+                'aprovacao_opcional_1_secretaria' => AprovacaoSecretariaDisciplina::Reprovado,
+                'aprovacao_opcional_2_secretaria' => AprovacaoSecretariaDisciplina::Reprovado,
+            ]);
+
+        $this->actingAs($secretario)
+            ->get(route('secretaria.aceites.index', ['periodo_id' => $periodo->id]))
+            ->assertOk()
+            ->assertSee('Pendências para convite')
+            ->assertSee('Candidato Pendência Convite')
+            ->assertSee(route('inscricoes.show', $pendenteProfessor), false)
+            ->assertSee($pendenteProfessor->disciplinaObrigatoria->codigo_completo)
+            ->assertSee($pendenteProfessor->disciplinaObrigatoria->nome)
+            ->assertSee('Obrigatória');
+    }
+
+    #[Test]
+    public function relatorio_respeita_filtro_de_notificacao_inicial(): void
+    {
+        $secretario = User::factory()->create();
+        $secretario->assignRole('Secretario');
+
+        $periodo = Periodo::factory()->create();
+
+        $primeira = $this->criarInscricaoAprovada($periodo);
+        $primeira->update(['nome_completo' => 'Candidata Relatório Enviada']);
+        $aceitePrimeira = app(AceiteInscricaoService::class)->criarConvite($primeira->fresh(), false);
+        $aceitePrimeira->update(['notificacao_status' => AceiteNotificacaoStatus::Enviada]);
+
+        $segunda = $this->criarInscricaoAprovada($periodo);
+        $segunda->update(['nome_completo' => 'Candidato Relatório Falhou']);
+        $aceiteSegunda = app(AceiteInscricaoService::class)->criarConvite($segunda->fresh(), false);
+        $aceiteSegunda->update(['notificacao_status' => AceiteNotificacaoStatus::Falhou]);
+
+        $response = $this->actingAs($secretario)
+            ->get(route('secretaria.aceites.relatorio', [
+                'periodo_id' => $periodo->id,
+                'notificacao_status' => 'falhou',
+            ]));
+
+        $response->assertOk();
+
+        $tempPath = tempnam(sys_get_temp_dir(), 'aceites_notificacao_').'.xlsx';
+        file_put_contents($tempPath, $response->streamedContent());
+
+        try {
+            $spreadsheet = IOFactory::load($tempPath);
+
+            foreach ([0, 1] as $indiceAba) {
+                $sheet = $spreadsheet->getSheet($indiceAba);
+                $nome = $indiceAba === 0 ? 'C2' : 'B2';
+                $this->assertSame(2, $sheet->getHighestDataRow());
+                $this->assertSame('Candidato Relatório Falhou', $sheet->getCell($nome)->getValue());
+            }
+        } finally {
+            @unlink($tempPath);
+        }
     }
 
     #[Test]

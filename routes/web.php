@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DisciplinaOfertadaController;
 use App\Http\Controllers\InscricaoAceiteController;
 use App\Http\Controllers\InscricaoAcompanhamentoController;
@@ -83,7 +84,7 @@ Route::post('/webhooks/wspix', WspixWebhookController::class)->name('webhooks.ws
 
 Route::view('welcome', 'welcome')->name('welcome');
 
-Route::view('dashboard', 'dashboard')
+Route::get('dashboard', [DashboardController::class, 'index'])
     ->middleware(['auth', 'verified'])
     ->name('dashboard');
 

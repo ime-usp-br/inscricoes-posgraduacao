@@ -82,15 +82,15 @@ class AceitePeriodoAceiteTest extends TestCase
     {
         Queue::fake();
 
-        $secretario = $this->usuarioComRole('Secretario');
+        $admin = $this->usuarioComRole('Admin');
         $periodo = Periodo::factory()->create();
         Periodo::query()->whereKey($periodo->id)->update(['data_fim_aceite' => null]);
         $periodo->refresh();
         $this->criarInscricaoAprovada($periodo);
 
-        $this->actingAs($secretario)
+        $this->actingAs($admin)
             ->from(route('secretaria.aceites.index', ['periodo_id' => $periodo->id]))
-            ->post(route('secretaria.aceites.sincronizar'), ['periodo_id' => $periodo->id])
+            ->post(route('secretaria.aceites.reprocessar'), ['periodo_id' => $periodo->id])
             ->assertRedirect(route('secretaria.aceites.index', ['periodo_id' => $periodo->id]))
             ->assertSessionHasErrors('aceite');
 
@@ -401,8 +401,10 @@ class AceitePeriodoAceiteTest extends TestCase
                 'nome' => null,
                 'data_inicio_inscricao' => now()->subWeek()->toDateString(),
                 'data_fim_inscricao' => now()->addWeek()->toDateString(),
-                'data_inicio_analise' => now()->subWeek()->addDay()->toDateString(),
-                'data_fim_analise' => now()->addWeek()->addDays(5)->toDateString(),
+                'data_inicio_analise_secretaria' => now()->subWeek()->addDay()->toDateString(),
+                'data_inicio_analise_professor' => now()->subWeek()->addDay()->toDateString(),
+                'data_fim_analise_secretaria' => now()->addWeek()->addDays(5)->toDateString(),
+                'data_fim_analise_professor' => now()->addWeek()->addDays(5)->toDateString(),
                 'data_inicio_aceite' => now()->subWeek()->addDays(10)->toDateString(),
                 'data_fim_aceite' => $novaData,
             ])
@@ -437,6 +439,257 @@ class AceitePeriodoAceiteTest extends TestCase
         $this->assertSame($prazo->toDateTimeString(), $aceite->prazo_aceite_em?->toDateTimeString());
         $this->assertSame(AceiteNotificacaoStatus::Agendada, $aceite->notificacao_status);
         Queue::assertPushed(EnviarConviteAceiteJob::class, 1);
+    }
+
+    #[Test]
+    public function tela_de_aceites_exibe_acao_de_reenvio_em_lote_por_periodo(): void
+    {
+        $secretario = $this->usuarioComRole('Secretario');
+        $periodo = Periodo::factory()->create();
+
+        $this->actingAs($secretario)
+            ->get(route('secretaria.aceites.index', ['periodo_id' => $periodo->id]))
+            ->assertOk()
+            ->assertSee('Reenviar convites pendentes')
+            ->assertSee(route('secretaria.aceites.reenviar-lote'), false);
+    }
+
+    #[Test]
+    public function card_de_convites_pendentes_exibe_contagem_cooldown_e_tempo_restante(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 15, 10, 0, 0, Periodo::BRASILIA_TIMEZONE));
+
+        $secretario = $this->usuarioComRole('Secretario');
+        $prazo = now()->addDays(5)->endOfDay();
+        $periodo = Periodo::factory()->create([
+            'data_inicio_aceite' => now()->subDay()->startOfDay(),
+            'data_fim_aceite' => $prazo,
+        ]);
+
+        $emCooldown = AceiteInscricao::factory()
+            ->paraInscricao($this->criarInscricaoAprovada($periodo))
+            ->create([
+                'status' => AceiteInscricaoStatus::Pendente,
+                'prazo_aceite_em' => $prazo,
+                'notificacao_status' => AceiteNotificacaoStatus::Enviada,
+                'notificacao_enviada_em' => now()->subHours(2),
+            ]);
+
+        AceiteInscricao::factory()
+            ->paraInscricao($this->criarInscricaoAprovada($periodo))
+            ->create([
+                'status' => AceiteInscricaoStatus::Pendente,
+                'prazo_aceite_em' => $prazo,
+                'notificacao_status' => AceiteNotificacaoStatus::Enviada,
+                'notificacao_enviada_em' => now()->subDays(3),
+            ]);
+
+        AceiteInscricao::factory()
+            ->paraInscricao($this->criarInscricaoAprovada($periodo))
+            ->respondido()
+            ->create([
+                'status' => AceiteInscricaoStatus::Respondido,
+                'prazo_aceite_em' => $prazo,
+                'notificacao_status' => AceiteNotificacaoStatus::Enviada,
+                'notificacao_enviada_em' => now()->subDays(3),
+            ]);
+
+        $this->actingAs($secretario)
+            ->get(route('secretaria.aceites.index', ['periodo_id' => $periodo->id]))
+            ->assertOk()
+            ->assertSeeText('2 convite(s) pendente(s) no período.')
+            ->assertSeeText('Cooldown de reenvio: 24h.')
+            ->assertSeeText('Cooldown ativo: 1 convite(s) em espera; faltam 22h 00min')
+            ->assertSeeText('(próximo reenvio em 16/12/2026 08:00).');
+
+        $this->assertNotNull($emCooldown->fresh());
+    }
+
+    #[Test]
+    public function reabertura_individual_notifica_candidato_com_novo_convite(): void
+    {
+        Queue::fake();
+        Carbon::setTestNow(Carbon::create(2026, 12, 15, 10, 0, 0, Periodo::BRASILIA_TIMEZONE));
+
+        $admin = $this->usuarioComRole('Admin');
+        $prazoPeriodo = now()->addDays(10)->endOfDay();
+        $periodo = Periodo::factory()->create([
+            'data_inicio_aceite' => now()->subDays(10)->startOfDay(),
+            'data_fim_aceite' => $prazoPeriodo,
+        ]);
+        $inscricao = $this->criarInscricaoAprovada($periodo);
+        $aceite = AceiteInscricao::factory()->paraInscricao($inscricao)->respondido()->create([
+            'prazo_aceite_em' => now()->subDay()->endOfDay(),
+            'notificacao_status' => AceiteNotificacaoStatus::Enviada,
+            'notificacao_enviada_em' => now()->subDays(5),
+            'notificacao_tentativas' => 2,
+        ]);
+        $aceite->disciplinas()->create([
+            'slot' => 'obrigatoria',
+            'disciplina_ofertada_id' => $inscricao->disciplina_obrigatoria_id,
+            'decisao' => AceiteDisciplinaDecisao::Aceita,
+        ]);
+
+        $this->actingAs($admin)
+            ->from(route('secretaria.aceites.index', ['periodo_id' => $periodo->id]))
+            ->post(route('secretaria.aceites.reabrir', $aceite), [
+                'novo_prazo' => '2026-12-20',
+                'motivo' => 'Reabertura individual',
+            ])
+            ->assertRedirect(route('secretaria.aceites.index', ['periodo_id' => $periodo->id]))
+            ->assertSessionHas('success');
+
+        $aceite->refresh();
+
+        $this->assertSame(AceiteInscricaoStatus::Pendente, $aceite->status);
+        $this->assertSame('2026-12-20 23:59:59', $aceite->prazo_aceite_em?->format('Y-m-d H:i:s'));
+        $this->assertSame(0, $aceite->disciplinas()->count());
+        $this->assertSame(AceiteNotificacaoStatus::Agendada, $aceite->notificacao_status);
+        $this->assertNotNull($aceite->notificacao_agendada_em);
+        $this->assertNull($aceite->notificacao_enviada_em);
+        $this->assertSame(0, $aceite->notificacao_tentativas);
+        $this->assertSame(AceiteNotificacaoStatus::NaoEnviada, $aceite->lembrete_status);
+
+        Queue::assertPushed(EnviarConviteAceiteJob::class, 1);
+        Queue::assertPushed(
+            EnviarConviteAceiteJob::class,
+            fn (EnviarConviteAceiteJob $job): bool => $job->aceiteId === $aceite->id,
+        );
+    }
+
+    #[Test]
+    public function reabertura_em_lote_notifica_apenas_os_aceites_reabertos(): void
+    {
+        Queue::fake();
+        Carbon::setTestNow(Carbon::create(2026, 12, 15, 10, 0, 0, Periodo::BRASILIA_TIMEZONE));
+
+        $admin = $this->usuarioComRole('Admin');
+        $prazoAntigo = now()->subDays(2)->endOfDay();
+        $periodo = Periodo::factory()->create([
+            'data_inicio_aceite' => now()->subDays(10)->startOfDay(),
+            'data_fim_aceite' => $prazoAntigo,
+        ]);
+
+        $inscricaoExpirada = $this->criarInscricaoAprovada($periodo);
+        $expirado = AceiteInscricao::factory()->paraInscricao($inscricaoExpirada)->create([
+            'status' => AceiteInscricaoStatus::Expirado,
+            'prazo_aceite_em' => $prazoAntigo,
+            'notificacao_status' => AceiteNotificacaoStatus::Enviada,
+            'notificacao_enviada_em' => $prazoAntigo->copy()->subDays(5),
+            'notificacao_tentativas' => 1,
+        ]);
+
+        $inscricaoRespondida = $this->criarInscricaoAprovada($periodo);
+        $respondido = AceiteInscricao::factory()->paraInscricao($inscricaoRespondida)->create([
+            'status' => AceiteInscricaoStatus::Respondido,
+            'prazo_aceite_em' => $prazoAntigo,
+            'respondido_em' => $prazoAntigo->copy()->subDay(),
+            'notificacao_status' => AceiteNotificacaoStatus::Enviada,
+            'notificacao_enviada_em' => $prazoAntigo->copy()->subDays(5),
+        ]);
+
+        $inscricaoCancelada = $this->criarInscricaoAprovada($periodo);
+        $cancelado = AceiteInscricao::factory()->paraInscricao($inscricaoCancelada)->create([
+            'status' => AceiteInscricaoStatus::Cancelado,
+            'prazo_aceite_em' => $prazoAntigo,
+            'cancelado_em' => $prazoAntigo->copy()->subDay(),
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('secretaria.aceites.reabrir-lote'), [
+                'periodo_id' => $periodo->id,
+                'novo_prazo' => '2026-12-20',
+                'motivo' => 'Prorrogação do prazo',
+            ])
+            ->assertRedirect(route('secretaria.aceites.index', ['periodo_id' => $periodo->id]))
+            ->assertSessionHas('success');
+
+        $expirado->refresh();
+        $this->assertSame(AceiteInscricaoStatus::Pendente, $expirado->status);
+        $this->assertSame(AceiteNotificacaoStatus::Agendada, $expirado->notificacao_status);
+        $this->assertNotNull($expirado->notificacao_agendada_em);
+        $this->assertNull($expirado->notificacao_enviada_em);
+        $this->assertSame(0, $expirado->notificacao_tentativas);
+
+        $respondido->refresh();
+        $this->assertSame(AceiteInscricaoStatus::Respondido, $respondido->status);
+        $this->assertSame(AceiteNotificacaoStatus::Enviada, $respondido->notificacao_status);
+        $this->assertNotNull($respondido->notificacao_enviada_em);
+
+        $cancelado->refresh();
+        $this->assertSame(AceiteInscricaoStatus::Cancelado, $cancelado->status);
+        $this->assertSame($prazoAntigo->toDateTimeString(), $cancelado->prazo_aceite_em?->toDateTimeString());
+
+        Queue::assertPushed(EnviarConviteAceiteJob::class, 1);
+        Queue::assertPushed(
+            EnviarConviteAceiteJob::class,
+            fn (EnviarConviteAceiteJob $job): bool => $job->aceiteId === $expirado->id,
+        );
+    }
+
+    #[Test]
+    public function reenvio_em_lote_considera_apenas_convites_pendentes_e_honra_cooldown(): void
+    {
+        Queue::fake();
+        Carbon::setTestNow(Carbon::create(2026, 12, 15, 10, 0, 0, Periodo::BRASILIA_TIMEZONE));
+
+        $secretario = $this->usuarioComRole('Secretario');
+        $prazo = now()->addDays(5)->endOfDay();
+        $periodo = Periodo::factory()->create([
+            'data_inicio_aceite' => now()->subDay()->startOfDay(),
+            'data_fim_aceite' => $prazo,
+        ]);
+
+        $inscricaoPendente = $this->criarInscricaoAprovada($periodo);
+        $pendente = AceiteInscricao::factory()->paraInscricao($inscricaoPendente)->create([
+            'status' => AceiteInscricaoStatus::Pendente,
+            'prazo_aceite_em' => $prazo,
+            'notificacao_status' => AceiteNotificacaoStatus::Enviada,
+            'notificacao_enviada_em' => now()->subDays(2),
+        ]);
+
+        $inscricaoRecente = $this->criarInscricaoAprovada($periodo);
+        $recente = AceiteInscricao::factory()->paraInscricao($inscricaoRecente)->create([
+            'status' => AceiteInscricaoStatus::Pendente,
+            'prazo_aceite_em' => $prazo,
+            'notificacao_status' => AceiteNotificacaoStatus::Enviada,
+            'notificacao_enviada_em' => now()->subHour(),
+        ]);
+
+        $inscricaoSemEmail = $this->criarInscricaoAprovada($periodo);
+        $inscricaoSemEmail->update(['email' => null]);
+        $semEmail = AceiteInscricao::factory()->paraInscricao($inscricaoSemEmail)->create([
+            'status' => AceiteInscricaoStatus::Pendente,
+            'prazo_aceite_em' => $prazo,
+            'notificacao_status' => AceiteNotificacaoStatus::NaoEnviada,
+        ]);
+
+        $inscricaoRespondida = $this->criarInscricaoAprovada($periodo);
+        $respondido = AceiteInscricao::factory()->paraInscricao($inscricaoRespondida)->create([
+            'status' => AceiteInscricaoStatus::Respondido,
+            'prazo_aceite_em' => $prazo,
+            'respondido_em' => now()->subHour(),
+            'notificacao_status' => AceiteNotificacaoStatus::Enviada,
+            'notificacao_enviada_em' => now()->subDays(2),
+        ]);
+
+        $this->actingAs($secretario)
+            ->post(route('secretaria.aceites.reenviar-lote'), [
+                'periodo_id' => $periodo->id,
+            ])
+            ->assertRedirect(route('secretaria.aceites.index', ['periodo_id' => $periodo->id]))
+            ->assertSessionHas('success');
+
+        $this->assertSame(AceiteNotificacaoStatus::Agendada, $pendente->refresh()->notificacao_status);
+        $this->assertSame(AceiteNotificacaoStatus::Enviada, $recente->refresh()->notificacao_status);
+        $this->assertSame(AceiteNotificacaoStatus::NaoEnviada, $semEmail->refresh()->notificacao_status);
+        $this->assertSame(AceiteNotificacaoStatus::Enviada, $respondido->refresh()->notificacao_status);
+
+        Queue::assertPushed(EnviarConviteAceiteJob::class, 1);
+        Queue::assertPushed(
+            EnviarConviteAceiteJob::class,
+            fn (EnviarConviteAceiteJob $job): bool => $job->aceiteId === $pendente->id,
+        );
     }
 
     private function criarInscricaoAprovada(Periodo $periodo): Inscricao

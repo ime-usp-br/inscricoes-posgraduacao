@@ -1,13 +1,13 @@
-# Guia de Estratégia de Desenvolvimento - Laravel 12 USP Starter Kit
+# Guia de Estratégia de Desenvolvimento — Sistema de Inscrições em Pós-Graduação (IME-USP)
 
-**Versão:** 0.1.0<br>
-**Data:** 2025-05-29
+**Versão:** 0.2.0<br>
+**Data:** 2026-12-20
 
 ## 1. Introdução
 
 ### 1.1. Propósito deste Guia
 
-Bem-vindo ao Guia de Estratégia de Desenvolvimento para o **Laravel 12 USP Starter Kit**. Este documento, assim como os demais arquivos de documentação `.md` neste repositório, segue um controle de versão próprio (detalhado na Seção 6.1) e serve como o manual operacional padrão para todos os desenvolvedores que utilizam ou contribuem para este Starter Kit dentro do ambiente da Universidade de São Paulo (USP).
+Bem-vindo ao Guia de Estratégia de Desenvolvimento para o **Sistema de Inscrições em Pós-Graduação — IME-USP**. Este documento, assim como os demais arquivos de documentação `.md` neste repositório, segue um controle de versão próprio (detalhado na Seção 6.1) e serve como o manual operacional padrão para todos os desenvolvedores que utilizam ou contribuem para este projeto dentro do ambiente da Universidade de São Paulo (USP).
 
 O objetivo principal é detalhar um processo de desenvolvimento organizado, consistente, eficiente e rastreável, cobrindo o ciclo de vida completo de uma tarefa, desde a concepção da ideia até a sua implementação e integração final no código-fonte.
 
@@ -33,11 +33,11 @@ Mesmo para desenvolvedores trabalhando sozinhos ou em pequenas equipes, a adoç�
 
 ### 1.4. Como Utilizar Este Guia
 
-Este guia deve ser consultado como a **fonte principal de diretrizes** sobre como gerenciar tarefas, versionar código e colaborar (mesmo que a colaboração seja apenas consigo mesmo no futuro) dentro do contexto do Laravel 12 USP Starter Kit. Ele descreve a metodologia, as ferramentas e as práticas recomendadas que visam garantir um desenvolvimento de alta qualidade e consistente.
+Este guia deve ser consultado como a **fonte principal de diretrizes** sobre como gerenciar tarefas, versionar código e colaborar (mesmo que a colaboração seja apenas consigo mesmo no futuro) dentro do contexto do Sistema de Inscrições em Pós-Graduação do IME-USP. Ele descreve a metodologia, as ferramentas e as práticas recomendadas que visam garantir um desenvolvimento de alta qualidade e consistente.
 
 ## 2. Visão Geral da Metodologia Adotada
 
-Este Starter Kit adota uma metodologia de desenvolvimento inspirada nos princípios **Ágeis** e **Kanban**. Em vez de um plano de ação rígido, focamos em um sistema dinâmico e visual para gerenciar o fluxo de trabalho.
+Este projeto adota uma metodologia de desenvolvimento inspirada nos princípios **Ágeis** e **Kanban**. Em vez de um plano de ação rígido, focamos em um sistema dinâmico e visual para gerenciar o fluxo de trabalho.
 
 ### 2.1. Princípios Ágeis/Kanban Aplicados
 
@@ -62,18 +62,18 @@ Manter um vínculo claro entre o código escrito (Commits), a tarefa que ele res
 
 Para seguir esta estratégia de desenvolvimento, as seguintes ferramentas são essenciais e devem ser configuradas corretamente:
 
-*   **Git e GitHub:** O sistema de controle de versão distribuído e a plataforma de hospedagem central. Certifique-se de ter o Git instalado e uma conta no GitHub. O código do Starter Kit estará em um repositório GitHub.
+*   **Git e GitHub:** O sistema de controle de versão distribuído e a plataforma de hospedagem central. Certifique-se de ter o Git instalado e uma conta no GitHub. O código do projeto estará em um repositório GitHub.
 *   **GitHub CLI (`gh`):** A ferramenta de linha de comando oficial do GitHub. Permite interagir com Issues, PRs, Repositórios e mais, diretamente do terminal. É fundamental para a automação da criação de Issues e Pull Requests.
     *   **Instalação e Autenticação:** Siga as [instruções oficiais](https://cli.github.com/manual/installation) para instalar o `gh` no seu sistema. Após a instalação, autentique-se executando `gh auth login` e seguindo as instruções. **Recomendado:** Use um token PAT com os scopes necessários (`repo`, `project`, `workflow`).
 *   **GitHub Projects (v2):** A ferramenta integrada ao GitHub para gerenciamento visual de projetos (quadro Kanban). Será usada para visualizar e gerenciar o fluxo de Issues. (Ver Seção 4.3 para configuração).
-*   **Ferramentas de Qualidade (Pré-configuradas no Starter Kit):**
+*   **Ferramentas de Qualidade (Pré-configuradas no projeto):**
     *   **Laravel Pint:** Ferramenta para formatação automática do estilo de código PHP (PSR-12). Execute `vendor/bin/pint` ou configure seu editor para usar o Pint.
     *   **Larastan:** Extensão do PHPStan para análise estática focada em Laravel. Ajuda a encontrar erros sem executar o código. Execute via `vendor/bin/phpstan analyse`.
-*   **Ferramentas de Teste (Pré-configuradas no Starter Kit):**
+*   **Ferramentas de Teste (Pré-configuradas no projeto):**
     *   **PHPUnit:** Framework padrão para testes unitários e de feature. Executado via `php artisan test`.
     *   **Laravel Dusk:** Ferramenta para testes de browser End-to-End. Executado via `php artisan dusk`.
     *   **Google Chrome ou Chromium:** Necessário para a execução dos testes Dusk.
-*   **EditorConfig:** O arquivo `.editorconfig` incluído no Starter Kit ajuda a manter estilos de codificação consistentes (espaçamento, fim de linha) entre diferentes editores e IDEs. Garanta que seu editor tenha um plugin EditorConfig instalado e ativado.
+*   **EditorConfig:** O arquivo `.editorconfig` incluído no projeto ajuda a manter estilos de codificação consistentes (espaçamento, fim de linha) entre diferentes editores e IDEs. Garanta que seu editor tenha um plugin EditorConfig instalado e ativado.
 
 ## 4. Ciclo de Vida Detalhado do Desenvolvimento
 
@@ -155,7 +155,7 @@ Mesmo trabalhando sozinho, usar Pull Requests (PRs) é uma excelente prática.
     *   **Título:** Claro e relacionado à Issue (GitHub pode sugerir baseado no branch/commits).
     *   **Descrição:** Resuma as mudanças. **OBRIGATÓRIO** usar `Closes #<ID>` ou `Fixes #<ID>` para vincular o PR à Issue e garantir seu fechamento automático no merge.
     *   **Revisão:** Revise seu próprio código no PR. Isso ajuda a pegar erros antes do merge.
-*   **Integração Contínua (CI):** A abertura/atualização do PR deve disparar automaticamente os workflows do GitHub Actions configurados no Starter Kit (testes, Pint, Larastan). O PR só deve ser mergeado se a CI passar.
+*   **Integração Contínua (CI):** A abertura/atualização do PR deve disparar automaticamente os workflows do GitHub Actions configurados no projeto (Pint, Larastan, build de assets e testes). O PR só deve ser mergeado se a CI passar.
 
 ### 4.6. Fase 6: Merge e Conclusão
 
@@ -201,8 +201,8 @@ gh issue create --title "fix: Corrigir erro 404" --label bug --label high-priori
 
 ## 6. Documentação do Projeto
 
-*   **README.md:** Deve conter a visão geral, instalação rápida, propósito e link para a Wiki. **DEVE** incluir cabeçalho de versão/data.
-*   **Wiki do GitHub:** Local para documentação detalhada (configuração avançada, tutoriais, arquitetura, testes, deploy).
+*   **README.md:** Deve conter a visão geral, instalação rápida, propósito e links para a documentação em `docs/`. **DEVE** incluir cabeçalho de versão/data.
+*   **Documentação local (`docs/`):** Local para documentação detalhada (configuração avançada, tutoriais, arquitetura, testes, deploy).
 *   **Documentos `.md` no Repositório:** Arquivos (`docs/`, ADRs) mantidos junto ao código **DEVEM** seguir o sistema de versionamento (Seção 6.1).
 *   **Documentação no Código:** DocBlocks claros e comentários explicativos.
 *   **Manutenção da Documentação Versionada:** Trate como código (Issues `docs`, PRs).
@@ -263,7 +263,7 @@ A chave é a rastreabilidade via Issues e commits vinculados.
             ```bash
             php artisan dusk
             ```
-*   **Fakes para Dependências USP:** Utilize as classes `Tests\Fakes\FakeReplicadoService` e `Tests\Fakes\FakeSenhaUnicaSocialiteProvider` para mockar respostas dos serviços USP em testes de Feature, evitando chamadas reais e garantindo testes determinísticos. Consulte a Wiki para exemplos.
+*   **Fakes para Dependências USP:** Utilize as classes `Tests\Fakes\FakeReplicadoService` e `Tests\Fakes\FakeSenhaUnicaSocialiteProvider` para mockar respostas dos serviços USP em testes de Feature, evitando chamadas reais e garantindo testes determinísticos. Consulte `tests/Fakes` e os testes de Feature para exemplos.
 
 ## 10. Uso de Termos RFC 2119 na Documentação
 

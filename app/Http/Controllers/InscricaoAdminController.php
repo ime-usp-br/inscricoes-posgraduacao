@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\AprovacaoProfessorDisciplina;
 use App\Enums\AprovacaoSecretariaDisciplina;
+use App\Enums\InscricaoStatus;
 use App\Enums\ResumoAprovacaoInscricao;
 use App\Enums\ResumoPagamentoInscricao;
 use App\Http\Controllers\Concerns\DownloadsInscricaoPdf;
@@ -102,7 +103,7 @@ class InscricaoAdminController extends Controller
             'disciplinaId' => $filtros['disciplinaId'],
             'filtroAprovacao' => $filtros['filtroAprovacao'],
             'filtroPagamento' => $filtros['filtroPagamento'],
-            'analiseAberta' => $periodoSelecionado?->analiseAberta() ?? false,
+            'analiseAberta' => $periodoSelecionado?->analiseSecretariaAberta() ?? false,
         ]);
     }
 
@@ -295,8 +296,12 @@ class InscricaoAdminController extends Controller
         return view('inscricao.admin.show', compact('inscricao', 'vizinhas'));
     }
 
-    public function relatorio(): StreamedResponse
+    public function relatorio(Request $request): StreamedResponse
     {
+        $periodoId = max(0, $request->integer('periodo_id'));
+        $search = trim($request->string('q')->toString());
+        $status = $this->normalizarStatusRelatorio($request);
+
         $inscricoes = Inscricao::query()
             ->with([
                 'periodo',
@@ -306,13 +311,34 @@ class InscricaoAdminController extends Controller
                 'solicitacaoIsencao',
             ])
             ->where('etapa_concluida', '>=', 3)
+            ->when($periodoId > 0, fn (Builder $q) => $q->where('periodo_id', $periodoId))
+            ->when($search !== '', function (Builder $q) use ($search): void {
+                $q->where(function (Builder $sub) use ($search): void {
+                    $sub->where('nome_completo', 'like', '%'.$search.'%')
+                        ->orWhere('email', 'like', '%'.$search.'%');
+                });
+            })
+            ->when($status === 'aprovados', fn (Builder $q) => $q->comDisciplinaAprovadaPeloProfessor())
+            ->when($status === 'todos', fn (Builder $q) => $q)
+            ->when($status === 'em_analise', fn (Builder $q) => $q->where('status', InscricaoStatus::Inscrito->value))
+            ->when($status === 'aprovado_secretaria', fn (Builder $q) => $q->where('status', InscricaoStatus::AprovadoSecretaria->value))
+            ->when($status === 'reprovado_secretaria', fn (Builder $q) => $q->where('status', InscricaoStatus::ReprovadoSecretaria->value))
+            ->when($status === 'aprovado_professor', fn (Builder $q) => $q->where('status', InscricaoStatus::AprovadoProfessor->value))
+            ->when($status === 'reprovado_professor', fn (Builder $q) => $q->where('status', InscricaoStatus::ReprovadoProfessor->value))
+            ->when($status === 'inscrito', fn (Builder $q) => $q->where('status', InscricaoStatus::Inscrito->value))
+            ->when($status === 'secretaria_pendente', fn (Builder $q) => $q->filtrarResumoSecretaria(ResumoAprovacaoInscricao::Pendente))
+            ->when($status === 'secretaria_aprovada', fn (Builder $q) => $q->filtrarResumoSecretaria(ResumoAprovacaoInscricao::Aprovada))
+            ->when($status === 'secretaria_reprovada', fn (Builder $q) => $q->filtrarResumoSecretaria(ResumoAprovacaoInscricao::Reprovada))
+            ->when($status === 'professor_pendente', fn (Builder $q) => $q->filtrarResumoProfessor(ResumoAprovacaoInscricao::Pendente))
+            ->when($status === 'professor_aprovada', fn (Builder $q) => $q->filtrarResumoProfessor(ResumoAprovacaoInscricao::Aprovada))
+            ->when($status === 'professor_reprovada', fn (Builder $q) => $q->filtrarResumoProfessor(ResumoAprovacaoInscricao::Reprovada))
             ->orderBy('nome_completo')
             ->orderBy('id')
             ->get();
 
         $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
-        $sheet->setTitle('Aprovados');
+        $sheet->setTitle($status === 'aprovados' ? 'Aprovados' : 'Inscrições');
 
         $headers = [
             // Mais relevantes para colocar no sistema USP (primeiro)
@@ -359,6 +385,7 @@ class InscricaoAdminController extends Controller
             'Data de expedição',
             'Visto Estudante ou Mercosul (texto)',
             'Perfil do candidato',
+            'Status da inscrição',
         ];
 
         $sheet->fromArray($headers, null, 'A1');
@@ -377,7 +404,7 @@ class InscricaoAdminController extends Controller
                 }
             }
 
-            if ($aprovadasPorAmbos === []) {
+            if ($status === 'aprovados' && $aprovadasPorAmbos === []) {
                 continue;
             }
 
@@ -497,6 +524,7 @@ class InscricaoAdminController extends Controller
                 $getDados('data_expedicao'),
                 $getDados('visto_estudante_mercosul'),
                 $inscricao->perfilEfetivo()->label(),
+                $inscricao->statusLabel(),
             ];
 
             $sheet->fromArray($linha, null, 'A'.$row);
@@ -514,7 +542,8 @@ class InscricaoAdminController extends Controller
         $sheet->getStyle('A1:'.$lastColumn.'1')->getAlignment()->setWrapText(true);
         $sheet->getDefaultRowDimension()->setRowHeight(-1);
 
-        $filename = 'relatorio-aprovados-'.now()->format('Y-m-d-His').'.xlsx';
+        $prefixoArquivo = $status === 'aprovados' ? 'relatorio-aprovados' : 'relatorio-inscricoes';
+        $filename = $prefixoArquivo.'-'.now()->format('Y-m-d-His').'.xlsx';
 
         return response()->streamDownload(function () use ($spreadsheet): void {
             $writer = new Xlsx($spreadsheet);
@@ -548,7 +577,7 @@ class InscricaoAdminController extends Controller
             ->where('etapa_concluida', '>=', 3)
             ->get();
 
-        if ($inscricoes->contains(fn (Inscricao $inscricao): bool => ! ($inscricao->periodo?->analiseAberta() ?? false))) {
+        if ($inscricoes->contains(fn (Inscricao $inscricao): bool => ! ($inscricao->periodo?->analiseSecretariaAberta() ?? false))) {
             return redirect()->route('inscricoes.index', $request->only([
                 'q',
                 'periodo_id',
@@ -557,7 +586,7 @@ class InscricaoAdminController extends Controller
                 'pagamento',
                 'page',
             ]))->withErrors([
-                'aprovacao' => 'A aprovação só pode ser feita durante o período de análise.',
+                'aprovacao' => 'A aprovação só pode ser feita durante o período de análise da Secretaria.',
             ]);
         }
 
@@ -815,13 +844,33 @@ class InscricaoAdminController extends Controller
 
     private function redirecionarSeAnaliseFechada(Inscricao $inscricao, Request $request): ?RedirectResponse
     {
-        if ($inscricao->periodo?->analiseAberta()) {
+        if ($inscricao->periodo?->analiseSecretariaAberta()) {
             return null;
         }
 
         return redirect()
             ->route('inscricoes.show', $this->parametrosShowInscricao($inscricao, $request))
-            ->withErrors(['aprovacao' => 'A aprovação só pode ser feita durante o período de análise.']);
+            ->withErrors(['aprovacao' => 'A aprovação só pode ser feita durante o período de análise da Secretaria.']);
+    }
+
+    private function normalizarStatusRelatorio(Request $request): string
+    {
+        $status = $request->string('status')->toString();
+        if ($status === '' && $request->filled('aprovacao')) {
+            $status = $request->string('aprovacao')->toString();
+        }
+
+        return match ($status) {
+            '', 'aprovados', 'aprovado' => 'aprovados',
+            'todos' => 'todos',
+            'em_analise', 'inscrito' => $status === 'inscrito' ? 'inscrito' : 'em_analise',
+            'aprovado_secretaria', 'secretaria_aprovada' => $status === 'secretaria_aprovada' ? 'secretaria_aprovada' : 'aprovado_secretaria',
+            'reprovado_secretaria', 'secretaria_reprovada' => $status === 'secretaria_reprovada' ? 'secretaria_reprovada' : 'reprovado_secretaria',
+            'aprovado_professor', 'professor_aprovada' => $status === 'professor_aprovada' ? 'professor_aprovada' : 'aprovado_professor',
+            'reprovado_professor', 'professor_reprovada' => $status === 'professor_reprovada' ? 'professor_reprovada' : 'reprovado_professor',
+            'secretaria_pendente', 'professor_pendente' => $status,
+            default => 'aprovados',
+        };
     }
 
     private function disciplinaAprovadaPorAmbosNoSlot(

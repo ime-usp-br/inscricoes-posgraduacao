@@ -1,13 +1,13 @@
 # Padrões de Código e Boas Práticas
 
-**Versão:** 0.1.0<br>
-**Data:** 2025-05-29
+**Versão:** 0.2.0<br>
+**Data:** 2026-12-20
 
-Manter um código limpo, consistente e fácil de entender é crucial para a manutenabilidade e evolução de qualquer projeto. Este starter kit adota e **REQUER** a aderência às seguintes práticas e padrões:
+Manter um código limpo, consistente e fácil de entender é crucial para a manutenabilidade e evolução de qualquer projeto. Este projeto adota e **REQUER** a aderência às seguintes práticas e padrões:
 
 ## Padrão de Codificação: PSR-12 e Laravel Pint
 
-Todo o código PHP **DEVE** seguir o [PSR-12: Extended Coding Style Guide](https://www.php-fig.org/psr/psr-12/). O starter kit vem configurado com [Laravel Pint](https://laravel.com/docs/12.x/pint) usando o preset `laravel`, que implementa o PSR-12 com algumas convenções adicionais do Laravel.
+Todo o código PHP **DEVE** seguir o [PSR-12: Extended Coding Style Guide](https://www.php-fig.org/psr/psr-12/). O projeto vem configurado com [Laravel Pint](https://laravel.com/docs/12.x/pint) usando o preset `laravel`, que implementa o PSR-12 com algumas convenções adicionais do Laravel.
 
 *   **Execução:** Formate seu código automaticamente antes de commitar:
     ```bash

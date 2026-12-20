@@ -1,9 +1,9 @@
 # Production Deployment Guide
 
-**Versão:** 0.1.3<br>
-**Data:** 2025-10-17
+**Versão:** 0.2.0<br>
+**Data:** 2026-12-20
 
-This guide covers deploying the Laravel 12 Starter Kit to production using Docker.
+This guide covers deploying the Sistema de Inscrições em Pós-Graduação — IME-USP to production using Docker.
 
 ## Prerequisites
 
@@ -17,7 +17,7 @@ This guide covers deploying the Laravel 12 Starter Kit to production using Docke
 ```bash
 # 1. Clone the repository
 git clone <your-repo-url>
-cd laravel_12_starter_kit
+cd inscricoes-posgraduacao
 
 # 2. Copy and configure environment
 cp .env.example .env
@@ -292,7 +292,20 @@ sudo certbot --nginx -d yourdomain.com
 
 ### Health Check Endpoint
 
-The application includes a health check endpoint at `/health` (if configured).
+The application includes a Laravel health check endpoint at `/up`.
+
+### Integrações USP
+
+After deploying or changing credentials, verify the configuration and connectivity of Senha Única, Replicado and WSPIX:
+
+```bash
+docker compose -f docker-compose.prod.yml exec app php artisan usp:check-integrations
+docker compose -f docker-compose.prod.yml exec app php artisan usp:check-integrations --testar-conexao
+```
+
+### Fila e jobs falhados
+
+Failed queue jobs are stored in `failed_jobs`. As an Admin, inspect and retry/delete them at `/admin/failed-jobs` (card **Jobs Falhados** on `/admin`). From the command line, use `php artisan queue:failed`, `php artisan queue:retry <uuid>` or `php artisan queue:failed --help`.
 
 ### Container Health
 

@@ -1,13 +1,17 @@
 **Plano de Implementação — Aceite de Disciplinas pelos Candidatos**
 
-**Versão:** 0.5.1<br>
-**Data:** 2026-12-16
+**Versão:** 0.6.0<br>
+**Data:** 2026-12-20
 
+> Revisão 0.6.0 atualiza o plano para o fluxo vigente: envio automático por `aceites:sincronizar-abertos` e após a última decisão do professor, reprocessamento administrativo somente Admin, reenvio em lote com cooldown e relatório XLSX com filtros e abas separadas. O antigo botão operacional de sincronização foi removido da tela da Secretaria.
+>
 > Revisão 0.5.1 remove a pré-seleção automática de disciplinas no formulário de aceite: nenhuma disciplina vem marcada por padrão, apenas as decisões já salvas permanecem marcadas.
 >
 > A revisão 0.5.0 adiciona o limite de no máximo 2 disciplinas aceitas por candidato, mesmo quando há 3 disciplinas aprovadas. O servidor rejeita qualquer tentativa de aceitar mais de 2.
 >
 > A revisão 0.4.0 separa as janelas de inscrição, análise (Secretaria e professores) e aceite no período. As datas são obrigatórias para novos períodos e períodos existentes ficam com as novas datas nulas até edição manual. O aceite funciona durante sua própria janela, independentemente das inscrições, e as notificações iniciais são enviadas a partir do início do período de aceite.
+>
+> As análises da Secretaria e dos professores possuem janelas próprias e podem se sobrepor. Cada perfil só pode aprovar ou reprovar inscrições durante sua respectiva janela, e períodos existentes recebem as mesmas datas da análise anterior em ambas as janelas. Períodos diferentes não podem ter análises simultâneas, inclusive entre a análise da Secretaria de um período e a análise dos professores de outro.
 
 ## 1. Contexto e problema
 
@@ -38,7 +42,7 @@ A feature deve substituir o formulário Google por um fluxo dentro do sistema, m
 5. Permitir que a Secretaria:
    - Veja todos os convites/aceites do período.
    - Veja um resumo geral dos resultados.
-   - Sincronize as notificações para candidatos já aprovados antes da entrada da feature em produção.
+   - Acompanhe os envios automáticos e trate exceções; o Admin dispõe da ação **Reprocessar envios pendentes** para contingência/backfill.
    - Reenvie convites e trate exceções.
    - Exporte os aceites para cadastro dos alunos especiais no sistema USP.
 6. Manter o fluxo idempotente e auditável, evitando e-mails duplicados.
@@ -49,7 +53,7 @@ A feature deve substituir o formulário Google por um fluxo dentro do sistema, m
 - Envio de um e-mail por disciplina.
 - Alteração das regras de pagamento/isenção existentes.
 - Criação de conta ou login para o candidato aceitar. O acesso será exclusivamente pelo link assinado.
-- Modelagem de um prazo formal de análise dos professores. O botão **Sincronizar notificações** funciona como o marco operacional de que a análise foi encerrada.
+- Envio de e-mails para inscrições que ainda não tenham análise do professor completa ou sem disciplina aprovada por ambos; a contingência operacional fica restrita ao reprocessamento administrativo.
 - Congelamento das aprovações depois do convite. A página de aceite reflete o estado atual do banco.
 
 ## 4. Decisões de produto confirmadas
@@ -67,8 +71,8 @@ A feature deve substituir o formulário Google por um fluxo dentro do sistema, m
 | Página em sincronia | A página sempre lê o estado atual da inscrição, aprovações e decisões. Não há snapshot imutável controlando o formulário. |
 | Congelamento de análises | Não haverá congelamento. Novas aprovações ou reprovações aparecem na página; alterações em disciplinas já decididas são reconciliadas. |
 | Lembrete final | Um e-mail no último dia do prazo para candidatos com pendências de aceite. |
-| Envio automático | Sim, após a última decisão do professor que tornar a inscrição elegível, controlado por `ACEITE_ENVIO_AUTOMATICO`. |
-| Botão de sincronização | Serve como marco operacional de encerramento da análise dos professores e para notificar retroativamente os já aprovados. |
+| Envio automático | Sim, após a última decisão do professor que tornar a inscrição elegível, controlado por `ACEITE_ENVIO_AUTOMATICO`, além do comando agendado `aceites:sincronizar-abertos` no início da janela de aceite. |
+| Reprocessamento administrativo | Ação **Reprocessar envios pendentes**, exclusiva de Admin, na tela de aceites, para contingência/backfill de convites e notificações não enviadas/falhas. |
 | Feature flag | `ACEITE_HABILITADO=false` por padrão. |
 | Relatório | Sim, com aceites confirmados e situação geral. |
 
@@ -113,13 +117,12 @@ A feature deve substituir o formulário Google por um fluxo dentro do sistema, m
    - Sem e-mail.
    - Análise do professor incompleta.
 4. Vê a lista de candidatos com situação, prazo, disciplinas aceitas e ações.
-5. Clica em **Sincronizar notificações**:
-   - O modal mostra quantos convites serão enviados e quantos serão ignorados.
-   - O texto explica que o botão deve ser usado quando a análise dos professores estiver encerrada.
-   - Ao confirmar, o sistema cria os convites faltantes e enfileira os e-mails.
-   - A ação é idempotente: cliques repetidos não duplicam convites.
-   - A tela exibe a data/hora da última sincronização.
-6. Pode copiar o link assinado de um candidato sem e-mail ou reenviar um convite.
+5. Acompanha o envio automático:
+   - O comando agendado `aceites:sincronizar-abertos` cria convites e enfileira e-mails no início da janela de aceite; novas aprovações disparam o envio após a última decisão do professor.
+   - A ação é idempotente: não duplica convites nem notificações já enviadas/agendadas.
+   - A tela exibe a data/hora e a origem da última verificação de envios.
+   - Em contingência, o Admin pode usar **Reprocessar envios pendentes** para criar convites faltantes e reprocessar notificações não enviadas/falhas.
+6. Pode copiar o link assinado de um candidato sem e-mail, reenviar convites em lote (respeitando cooldown) ou reenviar um convite individual.
 7. Exporta o relatório XLSX para cadastrar os alunos especiais no sistema USP.
 
 ### 5.3 Ciclo de estados do aceite
@@ -303,8 +306,9 @@ Dentro do grupo `auth`, `verified`, `role.any:Admin,Secretario`:
 Route::get('/secretaria/aceites', [SecretariaAceiteController::class, 'index'])
     ->name('secretaria.aceites.index');
 
-Route::post('/secretaria/aceites/sincronizar', [SecretariaAceiteController::class, 'sincronizar'])
-    ->name('secretaria.aceites.sincronizar');
+Route::post('/secretaria/aceites/reprocessar-envios', [SecretariaAceiteController::class, 'reprocessar'])
+    ->middleware('admin')
+    ->name('secretaria.aceites.reprocessar');
 
 Route::get('/secretaria/aceites/relatorio', [SecretariaAceiteController::class, 'relatorio'])
     ->name('secretaria.aceites.relatorio');
@@ -360,11 +364,12 @@ Definir `relatorio` antes de qualquer rota com `{aceite}` para evitar conflito d
   - Carrega inscrições elegíveis e/ou com aceite.
   - Calcula indicadores e resumo por disciplina.
   - Passa para a view.
-- `sincronizar(Request $request, AceiteInscricaoService $service)`:
+- `reprocessar(Request $request, AceiteInscricaoService $service)`:
+  - Somente Admin; ação administrativa de contingência.
   - Valida `periodo_id`.
-  - Executa a sincronização.
+  - Executa a sincronização de convites faltantes e notificações não enviadas/falhas.
   - Retorna com resumo: criados, enfileirados, já notificados, respondidos, sem e-mail, análise incompleta, falhas.
-  - Registra a data/hora da última sincronização (cache/log por período).
+  - Registra data/hora, origem e resultado da última verificação de envios (cache por período).
 - `relatorio(Request $request)`:
   - Gera XLSX com os aceites do período/filtros.
 - `reenviar(AceiteInscricao $aceite, AceiteInscricaoService $service)`:
@@ -414,7 +419,7 @@ O e-mail inicial é montado a partir dos dados atuais no momento do envio. Não 
 5. Retorna contadores para o flash/CLI.
 6. Registra a última sincronização do período.
 
-O botão de sincronização é o marco operacional de que a análise dos professores foi encerrada. Inscrições com análise incompleta são contabilizadas e não notificadas.
+A sincronização é automática pelo comando agendado `aceites:sincronizar-abertos` e pelo envio após a última decisão do professor; a ação administrativa **Reprocessar envios pendentes** fica disponível apenas para Admin como contingência/backfill. Inscrições com análise incompleta são contabilizadas e não notificadas.
 
 #### `responder(AceiteInscricao $aceite, array $slots, ?string $ip, ?string $userAgent): AceiteInscricao`
 
@@ -445,9 +450,10 @@ Chamado após qualquer alteração de aprovação de Secretaria ou professor, in
 2. Em transação:
    - Remove as decisões anteriores.
    - Define novo prazo individual do aceite.
-   - Volta status para `pendente`, limpa `respondido_em`.
+   - Volta status para `pendente`, limpa `respondido_em` e os dados de notificação.
    - Mantém o histórico de auditoria.
-3. Não altera a data final do período; serve para exceções individuais.
+3. Enfileira automaticamente um novo convite com o novo link e prazo para o candidato.
+4. Não altera a data final do período; serve para exceções individuais.
 
 #### `reabrirEmLote(...)`
 
@@ -457,6 +463,7 @@ Chamado após qualquer alteração de aprovação de Secretaria ou professor, in
 4. Se a nova data estiver no futuro, reabre os aceites `expirado` como `pendente`, limpando decisões anteriores e permitindo nova resposta.
 5. Preserva respostas de aceites `respondido` e mantém aceites `cancelado` como estão.
 6. Reinicia os dados de lembrete para que o lembrete final ocorra na nova data.
+7. Enfileira automaticamente um novo convite para os aceites expirados efetivamente reabertos.
 
 #### `reenviar(...)`
 
@@ -465,6 +472,12 @@ Chamado após qualquer alteração de aprovação de Secretaria ou professor, in
 - Aplica cooldown de `ACEITE_REENVIO_COOLDOWN_HORAS`, salvo `force` administrativo.
 - Gera a URL assinada no momento do envio.
 - Incrementa tentativas e atualiza status da notificação.
+
+#### `reenviarEmLote(...)`
+
+- Reenvia os convites pendentes do período em lote.
+- Respeita o cooldown de reenvio, ignorando convites recentes, não pendentes ou sem e-mail.
+- Retorna contadores de avaliados, reenviados, ignorados, sem e-mail e falhas.
 
 #### `enviarLembretes(Periodo $periodo, bool $dryRun = false): array`
 
@@ -545,7 +558,7 @@ php artisan aceites:sincronizar --periodo=123 --reenviar
 - Sem `--periodo`, usa o período ativo ou o mais recente com dados.
 - Reaproveita `AceiteInscricaoService::sincronizar()`.
 - Exibe contadores no terminal.
-- Serve para operação e para o botão da Secretaria.
+- Serve para operação, backfill/reprocessamento administrativo e validação via `--dry-run`.
 
 Criar `ExpirarAceitesCommand`:
 
@@ -602,7 +615,7 @@ Estrutura:
 2. Filtros:
    - Período (com opção “Todos”).
    - Busca por nome/e-mail.
-   - Situação do aceite (`nao_notificado`, `pendente`, `respondido`, `respondido_com_pendencias`, `expirado`, `cancelado`).
+   - Situação do aceite (`nao_notificado`, `pendente`, `respondido`, `respondido_com_pendencias`, `expirado`, `cancelado`). O filtro `respondido_com_pendencias` considera respostas com decisão revogada ou disciplina aprovada sem decisão salva (scope `AceiteInscricao::comPendenciasDeAceite()`).
    - Situação da notificação (`nao_enviada`, `agendada`, `enviada`, `falhou`).
    - Disciplina.
 3. Cards de resumo:
@@ -616,11 +629,11 @@ Estrutura:
    - Expirados.
    - Falhas de envio.
    - Sem e-mail.
-4. Barra de ações:
-   - “Sincronizar notificações” com modal de confirmação.
-   - “Exportar aceites (XLSX)”.
-   - “Exportar situação geral (XLSX)”.
-   - Texto com a data/hora da última sincronização.
+4. Ações e organização da tela:
+   - “Exportar aceites (XLSX)” e “Exportar situação geral (XLSX)” no cabeçalho, enviando `aba=aceites` e `aba=situacao` respectivamente.
+   - Cartão do período de aceite com “Alterar data final” e data/hora da última verificação de envios.
+   - Cartão de convites pendentes com “Reenviar convites pendentes”, quantidade de pendentes, cooldown e tempo restante/próximo reenvio quando ativo.
+   - Bloco administrativo separado, somente Admin, com “Reprocessar envios pendentes” para contingência/backfill.
 5. Tabela principal:
    - Candidato (link para `inscricoes.show`).
    - E-mail.
@@ -633,28 +646,25 @@ Estrutura:
    - Pendências (badge “Nova disciplina” quando houver).
    - Ações agrupadas em menu dropdown: abrir aceite, copiar link, reenviar e-mail, reabrir (Admin, em modal) e cancelar (Admin, em modal).
 6. Bloco “Pendências para convite”:
-   - Inscrições com disciplinas aprovadas pela Secretaria aguardando resolução do professor.
+   - Inscrições com disciplinas aprovadas pela Secretaria aguardando resolução do professor, listadas em tabela com candidato, período, link para a inscrição e disciplinas (slot, código e nome).
    - Explica por que ainda não foram notificadas.
+   - O filtro de situação da notificação (`nao_enviada`, `agendada`, `enviada`, `falhou`) é aplicado à listagem e também ao relatório XLSX.
 7. Bloco “Resumo por disciplina”:
    - Disciplina, departamento, aprovados (Secretaria + professor), aceitos, recusados, revogados.
    - Ajuda a Secretaria a dimensionar turmas.
 
 Paginação de 25 ou 50 registros, com `withQueryString()`.
 
-### 8.3 Modal de sincronização
+### 8.3 Reprocessamento administrativo de envios
 
-Texto sugerido:
+A tela da Secretaria não possui mais botão operacional de sincronização. O envio inicial ocorre automaticamente pelo comando agendado `aceites:sincronizar-abertos` no início da janela de aceite e pela notificação após a última decisão do professor.
 
-> Use este botão quando a análise dos professores estiver encerrada.
-> Serão enviados **N e-mails**, um por candidato elegível ainda não notificado.
-> **M** candidatos já foram notificados e não receberão novo e-mail.
-> **K** candidatos não têm e-mail cadastrado e precisarão de envio manual do link.
-> **P** inscrições ainda possuem disciplinas aguardando avaliação do professor e não serão notificadas.
-> Candidatos já respondidos não recebem novo e-mail inicial; eles receberão apenas o lembrete final, se necessário.
+Para contingência/backfill, o bloco administrativo separado, visível somente para Admin, oferece **Reprocessar envios pendentes**, com confirmação explícita. A ação:
 
-Botões “Cancelar” e “Confirmar sincronização”. O POST deve ter `@csrf`.
-
-Após a execução, exibir flash com o resumo retornado pelo service e atualizar a data da última sincronização.
+- Cria convites faltantes para inscrições elegíveis do período selecionado.
+- Enfileira notificações iniciais ainda não enviadas ou com falha.
+- É idempotente: não duplica convites nem e-mails já enviados/agendados.
+- Exibe, após a execução, o resumo com contadores e atualiza a data/hora, origem e resultado da última verificação de envios na tela.
 
 ### 8.4 Formulário público de aceite
 
@@ -729,10 +739,12 @@ Criar um novo export em `SecretariaAceiteController::relatorio()`, usando `PhpSp
 
 ### 9.1 Escopo
 
-- Filtro por período e, opcionalmente, por disciplina.
+- Filtros da tela de aceites: período, busca por nome/e-mail, situação do convite e, opcionalmente, disciplina.
 - Aba “Aceites”: um registro por inscrição/aluno com convite, com resumo das disciplinas com decisão atual `aceita` e ainda ofertadas.
-- Aba “Situação geral”: todos os convites do período, incluindo pendentes, respondidos, expirados, sem e-mail e falhas.
+- Aba “Situação geral”: todas as inscrições concluídas no período/escopo, incluindo convites pendentes, respondidos, expirados, sem e-mail, falhas e inscrições sem convite (`Sem disciplina aprovada`, `Em análise`, `Aguardando análise do professor` ou `Convite não criado`).
 - A aba “Aceites” mantém uma linha por inscrição/aluno; as disciplinas aceitas são consolidadas em uma única coluna de resumo.
+- O formulário de exportação no cabeçalho da tela propaga os filtros ativos para o relatório.
+- O endpoint aceita `aba=aceites` ou `aba=situacao` para exportar apenas uma das abas; sem o parâmetro, exporta as duas para compatibilidade.
 
 ### 9.2 Colunas sugeridas — aba “Aceites”
 
@@ -751,7 +763,7 @@ Criar um novo export em `SecretariaAceiteController::relatorio()`, usando `PhpSp
 - Disciplinas aceitas (resumo com código + nome e slot, separadas por `; `).
 - Data/hora da última resposta.
 - Status do aceite.
-- Observação (se houver).
+- Observação (motivo de cancelamento/reabertura registrado no convite, quando houver).
 
 Reaproveitar a lógica de extração de `dados_etapa_2` já usada em `InscricaoAdminController::relatorio()`. Para evitar duplicação, extrair um presenter/service de dados do candidato ou, em uma primeira versão, reutilizar os mesmos helpers por meio de um trait/service pequeno.
 
@@ -770,8 +782,8 @@ Reaproveitar a lógica de extração de `dados_etapa_2` já usada em `InscricaoA
 - Disciplinas aprovadas (código e resultado).
 - Disciplinas aceitas.
 - Disciplinas recusadas.
-- Disciplinas novas/revogadas.
-- Pendência de análise do professor (se houver).
+- Disciplinas revogadas.
+- Pendência de análise do professor (código, nome e slot das disciplinas aprovadas pela Secretaria sem decisão do professor).
 
 ### 9.4 Nome do arquivo
 
@@ -786,7 +798,7 @@ Reaproveitar a lógica de extração de `dados_etapa_2` já usada em `InscricaoA
    - `inscricao_id` é `unique`.
    - O service verifica o estado da notificação antes de enfileirar.
    - O job é `ShouldBeUnique` por `aceite->id`.
-5. O botão de sincronização mostra uma prévia antes de enviar, com foco em quota.
+5. O reprocessamento administrativo exibe confirmação antes de executar e retorna o resumo dos contadores; a sincronização automática registra data/hora, origem e resultado da última verificação por período.
 6. O envio é assíncrono, via fila, com 3 tentativas e backoff.
 7. Falhas ficam visíveis na tela e podem ser reenviadas.
 8. Não há e-mail de confirmação após cada salvamento; a confirmação é exibida na própria página.
@@ -863,12 +875,13 @@ Reaproveitar a lógica de extração de `dados_etapa_2` já usada em `InscricaoA
 - Secretaria/Admin acessam `/secretaria/aceites`; professor e usuário comum recebem 403.
 - Card aparece em `/secretaria` apenas com a flag ligada.
 - Filtros e indicadores da tela.
-- Botão de sincronização:
-  - Cria convites faltantes.
-  - Enfileira um job por inscrição elegível.
-  - Não duplica no segundo clique.
+- Envio automático inicial:
+  - O comando agendado cria convites faltantes e enfileira um job por inscrição elegível no início da janela de aceite.
+  - Não duplica notificações já enviadas/agendadas.
   - Ignora respondidos, já notificados, sem e-mail e análise incompleta.
-  - Registra a última sincronização.
+  - Registra data/hora, origem e resultado da última verificação de envios.
+- Reprocessamento administrativo (Admin, contingência):
+  - Cria convites faltantes e reprocessa notificações não enviadas/falhas.
 - Envio automático:
   - Após a última decisão do professor, o job é despachado.
   - Não despacha se ainda houver pendência.
@@ -966,8 +979,8 @@ Reaproveitar a lógica de extração de `dados_etapa_2` já usada em `InscricaoA
 
 - Card em `/secretaria`.
 - Rotas e `SecretariaAceiteController`.
-- View de listagem com filtros, indicadores, resumo por disciplina e modal de sincronização.
-- Ação de sync idempotente e registro da última sincronização.
+- View de listagem com filtros, indicadores, resumo por disciplina e bloco administrativo de reprocessamento de envios.
+- Sincronização automática idempotente, reprocessamento administrativo e registro da última verificação.
 
 **Critérios de aceite:**
 
@@ -1022,7 +1035,7 @@ Reaproveitar a lógica de extração de `dados_etapa_2` já usada em `InscricaoA
 
 - Atualização do `.env.example`.
 - Atualização do `CHANGELOG.md`.
-- Documentação operacional do botão de sincronização e do lembrete.
+- Documentação operacional do envio automático, reprocessamento administrativo e lembrete.
 - Checklist de rollout.
 - Logs e mensagens de erro.
 
@@ -1046,10 +1059,10 @@ O período atual já está aberto e há candidatos aprovados antes da feature en
    - Quantos ainda têm professor pendente.
 3. **Tratar pendências:** acionar professores com análise incompleta; corrigir e-mails ausentes. Como o envio é um por inscrição, não faz sentido notificar antes do resumo completo.
 4. **Ligar a flag em produção:** `ACEITE_HABILITADO=true` (e `ACEITE_ENVIO_AUTOMATICO=true`, se for o caso).
-5. **Sincronizar pelo botão:** a Secretaria abre `/secretaria/aceites`, seleciona o período, confere a prévia e confirma. Esse clique é o marco operacional de que a análise dos professores terminou. O ideal é fazer isso em uma janela de baixa concorrência e acompanhar a fila.
+5. **Habilitar o envio automático:** com `ACEITE_HABILITADO=true` e `ACEITE_ENVIO_AUTOMATICO=true`, o comando agendado `aceites:sincronizar-abertos` cria convites e enfileira e-mails no início da janela de aceite, e novas aprovações disparam o envio após a última decisão do professor. Para períodos já aprovados antes da feature, o Admin pode usar **Reprocessar envios pendentes** em `/secretaria/aceites` como contingência/backfill; a tela registra data/hora, origem e resultado da última verificação.
 6. **Monitorar:**
-   - `EmailLogResource` no Filament.
-   - Jobs falhos (`failed_jobs`).
+   - `EmailLogResource` no Filament (`/admin/email-logs`).
+   - Jobs falhados (`failed_jobs`) pelo card **Jobs Falhados** do painel admin (`/admin/failed-jobs`).
    - Indicadores “falhou” e “sem e-mail” na tela.
 7. **Acompanhar respostas:** a página do candidato fica editável até o prazo. Novas aprovações/reprovações aparecem automaticamente.
 8. **Lembrete final:** verificar o comando `aceites:enviar-lembretes` no último dia de cada prazo. Opcionalmente, rodar com `--dry-run` antes.
@@ -1073,7 +1086,7 @@ O período atual já está aberto e há candidatos aprovados antes da feature en
 | Lembrete indevido | Regra de pendência bem definida, dry-run e no máximo um lembrete por aceite. |
 | Relatório com dados parciais antes do prazo | Indicar que o relatório é uma fotografia do momento; após o prazo, é final. |
 | Mudança de escopo para integração USP | Relatório XLSX desacopla a feature da integração externa. |
-| Período sem data de análise de professor | O botão de sincronização funciona como marco operacional; não há modelagem de prazo formal. |
+| Análise dos professores fora da janela configurada | Aprovações e reprovações ficam bloqueadas fora da janela de análise dos professores definida no período. |
 
 ### 15.2 Pontos a confirmar
 
@@ -1114,6 +1127,6 @@ A feature será implementada como um novo domínio de **aceite de disciplinas**,
 - Nenhuma disciplina marcada por padrão no primeiro acesso; seleção individual limitada a 2; nenhum botão de recusar todas.
 - Novas aprovações destacadas como “Nova” e aceitáveis até o prazo.
 - Um e-mail inicial por inscrição e, no máximo, um lembrete no último dia.
-- Uma tela nova em `/secretaria` com indicadores, filtros, resumo por disciplina e botão de sincronização.
+- Uma tela nova em `/secretaria` com indicadores, filtros, resumo por disciplina, exportação XLSX, reenvio/reabertura de convites e reprocessamento administrativo de envios.
 - Relatório XLSX com os aceites para cadastro dos alunos especiais no sistema USP.
 - Feature flag e rollout controlado para o período atual.

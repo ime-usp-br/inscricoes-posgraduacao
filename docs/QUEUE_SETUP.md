@@ -296,6 +296,9 @@ php artisan queue:work --verbose
 **Problema**: Muitos jobs na tabela `failed_jobs`.
 
 **Soluções**:
+- No painel administrativo (`/admin`), acesse o card **Jobs Falhados** (`/admin/failed-jobs`) para ver o total de falhas e de jobs pendentes na fila (`jobs`), filtrar por conexão/fila, inspecionar payload/stack trace e **Reprocessar**, **Excluir** ou **Reprocessar todos**.
+- O dashboard `/dashboard` também exibe, para Admin, o resumo de jobs falhados e pendentes com atalho para essa tela.
+- Pela linha de comando:
 ```bash
 # Ver detalhes do erro
 php artisan queue:failed

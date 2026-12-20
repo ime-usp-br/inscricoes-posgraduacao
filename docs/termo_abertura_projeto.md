@@ -1,16 +1,18 @@
-**Termo de Abertura do Projeto: Laravel 12 USP Starter Kit**
+**Termo de Abertura do Projeto: Sistema de Inscrições em Pós-Graduação — IME-USP**
 
-**Versão:** 0.1.0<br>
-**Data:** 2025-05-29
+**Versão:** 0.2.0<br>
+**Data:** 2026-12-20
+
+> **Nota:** documento de concepção do projeto. A proposta original partiu de uma base Laravel 12 com integrações USP; o escopo evoluiu para o sistema de inscrições em pós-graduação descrito no `README.md` e nos planos em `docs/`.
 
 **1. Título do Projeto:**
-Laravel 12 USP Starter Kit
+Sistema de Inscrições em Pós-Graduação — IME-USP
 
 **2. Introdução/Visão Geral:**
-Este projeto visa criar um "Starter Kit" baseado no Laravel 12, especificamente adaptado para as necessidades de desenvolvimento de aplicações web dentro da Universidade de São Paulo (USP). O kit fornecerá uma base de código padronizada e pré-configurada, integrando soluções comuns do ecossistema USP, como autenticação via Senha Única e um sistema de login/registro local flexível, além de acesso facilitado aos dados do Replicado. O propósito principal é acelerar o início de novos projetos, promover boas práticas e garantir consistência entre os sistemas desenvolvidos na universidade.
+Este projeto disponibiliza um sistema web para inscrição em disciplinas de pós-graduação no IME-USP, construído sobre Laravel 12 e integrado a soluções do ecossistema USP, como autenticação via Senha Única, login/registro local flexível, Replicado e WSPIX. O sistema cobre a inscrição de candidatos, pagamento Pix, análise pela Secretaria e por professores, aceite de disciplinas, relatórios e acompanhamento operacional, promovendo boas práticas e consistência entre os sistemas desenvolvidos na universidade.
 
 **3. Justificativa e Objetivos:**
-A criação deste Starter Kit justifica-se pela necessidade de padronizar e agilizar o desenvolvimento de aplicações Laravel na USP. Frequentemente, equipes e desenvolvedores recriam configurações básicas para autenticação USP (Senha Única e local), gerenciamento de permissões e integração com sistemas corporativos. Este kit visa eliminar essa redundância.
+A criação deste sistema justifica-se pela necessidade de substituir processos manuais e formulários externos por um fluxo rastreável e integrado, abrangendo inscrição, pagamento, análise, aceite de disciplinas e geração de relatórios para cadastro de alunos especiais no sistema USP.
 
 **Objetivos:**
 
@@ -19,7 +21,7 @@ A criação deste Starter Kit justifica-se pela necessidade de padronizar e agil
 *   **Facilitar a Integração USP:** Incluir e configurar as bibliotecas `uspdev/senhaunica-socialite` e `uspdev/replicado`, oferecendo um `ReplicadoService` robusto para consultas comuns e validação de usuários USP no registro local.
 *   **Fornecer uma Base Visual:** Oferecer um tema visual básico (via TALL Stack/Livewire) e componentes Blade reutilizáveis, alinhados com a identidade visual da USP, adaptando os componentes do Breeze.
 *   **Incentivar Boas Práticas:** Incorporar testes automatizados básicos (PHPUnit/Pest), análise de estilo de código (Pint/Larastan), configuração `.editorconfig` e uma metodologia de desenvolvimento ágil/Kanban documentada.
-*   **Melhorar a Experiência do Desenvolvedor:** Oferecer uma base de código limpa, extensível, manutenível e com documentação clara (README e Wiki), incluindo facilitadores de teste para dependências USP.
+*   **Melhorar a Experiência do Desenvolvedor:** Oferecer uma base de código limpa, extensível, manutenível e com documentação clara (`README.md` e `docs/`), incluindo facilitadores de teste para dependências USP.
 
 **4. Escopo do Projeto:**
 
@@ -59,8 +61,8 @@ A criação deste Starter Kit justifica-se pela necessidade de padronizar e agil
     *   Factories básicas para `User` e simulação de vínculos Replicado.
 *   **Documentação:**
     *   `README.md` detalhado (visão geral, instalação, uso básico).
-    *   Wiki no GitHub (guias, estrutura, padrões, testes, requisitos, metodologia).
-    *   Uso de arquivos de tradução (`pt_BR` como padrão) para strings do kit.
+    *   Documentação em `docs/` (guias, estrutura, padrões, testes, requisitos, metodologia).
+    *   Uso de arquivos de tradução (`pt_BR` como padrão) para strings do sistema.
 *   **Ferramentas Auxiliares:**
     *   Comando `artisan` para verificar saúde das integrações USP.
     *   Configuração de filas com driver `database` por padrão e migrations incluídas.
@@ -91,16 +93,16 @@ A criação deste Starter Kit justifica-se pela necessidade de padronizar e agil
 
 **5. Principais Entregáveis:**
 
-*   Repositório Git com código-fonte funcional do Laravel 12 USP Starter Kit.
-*   Conjunto inicial de testes automatizados (PHPUnit/Dusk).
-*   Documentação (README.md, Wiki GitHub).
-*   Template básico CI/CD para GitHub Actions.
+*   Repositório Git com código-fonte funcional do Sistema de Inscrições em Pós-Graduação — IME-USP.
+*   Conjunto de testes automatizados (PHPUnit/Dusk).
+*   Documentação (`README.md` e arquivos em `docs/`).
+*   Workflow de CI/CD para GitHub Actions.
 
 **6. Critérios de Sucesso:**
 
 *   Redução no tempo de setup para novos projetos Laravel na USP.
 *   Feedback positivo de desenvolvedores USP (facilidade, clareza, utilidade).
-*   Cobertura de testes mínima de 90% para o código do kit.
+*   Cobertura de testes mínima de 90% para o código do sistema.
 *   Ausência de vulnerabilidades de segurança conhecidas nas configurações padrão.
 *   Código seguindo convenções e com baixa complexidade.
 
@@ -127,7 +129,7 @@ A criação deste Starter Kit justifica-se pela necessidade de padronizar e agil
 *   **8.3. Atributos de Qualidade:**
     *   **Facilidade de Uso:** Simples de instalar, configurar e usar para devs com conhecimento básico de Laravel.
     *   **Extensibilidade:** Arquitetura (Services/Repositories) facilitando adição de módulos.
-    *   **Manutenibilidade:** Código limpo (PSR-12, Pint), documentado (código e Wiki), com testes.
+    *   **Manutenibilidade:** Código limpo (PSR-12, Pint), documentado (código e `docs/`), com testes.
     *   **Segurança:** Configurações padrão (CSRF, XSS), validação de entrada, permissões `spatie`, regras de senha (`Password::defaults()`).
     *   **Performance:** Otimizações básicas (caching config/route), sem sobrecarga.
     *   **Conformidade:** Seguir padrões Laravel e diretrizes USP.
@@ -145,7 +147,7 @@ A criação deste Starter Kit justifica-se pela necessidade de padronizar e agil
 *   **Versionamento:** Git com GitHub. Commits atômicos, frequentes, vinculados a Issues (`#<id>`), padrão Conventional Commits. Branches por feature/issue. PRs para revisão.
 *   **Qualidade de Código:** Laravel Pint (automático/CI), Larastan (análise estática).
 *   **Testes:** PHPUnit/Pest (Unit/Feature), fakes/mocks para dependências USP.
-*   **Documentação:** README, Wiki GitHub, inspirada em boas práticas (IEEE 830). Arquivos de tradução `pt_BR`.
+*   **Documentação:** README e documentação em `docs/` (IEEE 830). Arquivos de tradução `pt_BR`.
 
 **10. Premissas:**
 
@@ -167,7 +169,7 @@ A criação deste Starter Kit justifica-se pela necessidade de padronizar e agil
 *   **Dependências Externas:** Mudanças/Indisponibilidade nas APIs/libs USP.
 *   **Adoção:** Baixa aceitação pela comunidade USP.
 *   **Manutenção:** Dificuldade em manter atualizado.
-*   **Complexidade:** Kit se tornar complexo para iniciantes.
+*   **Complexidade:** Sistema se tornar complexo para manutenção.
 *   **Escopo:** "Scope creep".
 *   **Fluxo Duplo Auth:** Complexidade adicional na gestão/experiência do usuário com dois métodos de login.
 *   **Validação Replicado:** Indisponibilidade do Replicado pode bloquear registros locais USP.

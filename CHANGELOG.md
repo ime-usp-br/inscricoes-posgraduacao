@@ -9,6 +9,10 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Adicionado
 
+*   **Verificação do WSPIX no comando de integrações:**
+    *   O comando `usp:check-integrations` passa a verificar também `WSPIX_BASE_URL`, `WSPIX_USERNAME`, `WSPIX_PASSWORD` e `WSPIX_WEBHOOK_TOKEN`.
+    *   Com `--testar-conexao`, realiza uma requisição HTTP à URL base do WSPIX enviando os cabeçalhos `X-Username`/`X-Password`, com timeout de 5 segundos, reportando sucesso ou falha de conexão/HTTP.
+
 *   **Lacunas finais do plano de aceites:**
     *   Novo filtro **Respondido com pendências** (`respondido_com_pendencias`) na tela de aceites e no relatório XLSX, considerando respostas com decisão revogada ou disciplina aprovada sem decisão salva; nova scope `AceiteInscricao::comPendenciasDeAceite()`.
     *   A aba **Aceites** do XLSX ganhou a coluna **Observação**, preenchida com o motivo registrado no convite (cancelamento ou reabertura), quando houver.

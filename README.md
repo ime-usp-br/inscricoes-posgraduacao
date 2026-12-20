@@ -154,24 +154,25 @@ Para que as funcionalidades de integração com a USP funcionem corretamente, vo
 
 *   **Senha Única:** Adicione e preencha as variáveis `SENHAUNICA_CALLBACK`, `SENHAUNICA_KEY`, `SENHAUNICA_SECRET`. Consulte a [documentação do `uspdev/senhaunica-socialite`](https://github.com/uspdev/senhaunica-socialite) para detalhes sobre como obter essas credenciais.
 *   **Replicado:** Adicione e preencha as variáveis `REPLICADO_HOST`, `REPLICADO_PORT`, `REPLICADO_DATABASE`, `REPLICADO_USERNAME`, `REPLICADO_PASSWORD`, `REPLICADO_CODUND`, `REPLICADO_CODBAS`. Consulte a [documentação do `uspdev/replicado`](https://github.com/uspdev/replicado) para detalhes.
+*   **WSPIX:** Adicione e preencha as variáveis `WSPIX_BASE_URL`, `WSPIX_USERNAME`, `WSPIX_PASSWORD` e `WSPIX_WEBHOOK_TOKEN` (as credenciais de API são as mesmas do wsboleto).
 
 *Instruções detalhadas sobre a configuração e uso dessas integrações podem ser encontradas na [Wiki do Projeto](https://github.com/ime-usp-br/laravel_12_starter_kit/wiki).*
 
 ### 7.1. Verificação das integrações USP
 
-Use o comando abaixo para conferir se as variáveis obrigatórias de Senha Única e Replicado estão preenchidas:
+Use o comando abaixo para conferir se as variáveis obrigatórias de Senha Única, Replicado e WSPIX estão preenchidas:
 
 ```bash
 php artisan usp:check-integrations
 ```
 
-Para também testar a conectividade real (endpoint OAuth da Senha Única e conexão com o banco do Replicado, com timeout configurável por `REPLICADO_TIMEOUT_SEGUNDOS`):
+Para também testar a conectividade real (endpoint OAuth da Senha Única, conexão com o banco do Replicado com timeout configurável por `REPLICADO_TIMEOUT_SEGUNDOS` e requisição HTTP à URL base do WSPIX):
 
 ```bash
 php artisan usp:check-integrations --testar-conexao
 ```
 
-O comando retorna código de saída diferente de zero se alguma integração estiver incompleta ou indisponível. Em caso de falha de conexão com o Replicado, verifique se o servidor está acessível pela rede/VPN da USP e se a extensão `pdo_sqlsrv`/`dblib` está instalada no ambiente.*
+O comando retorna código de saída diferente de zero se alguma integração estiver incompleta ou indisponível. Em caso de falha de conexão com o Replicado, verifique se o servidor está acessível pela rede/VPN da USP e se a extensão `pdo_sqlsrv`/`dblib` está instalada no ambiente. Para o WSPIX, confira a URL base, as credenciais `WSPIX_USERNAME`/`WSPIX_PASSWORD` e o `WSPIX_WEBHOOK_TOKEN`.
 
 ## 8. Ferramentas e Qualidade de Código
 

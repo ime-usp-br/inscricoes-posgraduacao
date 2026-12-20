@@ -9,6 +9,12 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Adicionado
 
+*   **Rate limiting nas rotas públicas do candidato:**
+    *   Novo rate limiter nomeado `candidato-publico`, aplicado aos endpoints públicos de inscrição, acompanhamento, pagamento, isenção e aceite de disciplinas.
+    *   O limite é contabilizado por IP e rota, com padrão de **60 requisições por minuto**, configurável por `INSCRICAO_THROTTLE_PUBLICO_POR_MINUTO`.
+    *   Exceder o limite retorna HTTP **429**; o webhook do WSPIX não é afetado pelo limiter.
+    *   As rotas assinadas mantêm o middleware `signed` junto ao throttle.
+
 *   **Verificação do WSPIX no comando de integrações:**
     *   O comando `usp:check-integrations` passa a verificar também `WSPIX_BASE_URL`, `WSPIX_USERNAME`, `WSPIX_PASSWORD` e `WSPIX_WEBHOOK_TOKEN`.
     *   Com `--testar-conexao`, realiza uma requisição HTTP à URL base do WSPIX enviando os cabeçalhos `X-Username`/`X-Password`, com timeout de 5 segundos, reportando sucesso ou falha de conexão/HTTP.

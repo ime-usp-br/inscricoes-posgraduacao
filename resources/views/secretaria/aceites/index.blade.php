@@ -7,6 +7,9 @@
             <div class="flex flex-wrap items-center gap-2">
                 <form method="GET" action="{{ route('secretaria.aceites.relatorio') }}">
                     <input type="hidden" name="periodo_id" value="{{ $todosPeriodos ? '' : $periodoId }}">
+                    <input type="hidden" name="q" value="{{ $search }}">
+                    <input type="hidden" name="status" value="{{ $status }}">
+                    <input type="hidden" name="disciplina_id" value="{{ $disciplinaId > 0 ? $disciplinaId : '' }}">
                     <button type="submit"
                             class="inline-flex items-center rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-2 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 hover:cursor-pointer">
                         Exportar XLSX

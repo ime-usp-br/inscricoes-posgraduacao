@@ -404,6 +404,186 @@ class AceiteSecretariaTest extends TestCase
     }
 
     #[Test]
+    public function tela_de_aceites_propaga_filtros_ativos_para_o_relatorio(): void
+    {
+        $secretario = User::factory()->create();
+        $secretario->assignRole('Secretario');
+
+        $periodo = Periodo::factory()->create();
+        $inscricao = $this->criarInscricaoAprovada($periodo);
+
+        $this->actingAs($secretario)
+            ->get(route('secretaria.aceites.index', [
+                'periodo_id' => $periodo->id,
+                'q' => 'Maria',
+                'status' => 'pendente',
+                'disciplina_id' => $inscricao->disciplinaObrigatoria->id,
+            ]))
+            ->assertOk()
+            ->assertSee('name="periodo_id" value="'.$periodo->id.'"', false)
+            ->assertSee('name="q" value="Maria"', false)
+            ->assertSee('name="status" value="pendente"', false)
+            ->assertSee('name="disciplina_id" value="'.$inscricao->disciplinaObrigatoria->id.'"', false);
+    }
+
+    #[Test]
+    public function relatorio_situacao_geral_inclui_sem_convite_e_pendencia_do_professor(): void
+    {
+        $secretario = User::factory()->create();
+        $secretario->assignRole('Secretario');
+
+        $periodo = Periodo::factory()->create();
+
+        $comConvite = $this->criarInscricaoAprovada($periodo);
+        app(AceiteInscricaoService::class)->criarConvite($comConvite, false);
+
+        $semDisciplina = Inscricao::factory()
+            ->concluida()
+            ->comTresDisciplinas($periodo)
+            ->create([
+                'nome_completo' => 'Candidato Sem Disciplina Aprovada',
+                'aprovacao_obrigatoria_secretaria' => AprovacaoSecretariaDisciplina::Reprovado,
+                'aprovacao_opcional_1_secretaria' => AprovacaoSecretariaDisciplina::Reprovado,
+                'aprovacao_opcional_2_secretaria' => AprovacaoSecretariaDisciplina::Reprovado,
+            ]);
+
+        $pendenteProfessor = Inscricao::factory()
+            ->concluida()
+            ->comTresDisciplinas($periodo)
+            ->create([
+                'nome_completo' => 'Candidato Pendente Professor',
+                'aprovacao_obrigatoria_secretaria' => AprovacaoSecretariaDisciplina::Aprovado,
+                'aprovacao_opcional_1_secretaria' => AprovacaoSecretariaDisciplina::Reprovado,
+                'aprovacao_opcional_2_secretaria' => AprovacaoSecretariaDisciplina::Reprovado,
+            ]);
+
+        $response = $this->actingAs($secretario)
+            ->get(route('secretaria.aceites.relatorio', ['periodo_id' => $periodo->id]));
+
+        $response->assertOk();
+
+        $tempPath = tempnam(sys_get_temp_dir(), 'aceites_situacao_').'.xlsx';
+        file_put_contents($tempPath, $response->streamedContent());
+
+        try {
+            $spreadsheet = IOFactory::load($tempPath);
+            $sheetAceites = $spreadsheet->getSheet(0);
+            $sheetSituacao = $spreadsheet->getSheet(1);
+
+            $this->assertSame(2, $sheetAceites->getHighestDataRow());
+
+            $linhas = collect(array_slice($sheetSituacao->toArray(), 1))
+                ->keyBy(fn (array $linha): string => (string) $linha[1]);
+
+            $this->assertSame(4, $sheetSituacao->getHighestDataRow());
+            $this->assertSame('Pendência de análise do professor', $sheetSituacao->getCell('P1')->getValue());
+
+            $this->assertSame('Aguardando aceite', $linhas[$comConvite->nome_completo][4]);
+            $this->assertSame('Sem disciplina aprovada', $linhas[$semDisciplina->nome_completo][4]);
+            $this->assertSame('', (string) $linhas[$semDisciplina->nome_completo][5]);
+
+            $this->assertSame('Aguardando análise do professor', $linhas[$pendenteProfessor->nome_completo][4]);
+            $this->assertStringContainsString(
+                $pendenteProfessor->disciplinaObrigatoria->codigo_completo,
+                (string) $linhas[$pendenteProfessor->nome_completo][15],
+            );
+            $this->assertStringContainsString(
+                'Obrigatória',
+                (string) $linhas[$pendenteProfessor->nome_completo][15],
+            );
+        } finally {
+            @unlink($tempPath);
+        }
+    }
+
+    #[Test]
+    public function relatorio_respeita_busca_situacao_e_disciplina(): void
+    {
+        $secretario = User::factory()->create();
+        $secretario->assignRole('Secretario');
+
+        $periodo = Periodo::factory()->create();
+
+        $primeira = $this->criarInscricaoAprovada($periodo);
+        $primeira->update(['nome_completo' => 'Candidata Filtro Alfa']);
+        $aceitePrimeira = app(AceiteInscricaoService::class)->criarConvite($primeira->fresh(), false);
+
+        $segunda = $this->criarInscricaoAprovada($periodo);
+        $segunda->update(['nome_completo' => 'Candidato Filtro Beta']);
+        $aceiteSegunda = app(AceiteInscricaoService::class)->criarConvite($segunda->fresh(), false);
+        app(AceiteInscricaoService::class)->responder($aceiteSegunda, []);
+
+        $this->assertNotNull($aceitePrimeira);
+
+        $responsePorStatus = $this->actingAs($secretario)
+            ->get(route('secretaria.aceites.relatorio', [
+                'periodo_id' => $periodo->id,
+                'status' => 'pendente',
+            ]));
+
+        $responsePorStatus->assertOk();
+
+        $tempStatus = tempnam(sys_get_temp_dir(), 'aceites_status_').'.xlsx';
+        file_put_contents($tempStatus, $responsePorStatus->streamedContent());
+
+        try {
+            $spreadsheet = IOFactory::load($tempStatus);
+
+            foreach ([0, 1] as $indiceAba) {
+                $sheet = $spreadsheet->getSheet($indiceAba);
+                $nome = $indiceAba === 0 ? 'C2' : 'B2';
+                $this->assertSame(2, $sheet->getHighestDataRow());
+                $this->assertSame('Candidata Filtro Alfa', $sheet->getCell($nome)->getValue());
+            }
+        } finally {
+            @unlink($tempStatus);
+        }
+
+        $responsePorBusca = $this->actingAs($secretario)
+            ->get(route('secretaria.aceites.relatorio', [
+                'periodo_id' => $periodo->id,
+                'q' => 'Beta',
+            ]));
+
+        $responsePorBusca->assertOk();
+
+        $tempBusca = tempnam(sys_get_temp_dir(), 'aceites_busca_').'.xlsx';
+        file_put_contents($tempBusca, $responsePorBusca->streamedContent());
+
+        try {
+            $sheet = IOFactory::load($tempBusca)->getSheet(1);
+            $this->assertSame(2, $sheet->getHighestDataRow());
+            $this->assertSame('Candidato Filtro Beta', $sheet->getCell('B2')->getValue());
+        } finally {
+            @unlink($tempBusca);
+        }
+
+        $responsePorDisciplina = $this->actingAs($secretario)
+            ->get(route('secretaria.aceites.relatorio', [
+                'periodo_id' => $periodo->id,
+                'disciplina_id' => $segunda->disciplinaObrigatoria->id,
+            ]));
+
+        $responsePorDisciplina->assertOk();
+
+        $tempDisciplina = tempnam(sys_get_temp_dir(), 'aceites_disciplina_').'.xlsx';
+        file_put_contents($tempDisciplina, $responsePorDisciplina->streamedContent());
+
+        try {
+            $spreadsheet = IOFactory::load($tempDisciplina);
+
+            foreach ([0, 1] as $indiceAba) {
+                $sheet = $spreadsheet->getSheet($indiceAba);
+                $nome = $indiceAba === 0 ? 'C2' : 'B2';
+                $this->assertSame(2, $sheet->getHighestDataRow());
+                $this->assertSame('Candidato Filtro Beta', $sheet->getCell($nome)->getValue());
+            }
+        } finally {
+            @unlink($tempDisciplina);
+        }
+    }
+
+    #[Test]
     public function relatorio_inclui_inscricao_sem_disciplinas_aceitas_como_linha_unica(): void
     {
         $secretario = User::factory()->create();

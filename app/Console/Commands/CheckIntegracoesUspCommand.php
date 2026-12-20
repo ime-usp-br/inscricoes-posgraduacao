@@ -8,9 +8,9 @@ use Illuminate\Console\Command;
 class CheckIntegracoesUspCommand extends Command
 {
     protected $signature = 'usp:check-integrations
-                            {--testar-conexao : Testa a conectividade real com Senha Única e Replicado}';
+                            {--testar-conexao : Testa a conectividade real com Senha Única, Replicado e WSPIX}';
 
-    protected $description = 'Verifica a configuração e a saúde das integrações com Senha Única e Replicado.';
+    protected $description = 'Verifica a configuração e a saúde das integrações com Senha Única, Replicado e WSPIX.';
 
     public function handle(IntegracoesUspService $service): int
     {
@@ -19,6 +19,7 @@ class CheckIntegracoesUspCommand extends Command
         $resultados = [
             $service->verificarSenhaUnica($testarConexao),
             $service->verificarReplicado($testarConexao),
+            $service->verificarWspix($testarConexao),
         ];
 
         $this->table(

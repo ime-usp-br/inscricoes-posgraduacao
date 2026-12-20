@@ -158,6 +158,78 @@ class IntegracoesUspServiceTest extends TestCase
         $this->assertStringContainsString('sem rota para o replicado', $resultado['detalhe']);
     }
 
+    #[Test]
+    public function wspix_detecta_configuracao_incompleta(): void
+    {
+        config([
+            'wspix.base_url' => null,
+            'wspix.username' => null,
+            'wspix.password' => null,
+            'wspix.webhook_token' => null,
+        ]);
+
+        $resultado = app(IntegracoesUspService::class)->verificarWspix();
+
+        $this->assertSame('FALHA', $resultado['status']);
+        $this->assertStringContainsString('WSPIX_BASE_URL', $resultado['detalhe']);
+        $this->assertStringContainsString('WSPIX_USERNAME', $resultado['detalhe']);
+        $this->assertStringContainsString('WSPIX_PASSWORD', $resultado['detalhe']);
+        $this->assertStringContainsString('WSPIX_WEBHOOK_TOKEN', $resultado['detalhe']);
+    }
+
+    #[Test]
+    public function wspix_confirma_configuracao_sem_testar_conexao(): void
+    {
+        $this->configurarWspix();
+
+        $resultado = app(IntegracoesUspService::class)->verificarWspix();
+
+        $this->assertSame('OK', $resultado['status']);
+        $this->assertStringContainsString('não testada', $resultado['detalhe']);
+    }
+
+    #[Test]
+    public function wspix_testa_endpoint_com_credenciais_e_retorna_ok(): void
+    {
+        $this->configurarWspix();
+        Http::fake(['*' => Http::response('', 200)]);
+
+        $resultado = app(IntegracoesUspService::class)->verificarWspix(true);
+
+        $this->assertSame('OK', $resultado['status']);
+        $this->assertStringContainsString('HTTP 200', $resultado['detalhe']);
+
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'https://wspix.example/api'
+            && $request->hasHeader('X-Username', 'usuario-wspix')
+            && $request->hasHeader('X-Password', 'segredo-wspix'));
+    }
+
+    #[Test]
+    public function wspix_reporta_erro_http_do_endpoint(): void
+    {
+        $this->configurarWspix();
+        Http::fake(['*' => Http::response('', 502)]);
+
+        $resultado = app(IntegracoesUspService::class)->verificarWspix(true);
+
+        $this->assertSame('FALHA', $resultado['status']);
+        $this->assertStringContainsString('HTTP 502', $resultado['detalhe']);
+    }
+
+    #[Test]
+    public function wspix_reporta_falha_de_conexao(): void
+    {
+        $this->configurarWspix();
+        Http::fake(function (): never {
+            throw new ConnectionException('timeout wspix');
+        });
+
+        $resultado = app(IntegracoesUspService::class)->verificarWspix(true);
+
+        $this->assertSame('FALHA', $resultado['status']);
+        $this->assertStringContainsString('timeout wspix', $resultado['detalhe']);
+    }
+
     private function configurarSenhaUnica(): void
     {
         config([
@@ -177,6 +249,16 @@ class IntegracoesUspServiceTest extends TestCase
             'replicado.username' => 'usuario',
             'replicado.password' => 'segredo',
             'replicado.timeout' => 5,
+        ]);
+    }
+
+    private function configurarWspix(): void
+    {
+        config([
+            'wspix.base_url' => 'https://wspix.example/api/',
+            'wspix.username' => 'usuario-wspix',
+            'wspix.password' => 'segredo-wspix',
+            'wspix.webhook_token' => 'token-webhook',
         ]);
     }
 }

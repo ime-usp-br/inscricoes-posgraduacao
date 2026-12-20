@@ -137,6 +137,77 @@ class IntegracoesUspService
     }
 
     /**
+     * @return array{integracao: string, status: string, detalhe: string}
+     */
+    public function verificarWspix(bool $testarConexao = false): array
+    {
+        $baseUrl = config('wspix.base_url');
+        $username = config('wspix.username');
+        $password = config('wspix.password');
+        $webhookToken = config('wspix.webhook_token');
+
+        $faltando = [];
+
+        if (! $this->preenchido($baseUrl)) {
+            $faltando[] = 'WSPIX_BASE_URL';
+        }
+
+        if (! $this->preenchido($username)) {
+            $faltando[] = 'WSPIX_USERNAME';
+        }
+
+        if (! $this->preenchido($password)) {
+            $faltando[] = 'WSPIX_PASSWORD';
+        }
+
+        if (! $this->preenchido($webhookToken)) {
+            $faltando[] = 'WSPIX_WEBHOOK_TOKEN';
+        }
+
+        if ($faltando !== []) {
+            return $this->resultado(
+                'WSPIX',
+                'FALHA',
+                'Variáveis ausentes: '.implode(', ', $faltando).'.'
+            );
+        }
+
+        if (! $testarConexao) {
+            return $this->resultado(
+                'WSPIX',
+                'OK',
+                'Configurações presentes; conexão não testada (use --testar-conexao).'
+            );
+        }
+
+        $url = rtrim($this->textoConfig($baseUrl), '/');
+
+        try {
+            $response = Http::timeout(5)
+                ->withHeaders([
+                    'X-Username' => $this->textoConfig($username),
+                    'X-Password' => $this->textoConfig($password),
+                    'Accept' => 'application/json',
+                ])
+                ->get($url);
+
+            $status = $response->status();
+
+            if ($status >= 500) {
+                return $this->resultado('WSPIX', 'FALHA', 'Endpoint respondeu HTTP '.$status.'.');
+            }
+
+            return $this->resultado('WSPIX', 'OK', 'Endpoint acessível (HTTP '.$status.').');
+        } catch (Throwable $exception) {
+            return $this->resultado(
+                'WSPIX',
+                'FALHA',
+                'Falha de conexão: '.$exception->getMessage()
+            );
+        }
+    }
+
+    /**
      * @param  array{host: string, port: int, database: string, username: string, password: string, timeout: int}  $config
      */
     protected function executarPingReplicado(array $config): void

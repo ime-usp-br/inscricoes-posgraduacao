@@ -31,9 +31,19 @@ class CheckIntegracoesUspCommandTest extends TestCase
                 'detalhe' => 'Configurações presentes.',
             ]);
 
+        $service->shouldReceive('verificarWspix')
+            ->once()
+            ->with(false)
+            ->andReturn([
+                'integracao' => 'WSPIX',
+                'status' => 'OK',
+                'detalhe' => 'Configurações presentes.',
+            ]);
+
         $this->artisan('usp:check-integrations')
             ->expectsOutputToContain('Senha Única')
             ->expectsOutputToContain('Replicado')
+            ->expectsOutputToContain('WSPIX')
             ->expectsOutputToContain('Todas as integrações verificadas estão OK.')
             ->assertSuccessful();
     }
@@ -57,6 +67,15 @@ class CheckIntegracoesUspCommandTest extends TestCase
             ->with(false)
             ->andReturn([
                 'integracao' => 'Replicado',
+                'status' => 'OK',
+                'detalhe' => 'Configurações presentes.',
+            ]);
+
+        $service->shouldReceive('verificarWspix')
+            ->once()
+            ->with(false)
+            ->andReturn([
+                'integracao' => 'WSPIX',
                 'status' => 'OK',
                 'detalhe' => 'Configurações presentes.',
             ]);
@@ -88,6 +107,15 @@ class CheckIntegracoesUspCommandTest extends TestCase
                 'integracao' => 'Replicado',
                 'status' => 'OK',
                 'detalhe' => 'Conexão realizada com sucesso.',
+            ]);
+
+        $service->shouldReceive('verificarWspix')
+            ->once()
+            ->with(true)
+            ->andReturn([
+                'integracao' => 'WSPIX',
+                'status' => 'OK',
+                'detalhe' => 'Endpoint acessível.',
             ]);
 
         $this->artisan('usp:check-integrations', ['--testar-conexao' => true])

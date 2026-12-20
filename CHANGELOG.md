@@ -9,6 +9,11 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Adicionado
 
+*   **Comando de verificação das integrações USP:**
+    *   Novo comando `php artisan usp:check-integrations` verifica a configuração das integrações com Senha Única (`SENHAUNICA_KEY`, `SENHAUNICA_SECRET`, `SENHAUNICA_CALLBACK_ID`) e Replicado (`REPLICADO_HOST`, `REPLICADO_PORT`, `REPLICADO_DATABASE`, `REPLICADO_USERNAME`, `REPLICADO_PASSWORD`), exibindo uma tabela com status e detalhe de cada integração.
+    *   Com a opção `--testar-conexao`, também testa o endpoint OAuth da Senha Única (`/request_token`) e realiza um ping no banco do Replicado via `dblib`, com timeout configurável por `REPLICADO_TIMEOUT_SEGUNDOS`.
+    *   O comando retorna código de saída de falha quando alguma integração está incompleta ou indisponível, facilitando o uso em verificações de deploy e monitoramento.
+
 *   **Filtro de notificação e pendências para convite nos aceites:**
     *   A tela de aceites ganhou o filtro **Situação da notificação** (`nao_enviada`, `agendada`, `enviada`, `falhou`), aplicado à listagem e propagado para o relatório XLSX.
     *   A situação da notificação também é aceita pelo endpoint do relatório de aceites (`notificacao_status`).

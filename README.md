@@ -18,12 +18,15 @@ Sistema web do IME-USP para **inscrição em disciplinas de pós-graduação**: 
 
 ## 3. Principais funcionalidades
 
-*   **Inscrição pública** — formulário em etapas, upload de documentos e pagamento Pix unificado.
-*   **Secretaria** — cadastro de períodos e disciplinas (com importação do Replicado), listagem, filtros e aprovação (individual ou em bloco).
-*   **Professor** — listagem e aprovação/reprovação de inscrições elegíveis.
+*   **Inscrição pública** — formulário em etapas, upload de documentos, pagamento Pix unificado, isenção de taxa e acompanhamento público da inscrição por link assinado.
+*   **Dashboard por perfil** — visão inicial com indicadores, período em foco e atalhos específicos para `Admin`, `Secretario` e `Professor`.
+*   **Secretaria** — cadastro de períodos e disciplinas (com importação do Replicado), listagem com filtros, aprovação individual ou em bloco, tela de pagamentos/reconciliação, gestão de aceites de disciplinas e relatórios XLSX com filtros.
+*   **Professor** — listagem e aprovação/reprovação de inscrições elegíveis na janela de análise dos professores.
+*   **Aceite de disciplinas** — convite por link assinado, limite de 2 disciplinas aceitas, reenvio em lote com cooldown, reabertura/cancelamento administrativos, lembretes e relatório XLSX com abas **Aceites** e **Situação geral**.
 *   **Autenticação** — Senha Única USP e login local; papéis `Admin`, `Secretario` e `Professor` (docentes na tabela `DOCENTE` do Replicado recebem `Professor` no login).
-*   **Integrações USP** — Replicado (disciplinas, validação NUSP/e-mail, docentes) e WSPIX (Pix e webhook de confirmação).
-*   **Administração** — painel Filament (`/admin`) para usuários e logs de e-mail.
+*   **Integrações USP** — Replicado (disciplinas, validação NUSP/e-mail, docentes), Senha Única, WSPIX (Pix e webhook de confirmação) e comando `usp:check-integrations` para verificação de configuração/conectividade.
+*   **Administração** — painel Filament (`/admin`) com usuários, perfis, permissões, logs de auditoria, logs de e-mails, logs do sistema e tela de jobs falhados da fila.
+*   **Observabilidade e segurança** — card/lista de jobs falhados com reprocessamento pelo painel admin, health check em `/up` e rate limiting nas rotas públicas do candidato.
 
 ## 4. Stack Tecnológica
 
@@ -129,11 +132,16 @@ docker compose -f docker-compose.prod.yml exec app php artisan migrate --seed --
 | Rota | Acesso |
 |------|--------|
 | `/` | Público — inscrição |
+| `/inscricao/{inscricao}/acompanhar` | Público — link assinado de acompanhamento da inscrição |
 | `/login` | Senha Única |
 | `/login/local` | E-mail e senha |
+| `/dashboard` | Autenticado — indicadores e atalhos por perfil |
 | `/secretaria` | `Admin`, `Secretario` |
 | `/professor` | `Admin`, `Professor` |
 | `/admin` | `Admin` (Filament) |
+| `/admin/failed-jobs` | `Admin` — jobs falhados da fila |
+| `/admin/logs-sistema` | `Admin` — logs da aplicação |
+| `/up` | Público — health check do Laravel |
 
 ### 6.2. Comandos úteis (Sail)
 
@@ -147,16 +155,32 @@ sail shell / sail logs
 
 Sem Docker: substitua `sail` por `php artisan` / `npm` conforme o comando.
 
+### 6.3. Comandos operacionais
+
+```bash
+# Verificação das integrações USP (opcionalmente testa conectividade real)
+php artisan usp:check-integrations
+php artisan usp:check-integrations --testar-conexao
+
+# Fila e rotinas agendadas (também executadas pelo scheduler)
+php artisan queue:work database --queue=high,default,low
+php artisan aceites:sincronizar --periodo=123 --dry-run
+php artisan aceites:sincronizar-abertos
+php artisan aceites:expirar
+php artisan aceites:enviar-lembretes --periodo=123 --dry-run
+php artisan pagamentos:reprovar-vencidos --dry-run
+```
+
 
 ## 7. Configurações Específicas da USP
 
 Para que as funcionalidades de integração com a USP funcionem corretamente, você **precisa** configurar as credenciais apropriadas no seu arquivo `.env`.
 
-*   **Senha Única:** Adicione e preencha as variáveis `SENHAUNICA_CALLBACK`, `SENHAUNICA_KEY`, `SENHAUNICA_SECRET`. Consulte a [documentação do `uspdev/senhaunica-socialite`](https://github.com/uspdev/senhaunica-socialite) para detalhes sobre como obter essas credenciais.
-*   **Replicado:** Adicione e preencha as variáveis `REPLICADO_HOST`, `REPLICADO_PORT`, `REPLICADO_DATABASE`, `REPLICADO_USERNAME`, `REPLICADO_PASSWORD`, `REPLICADO_CODUND`, `REPLICADO_CODBAS`. Consulte a [documentação do `uspdev/replicado`](https://github.com/uspdev/replicado) para detalhes.
+*   **Senha Única:** Adicione e preencha as variáveis `SENHAUNICA_KEY`, `SENHAUNICA_SECRET` e `SENHAUNICA_CALLBACK_ID` (além de `SENHAUNICA_PERMISSION=false` no fluxo atual). Consulte a [documentação do `uspdev/senhaunica-socialite`](https://github.com/uspdev/senhaunica-socialite) para detalhes sobre como obter essas credenciais.
+*   **Replicado:** Adicione e preencha as variáveis `REPLICADO_HOST`, `REPLICADO_PORT`, `REPLICADO_DATABASE`, `REPLICADO_USERNAME`, `REPLICADO_PASSWORD` e `REPLICADO_CODUNDCLG`. Opcionalmente ajuste `REPLICADO_TIMEOUT_SEGUNDOS` (padrão: 5). Consulte a [documentação do `uspdev/replicado`](https://github.com/uspdev/replicado) para detalhes.
 *   **WSPIX:** Adicione e preencha as variáveis `WSPIX_BASE_URL`, `WSPIX_USERNAME`, `WSPIX_PASSWORD` e `WSPIX_WEBHOOK_TOKEN` (as credenciais de API são as mesmas do wsboleto).
 
-*Instruções detalhadas sobre a configuração e uso dessas integrações podem ser encontradas na [Wiki do Projeto](https://github.com/ime-usp-br/laravel_12_starter_kit/wiki).*
+*Mais detalhes de operação e deploy estão na pasta [`docs/`](./docs), incluindo [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md) e [`docs/QUEUE_SETUP.md`](./docs/QUEUE_SETUP.md).*
 
 ### 7.1. Verificação das integrações USP
 
@@ -176,7 +200,7 @@ O comando retorna código de saída diferente de zero se alguma integração est
 
 ## 8. Ferramentas e Qualidade de Código
 
-Este Starter Kit inclui ferramentas para ajudar a manter a qualidade e a consistência do código:
+Este projeto inclui ferramentas para ajudar a manter a qualidade e a consistência do código:
 
 *   **Laravel Pint:** Formatador de código automático (PSR-12).
     *   Para formatar: `vendor/bin/pint`
@@ -218,25 +242,20 @@ Este Starter Kit inclui ferramentas para ajudar a manter a qualidade e a consist
         ```bash
         php artisan dusk
         ```
-*   **Fakes para Dependências USP:** O kit inclui classes `Fake` (ex: `FakeReplicadoService`, `FakeSenhaUnicaSocialiteProvider`) para facilitar a escrita de testes que interagem com as funcionalidades da Senha Única ou Replicado sem depender dos serviços reais (Planejado).
+*   **Fakes para Dependências USP:** O projeto inclui `Tests\Fakes\FakeReplicadoService` e `Tests\Fakes\FakeSenhaUnicaSocialiteProvider`, usados nos testes de Feature para simular os serviços USP sem chamadas reais.
 
 ## 10. Documentação
 
-A documentação principal e mais detalhada deste Starter Kit reside na **[Wiki do GitHub](https://github.com/ime-usp-br/laravel_12_starter_kit/wiki)**.
+A documentação do projeto está versionada na pasta [`docs/`](./docs):
 
-Lá você encontrará:
-
-*   Este README.md.
-*   O [Guia de Estratégia de Desenvolvimento](./docs/guia_de_desenvolvimento.md) completo (v0.1.0).
-*   Os [Padrões de Código e Boas Práticas](./docs/padroes_codigo_boas_praticas.md) (v0.1.0).
-*   A [Estratégia de Versionamento da Documentação](./docs/versionamento_documentacao.md) (v0.1.0).
-*   O [Termo de Abertura do Projeto](./docs/termo_abertura_projeto.md) (v0.1.0).
-*   Registros de Decisão de Arquitetura (ADRs) em `docs/adr/`.
-*   Detalhes sobre a arquitetura do código (Services, Repositories).
-*   Explicações sobre o sistema de permissões e autenticação.
-*   Tutoriais sobre como estender o kit.
-*   Guias de configuração avançada e deploy (se aplicável).
-*   Como usar os fakes para testes.
+*   [`docs/guia_de_desenvolvimento.md`](./docs/guia_de_desenvolvimento.md) — processo de desenvolvimento, issues, PRs e testes.
+*   [`docs/padroes_codigo_boas_praticas.md`](./docs/padroes_codigo_boas_praticas.md) — padrões de código e boas práticas.
+*   [`docs/versionamento_documentacao.md`](./docs/versionamento_documentacao.md) — estratégia de versionamento da documentação.
+*   [`docs/DEPLOYMENT.md`](./docs/DEPLOYMENT.md) — deploy em produção com Docker.
+*   [`docs/QUEUE_SETUP.md`](./docs/QUEUE_SETUP.md) e [`docs/QUEUE_EXAMPLES.md`](./docs/QUEUE_EXAMPLES.md) — filas, workers, monitoramento e exemplos.
+*   [`docs/plano_aceite_disciplinas.md`](./docs/plano_aceite_disciplinas.md) — plano e operação do aceite de disciplinas.
+*   [`docs/plano_acao_alto_nivel.md`](./docs/plano_acao_alto_nivel.md) — plano de ação do projeto.
+*   [`docs/termo_abertura_projeto.md`](./docs/termo_abertura_projeto.md) e registros de decisão em [`docs/adr/`](./docs/adr/).
 
 ## 11. Como Contribuir
 
@@ -245,7 +264,7 @@ Contribuições são bem-vindas! Para garantir um desenvolvimento organizado e r
 Em resumo:
 
 1.  Identifique ou crie uma **Issue** atômica no GitHub descrevendo a tarefa (bug, feature, chore).
-2.  Crie um **Branch** específico para a Issue a partir do branch principal (`main` ou `develop`).
+2.  Crie um **Branch** específico para a Issue a partir do branch principal (`main`).
 3.  Faça **Commits Atômicos** e frequentes, sempre referenciando a Issue ID na mensagem (`#<ID>`).
 4.  Abra um **Pull Request (PR)** claro, vinculando-o à Issue (`Closes #<ID>`).
 5.  Aguarde a revisão (mesmo que seja auto-revisão) e a passagem da CI.

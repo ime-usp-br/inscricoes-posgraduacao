@@ -1,6 +1,6 @@
 **Plano de Ação de Alto Nível**
 
-**Objetivo:** Evoluir o Starter Kit de seu estado inicial (com dependências e estrutura básica configuradas) para um produto funcional e polido, conforme definido no Termo de Abertura do Projeto (TAP) e no Guia de Desenvolvimento.
+**Objetivo:** Evoluir o sistema de inscrições em pós-graduação do IME-USP a partir de sua base inicial em Laravel 12 para um produto funcional e polido, conforme definido no Termo de Abertura do Projeto (TAP) e no Guia de Desenvolvimento.
 
 **I. Implementação/Finalização de Funcionalidades Core:**
 *(Baseado principalmente no TAP e no CHANGELOG "Não Lançado")*
@@ -29,8 +29,8 @@
     *   Desenvolver/Adaptar os componentes Blade/Livewire reutilizáveis (ex: header, form inputs, tabela de usuários, *componente de busca de pessoas no Replicado*).
     *   Aplicar as diretrizes visuais básicas da USP usando Tailwind CSS.
 5.  **Ferramentas Auxiliares:**
-    *   Desenvolver o comando `artisan usp:check-integrations` para verificar a saúde das conexões com Senha Única e Replicado.
-    *   Integrar e configurar um pacote de LogViewer (`opcodesio/log-viewer`).
+    *   Comando `artisan usp:check-integrations` implementado para verificar a configuração e a conectividade de Senha Única, Replicado e WSPIX (com opção `--testar-conexao`).
+    *   Visualização de logs da aplicação implementada pela página própria **Logs do Sistema** (`/admin/logs-sistema`) no painel administrativo, sem dependência do pacote `opcodesio/log-viewer`.
 
 **II. Testes Automatizados:**
 
@@ -41,39 +41,41 @@
 
 **III. Integração Contínua (CI/CD) e Qualidade de Código:**
 
-1.  **Refinar Workflow CI:** Atualizar `.github/workflows/laravel.yml` para incluir:
+1.  **Workflow CI:** `.github/workflows/laravel.yml` configurado com:
     *   Verificação de formatação de código: `vendor/bin/pint --test`.
     *   Análise estática: `vendor/bin/phpstan analyse`.
     *   Verificação de build de assets: `npm run build`.
+    *   Execução da suíte de testes: `php artisan test`.
 2.  **Code Style:** Garantir que todo o código siga estritamente o PSR-12 via Pint e as convenções definidas em `docs/padroes_codigo_boas_praticas.md`.
 3.  **Análise Estática:** Corrigir quaisquer problemas reportados pelo Larastan no nível configurado (`level: 5` atualmente, considerar aumentar progressivamente).
 
 **IV. Documentação:**
 
-1.  **Criar e Popular a Wiki do GitHub:**
-    *   Estruturar a Wiki conforme sugestões do `guia_de_desenvolvimento.md`.
-    *   Detalhar a arquitetura (Services, Actions, etc.).
-    *   Explicar o fluxo de autenticação dupla e o sistema de permissões (ambos os guards).
+1.  **Manter a documentação em `docs/` atualizada:**
+    *   `README.md` com visão geral, instalação, rotas, comandos e links para `docs/`.
+    *   Detalhar a arquitetura (Services, Actions, etc.) e os fluxos principais.
+    *   Explicar o fluxo de autenticação dupla e o sistema de permissões.
     *   Documentar como usar os `Fake*` providers para testes.
-    *   Incluir guias de configuração avançada e como estender o kit.
-2.  **Manter Documentação Versionada:** Assegurar que `README.md` (a ser atualizado/recriado), `docs/` e `CHANGELOG.md` sejam mantidos atualizados conforme a estratégia de versionamento (`docs/versionamento_documentacao.md`) e o ciclo de desenvolvimento.
+    *   Incluir guias de configuração avançada, deploy e filas.
+    *   Opcionalmente, espelhar o conteúdo na Wiki do GitHub.
+2.  **Manter Documentação Versionada:** Assegurar que `README.md`, `docs/` e `CHANGELOG.md` sejam mantidos atualizados conforme a estratégia de versionamento (`docs/versionamento_documentacao.md`) e o ciclo de desenvolvimento.
 3.  **DocBlocks:** Adicionar/Completar DocBlocks no código conforme as boas práticas.
 
 **V. Mitigação de Riscos e Melhorias:**
 
-1.  **Dependências Externas USP:** Implementar o comando `artisan usp:check-integrations` (Fase I) e documentar como lidar com possíveis indisponibilidades (ex: fallback, mensagens de erro claras).
+1.  **Dependências Externas USP:** Comando `artisan usp:check-integrations` implementado (Senha Única, Replicado e WSPIX, com `--testar-conexao`) e documentado no `README.md`, com mensagens de erro claras para indisponibilidades.
 2.  **Complexidade Auth/Permissões:** Focar em clareza na UI, documentação detalhada na Wiki e testes robustos para os fluxos de autenticação e autorização.
 3.  **Usabilidade:** Realizar testes de usabilidade (mesmo que informais) nas interfaces de login/registro e gerenciamento de usuários.
 4.  **Validação Replicado:** Implementar tratamento de erro robusto caso o Replicado esteja indisponível durante o registro de usuário USP local.
 5.  **Helpers USP:** Criar helpers específicos para tarefas comuns relacionadas a dados ou lógicas da USP, se identificadas necessidades recorrentes.
 6.  **Deploy:** Documentar considerações gerais para deploy em ambientes USP (ex: necessidade de `TrustedProxy`, configuração de workers de fila).
 
-**VI. Revisão Geral e Lançamento (v0.1.0):**
+**VI. Revisão Geral e Lançamento:**
 
 1.  **Revisão Completa:** Realizar uma revisão final do código, testes e documentação.
 2.  **Atualizar CHANGELOG:** Detalhar todas as mudanças implementadas desde o início.
 3.  **Atualizar Versão nos Documentos:** Atualizar os cabeçalhos `**Versão:**` e `**Data:**` em todos os arquivos `.md` versionados para a versão do release.
-4.  **Tagging:** Criar a tag Git correspondente (ex: `v0.1.0`).
+4.  **Tagging:** Criar a tag Git correspondente (ex: `v0.2.0`).
 5.  **GitHub Release:** Criar um Release no GitHub associado à tag, utilizando o conteúdo do `CHANGELOG.md`.
 
 Este plano fornece uma estrutura para guiar o desenvolvimento, garantindo que as funcionalidades planejadas sejam implementadas, a qualidade seja mantida e a documentação seja robusta, tudo alinhado com as melhores práticas do Laravel 12 e as necessidades específicas do ambiente USP.

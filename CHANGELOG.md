@@ -154,6 +154,13 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Alterado
 
+*   **Consistência da documentação do projeto:**
+    *   `README.md` atualizado com funcionalidades atuais, rotas principais, comandos operacionais, variáveis corretas de Senha Única/Replicado, fakes USP e links para a documentação local em `docs/`.
+    *   `docs/plano_acao_alto_nivel.md` atualizado com o comando `usp:check-integrations`, Logs do Sistema, workflow de CI e documentação local; `docs/plano_aceite_disciplinas.md` revisado para 0.6.0 refletindo envio automático, reprocessamento administrativo, reenvio em lote e relatório XLSX atual.
+    *   `docs/DEPLOYMENT.md` atualizado com o nome do projeto, diretório correto, health check `/up`, verificação das integrações USP e rotina de jobs falhados.
+    *   `docs/QUEUE_SETUP.md`, guia de desenvolvimento, padrões de código, termo de abertura e versionamento alinhados ao nome e ao fluxo atual do sistema.
+    *   `.env.example` e arquivos `.env.dusk.*` padronizados com locale `pt_BR`, URL/porta, banco e nome da aplicação do projeto.
+
 *   **Validações restantes migradas para Form Requests:**
     *   `SecretariaAceiteController`: criadas `ReprocessarEnviosAceiteRequest`, `ReenviarConvitesAceiteLoteRequest`, `ReabrirAceiteRequest`, `ReabrirAceiteLoteRequest` e `CancelarAceiteRequest`, preservando regras de validação, autorização por perfil e os error bags dinâmicos/modal (`reabrir-aceite-{id}`, `cancelar-aceite-{id}` e `reabrir-aceite-lote`).
     *   `SecretariaPagamentoController`: confirmação manual agora usa `ConfirmarPagamentoManualRequest`.

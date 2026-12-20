@@ -9,6 +9,14 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Adicionado
 
+*   **Dashboard por perfil (Admin, Secretaria e Professor):**
+    *   A rota `/dashboard` passou a usar o `DashboardController` e deixou de exibir apenas a mensagem genérica de login.
+    *   **Administração:** cards com total de usuários, períodos cadastrados, jobs falhados e jobs pendentes na fila, além de atalhos para o painel administrativo, jobs falhados e logs do sistema.
+    *   **Secretaria:** período em foco com status, indicadores de inscrições, pendências da Secretaria, aguardando professor, pagamentos em aberto e aceites pendentes (quando habilitados), com atalhos para inscrições, pagamentos, períodos, disciplinas ofertadas e aceites.
+    *   **Professor:** período de análise dos professores em foco, indicadores de inscrições para avaliar, avaliações pendentes e disciplinas (ou disciplinas ofertadas para Admin), com atalhos para a Central do Professor e listagem de avaliação; quando não há período ativo, exibe aviso informativo.
+    *   Usuários sem papéis administrativos/docentes recebem um estado vazio com atalhos para acompanhamento da inscrição e edição do perfil.
+    *   Admin visualiza as três seções (Administração, Secretaria e Professor) por possuir acesso a todas as áreas.
+
 *   **Observabilidade operacional da fila e jobs falhados:**
     *   Nova tela administrativa **Jobs Falhados** (`/admin/failed-jobs`), restrita a Admin, com listagem de `failed_jobs`, filtros por conexão e fila, visualização do payload formatado e do stack trace, além das ações **Reprocessar**, **Excluir** e **Reprocessar todos**.
     *   O reprocessamento usa `queue:retry` (individual ou `all`), reenviando o job à fila e removendo o registro de falha; a exclusão remove apenas o registro sem reprocessar.

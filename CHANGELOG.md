@@ -152,6 +152,14 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
     *   O motivo é exibido na própria tela e removido automaticamente quando a secretaria aprova a inscrição (individualmente ou em bloco).
     *   Restrito à reprovação individual pela secretaria; a área do professor não grava nem edita esse motivo.
 
+### Alterado
+
+*   **Validações restantes migradas para Form Requests:**
+    *   `SecretariaAceiteController`: criadas `ReprocessarEnviosAceiteRequest`, `ReenviarConvitesAceiteLoteRequest`, `ReabrirAceiteRequest`, `ReabrirAceiteLoteRequest` e `CancelarAceiteRequest`, preservando regras de validação, autorização por perfil e os error bags dinâmicos/modal (`reabrir-aceite-{id}`, `cancelar-aceite-{id}` e `reabrir-aceite-lote`).
+    *   `SecretariaPagamentoController`: confirmação manual agora usa `ConfirmarPagamentoManualRequest`.
+    *   `DisciplinaOfertadaController`: atribuição manual de docente agora usa `AtribuirDocenteDisciplinaRequest`.
+    *   Não restam chamadas inline de `$request->validate()`/`validateWithBag()` nos controllers, em conformidade com o guia de padrões de código.
+
 ### Corrigido
 
 *   **Proteção contra reinício de inscrição:**

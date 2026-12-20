@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\OrigemAtribuicaoDocente;
 use App\Enums\SituacaoAtribuicaoDocente;
+use App\Http\Requests\AtribuirDocenteDisciplinaRequest;
 use App\Http\Requests\StoreDisciplinaOfertadaRequest;
 use App\Http\Requests\UpdateDisciplinaOfertadaRequest;
 use App\Models\DisciplinaOfertada;
@@ -141,13 +142,10 @@ class DisciplinaOfertadaController extends Controller
     }
 
     public function atribuirDocente(
-        Request $request,
+        AtribuirDocenteDisciplinaRequest $request,
         DisciplinaOfertada $disciplina_ofertada,
         ReplicadoDocenteService $docentes,
     ): RedirectResponse {
-        $request->validate([
-            'codpes' => ['required', 'integer', 'min:1'],
-        ]);
         $codpes = $request->integer('codpes');
 
         abort_unless(

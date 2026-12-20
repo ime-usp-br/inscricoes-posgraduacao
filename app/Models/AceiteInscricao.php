@@ -5,11 +5,14 @@ namespace App\Models;
 use App\Enums\AceiteDisciplinaDecisao;
 use App\Enums\AceiteInscricaoStatus;
 use App\Enums\AceiteNotificacaoStatus;
+use App\Enums\AprovacaoProfessorDisciplina;
+use App\Enums\AprovacaoSecretariaDisciplina;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Notifications\Notifiable;
 use OwenIt\Auditing\Auditable as AuditableTrait;
 use OwenIt\Auditing\Contracts\Auditable;
@@ -253,5 +256,44 @@ class AceiteInscricao extends Model implements Auditable
     public function scopeExpirados(Builder $query): Builder
     {
         return $query->where('status', AceiteInscricaoStatus::Expirado);
+    }
+
+    /**
+     * Aceites pendentes, com decisão revogada ou com disciplina aprovada sem decisão salva.
+     *
+     * @param  Builder<AceiteInscricao>  $query
+     * @return Builder<AceiteInscricao>
+     */
+    public function scopeComPendenciasDeAceite(Builder $query): Builder
+    {
+        $slots = [
+            ['disciplina_obrigatoria_id', 'aprovacao_obrigatoria_secretaria', 'aprovacao_obrigatoria_professor', 'obrigatoria'],
+            ['disciplina_opcional_1_id', 'aprovacao_opcional_1_secretaria', 'aprovacao_opcional_1_professor', 'opcional_1'],
+            ['disciplina_opcional_2_id', 'aprovacao_opcional_2_secretaria', 'aprovacao_opcional_2_professor', 'opcional_2'],
+        ];
+
+        return $query->where(function (Builder $q) use ($slots): void {
+            $q->where('status', AceiteInscricaoStatus::Pendente->value)
+                ->orWhereHas('disciplinas', fn (Builder $decisoes) => $decisoes->where('decisao', AceiteDisciplinaDecisao::Revogada->value))
+                ->orWhere(function (Builder $semDecisao) use ($slots): void {
+                    $semDecisao->whereHas('inscricao', function (Builder $inscricao) use ($slots): void {
+                        $inscricao->where(function (Builder $slotsQuery) use ($slots): void {
+                            foreach ($slots as [$campoDisciplina, $campoSecretaria, $campoProfessor, $slot]) {
+                                $slotsQuery->orWhere(function (Builder $slotQuery) use ($campoDisciplina, $campoSecretaria, $campoProfessor, $slot): void {
+                                    $slotQuery->whereNotNull($campoDisciplina)
+                                        ->where($campoSecretaria, AprovacaoSecretariaDisciplina::Aprovado->value)
+                                        ->where($campoProfessor, AprovacaoProfessorDisciplina::Aprovado->value)
+                                        ->whereNotExists(function (QueryBuilder $sub) use ($slot): void {
+                                            $sub->selectRaw('1')
+                                                ->from('aceite_disciplinas')
+                                                ->whereColumn('aceite_disciplinas.aceite_inscricao_id', 'aceites_inscricoes.id')
+                                                ->where('aceite_disciplinas.slot', $slot);
+                                        });
+                                });
+                            }
+                        });
+                    });
+                });
+        });
     }
 }

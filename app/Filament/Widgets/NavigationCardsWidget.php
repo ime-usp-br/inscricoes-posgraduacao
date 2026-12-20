@@ -5,9 +5,11 @@ namespace App\Filament\Widgets;
 use App\Filament\Pages\SystemLogs;
 use App\Filament\Resources\AuditResource;
 use App\Filament\Resources\EmailLogResource;
+use App\Filament\Resources\FailedJobResource;
 use App\Filament\Resources\Permissions\PermissionResource;
 use App\Filament\Resources\Roles\RoleResource;
 use App\Filament\Resources\Users\UserResource;
+use App\Services\FilaOperacionalService;
 use Filament\Widgets\Widget;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Number;
@@ -16,6 +18,8 @@ class NavigationCardsWidget extends Widget
 {
     protected string $view = 'filament.widgets.navigation-cards-widget';
 
+    protected static bool $isLazy = false;
+
     protected int|string|array $columnSpan = 'full';
 
     /**
@@ -23,6 +27,8 @@ class NavigationCardsWidget extends Widget
      */
     public function getNavigationCards(): array
     {
+        $resumoFila = app(FilaOperacionalService::class)->resumo();
+
         return [
             [
                 'title' => 'Usuários',
@@ -63,6 +69,14 @@ class NavigationCardsWidget extends Widget
                 'url' => EmailLogResource::getUrl('index'),
                 'color' => 'gray',
                 'stats' => \App\Models\EmailLog::count(),
+            ],
+            [
+                'title' => 'Jobs Falhados',
+                'description' => 'Reprocessar ou excluir jobs com falha. Jobs aguardando processamento: '.$resumoFila['pendentes'].'.',
+                'icon' => 'heroicon-o-exclamation-triangle',
+                'url' => FailedJobResource::getUrl('index'),
+                'color' => $resumoFila['falhas'] > 0 ? 'danger' : 'gray',
+                'stats' => $resumoFila['falhas'],
             ],
             [
                 'title' => 'Logs do Sistema',

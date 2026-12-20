@@ -9,13 +9,99 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Adicionado
 
+*   **Dashboard por perfil (Admin, Secretaria e Professor):**
+    *   A rota `/dashboard` passou a usar o `DashboardController` e deixou de exibir apenas a mensagem genérica de login.
+    *   **Administração:** cards com total de usuários, períodos cadastrados, jobs falhados e jobs pendentes na fila, além de atalhos para o painel administrativo, jobs falhados e logs do sistema.
+    *   **Secretaria:** período em foco com status, indicadores de inscrições, pendências da Secretaria, aguardando professor, pagamentos em aberto e aceites pendentes (quando habilitados), com atalhos para inscrições, pagamentos, períodos, disciplinas ofertadas e aceites.
+    *   **Professor:** período de análise dos professores em foco, indicadores de inscrições para avaliar, avaliações pendentes e disciplinas (ou disciplinas ofertadas para Admin), com atalhos para a Central do Professor e listagem de avaliação; quando não há período ativo, exibe aviso informativo.
+    *   Usuários sem papéis administrativos/docentes recebem um estado vazio com atalhos para acompanhamento da inscrição e edição do perfil.
+    *   Admin visualiza as três seções (Administração, Secretaria e Professor) por possuir acesso a todas as áreas.
+
+*   **Observabilidade operacional da fila e jobs falhados:**
+    *   Nova tela administrativa **Jobs Falhados** (`/admin/failed-jobs`), restrita a Admin, com listagem de `failed_jobs`, filtros por conexão e fila, visualização do payload formatado e do stack trace, além das ações **Reprocessar**, **Excluir** e **Reprocessar todos**.
+    *   O reprocessamento usa `queue:retry` (individual ou `all`), reenviando o job à fila e removendo o registro de falha; a exclusão remove apenas o registro sem reprocessar.
+    *   Novo card **Jobs Falhados** no painel administrativo exibindo a quantidade de falhas (destacada em vermelho quando houver) e o total de jobs aguardando processamento na fila (`jobs`), com acesso direto à tela de detalhes.
+    *   Novo `FailedJob` (modelo), `FailedJobPolicy` (somente Admin) e `FilaOperacionalService` para centralizar o resumo da fila e as ações de reprocessamento.
+    *   O widget de cards do painel administrativo passou a renderizar de forma imediata (`isLazy = false`).
+
+*   **Rate limiting nas rotas públicas do candidato:**
+    *   Novo rate limiter nomeado `candidato-publico`, aplicado aos endpoints públicos de inscrição, acompanhamento, pagamento, isenção e aceite de disciplinas.
+    *   O limite é contabilizado por IP e rota, com padrão de **60 requisições por minuto**, configurável por `INSCRICAO_THROTTLE_PUBLICO_POR_MINUTO`.
+    *   Exceder o limite retorna HTTP **429**; o webhook do WSPIX não é afetado pelo limiter.
+    *   As rotas assinadas mantêm o middleware `signed` junto ao throttle.
+
+*   **Verificação do WSPIX no comando de integrações:**
+    *   O comando `usp:check-integrations` passa a verificar também `WSPIX_BASE_URL`, `WSPIX_USERNAME`, `WSPIX_PASSWORD` e `WSPIX_WEBHOOK_TOKEN`.
+    *   Com `--testar-conexao`, realiza uma requisição HTTP à URL base do WSPIX enviando os cabeçalhos `X-Username`/`X-Password`, com timeout de 5 segundos, reportando sucesso ou falha de conexão/HTTP.
+
+*   **Lacunas finais do plano de aceites:**
+    *   Novo filtro **Respondido com pendências** (`respondido_com_pendencias`) na tela de aceites e no relatório XLSX, considerando respostas com decisão revogada ou disciplina aprovada sem decisão salva; nova scope `AceiteInscricao::comPendenciasDeAceite()`.
+    *   A aba **Aceites** do XLSX ganhou a coluna **Observação**, preenchida com o motivo registrado no convite (cancelamento ou reabertura), quando houver.
+    *   O cabeçalho da tela de aceites passou a oferecer os botões separados **Exportar aceites (XLSX)** e **Exportar situação geral (XLSX)**. O endpoint aceita `aba=aceites` ou `aba=situacao`; sem o parâmetro, mantém a exportação das duas abas para compatibilidade.
+
+*   **Comando de verificação das integrações USP:**
+    *   Novo comando `php artisan usp:check-integrations` verifica a configuração das integrações com Senha Única (`SENHAUNICA_KEY`, `SENHAUNICA_SECRET`, `SENHAUNICA_CALLBACK_ID`) e Replicado (`REPLICADO_HOST`, `REPLICADO_PORT`, `REPLICADO_DATABASE`, `REPLICADO_USERNAME`, `REPLICADO_PASSWORD`), exibindo uma tabela com status e detalhe de cada integração.
+    *   Com a opção `--testar-conexao`, também testa o endpoint OAuth da Senha Única (`/request_token`) e realiza um ping no banco do Replicado via `dblib`, com timeout configurável por `REPLICADO_TIMEOUT_SEGUNDOS`.
+    *   O comando retorna código de saída de falha quando alguma integração está incompleta ou indisponível, facilitando o uso em verificações de deploy e monitoramento.
+
+*   **Filtro de notificação e pendências para convite nos aceites:**
+    *   A tela de aceites ganhou o filtro **Situação da notificação** (`nao_enviada`, `agendada`, `enviada`, `falhou`), aplicado à listagem e propagado para o relatório XLSX.
+    *   A situação da notificação também é aceita pelo endpoint do relatório de aceites (`notificacao_status`).
+    *   O bloco **Pendências para convite** agora detalha as inscrições com disciplinas aprovadas pela Secretaria aguardando avaliação do professor, exibindo candidato, período, link para a inscrição e disciplinas com código, nome e slot.
+
+*   **Relatório de aceites com situação geral e filtros:**
+    *   A exportação XLSX de aceites passa a respeitar os filtros ativos da tela: período, busca por nome/e-mail, situação do convite e disciplina.
+    *   A aba **Situação geral** passa a listar todas as inscrições concluídas no escopo, inclusive as que ainda não têm convite, exibindo `Sem disciplina aprovada`, `Em análise`, `Aguardando análise do professor` ou `Convite não criado` quando aplicável.
+    *   A aba **Situação geral** ganhou a coluna **Pendência de análise do professor**, com as disciplinas aprovadas pela Secretaria que aguardam decisão do professor (código, nome e slot).
+    *   A aba **Aceites** continua listando um registro por inscrição com convite e apenas disciplinas aceitas ainda ofertadas.
+
+*   **Acompanhamento da inscrição pelo candidato:**
+    *   Novo portal público por link assinado (`inscricao.acompanhar`) com protocolo, período, status da inscrição, situação de aprovação da Secretaria e dos professores, pagamento, disciplinas selecionadas e resultados da análise.
+    *   Inscrições ainda em preenchimento dentro do período aberto podem ser retomadas pelo link `inscricao.acompanhar.retomar` sem depender da sessão do navegador.
+    *   O portal disponibiliza links assinados para pagamento pendente, solicitação/acompanhamento de isenção e aceite de disciplinas quando aplicáveis.
+    *   As notificações transacionais de inscrição enviada, pagamento confirmado e análise atualizada passam a incluir o link de acompanhamento da inscrição.
+    *   Validade dos links configurável por `INSCRICAO_LINK_VALIDADE_DIAS` (padrão: 90 dias).
+
+*   **Relatórios de inscrições com filtros:**
+    *   O relatório XLSX de inscrições passa a aceitar filtros por período, situação (aprovados por Secretaria + professor, todos, em análise, aprovados/reprovados pela Secretaria ou professor) e busca por nome/e-mail.
+    *   O relatório inclui a coluna **Status da inscrição** e passa a exportar também inscrições sem disciplina aprovada por ambos quando o filtro de situação não é o padrão de aprovados.
+    *   A tela de inscrições da Secretaria exibe um formulário de exportação com período, situação e busca, mantendo compatibilidade com o relatório padrão de aprovados quando não há filtros.
+
+*   **Automação e administração dos envios de aceite:**
+    *   O botão **Sincronizar notificações** foi removido da tela operacional da Secretaria; o envio inicial dos convites é feito automaticamente pelo comando agendado `aceites:sincronizar-abertos` no início da janela de aceite e pela notificação após a última decisão do professor.
+    *   A antiga sincronização ficou disponível somente para Admin como ação de contingência **Reprocessar envios pendentes** (`secretaria.aceites.reprocessar`, mantendo `secretaria.aceites.sincronizar` como alias administrativo), voltada a criar convites faltantes e reprocessar notificações não enviadas ou com falha.
+    *   O comando automático e o reprocessamento manual registram data/hora, origem e resultado da última verificação de envios por período, exibida na tela de aceites.
+    *   Tela de aceites reorganizada: exportação XLSX no cabeçalho, cartões separados para período de aceite e reenvio de convites pendentes, e bloco administrativo separado para reprocessamento de envios.
+    *   O cartão de convites pendentes exibe a quantidade de convites pendentes do período, o cooldown configurado e, quando houver convites em espera, o tempo restante e a data/hora do próximo reenvio.
+
+*   **Reabertura e reenvio em lote de aceites:**
+    *   A reabertura individual de aceite limpa os dados de notificação e envia automaticamente um novo convite ao candidato com o novo link e prazo.
+    *   A reabertura em lote notifica apenas os aceites expirados efetivamente reabertos, preservando respostas e convites cancelados.
+    *   Nova ação **Reenviar convites pendentes** na tela de aceites, com reenvio em lote por período respeitando cooldown, ignorando convites não pendentes ou sem e-mail e exibindo os contadores do resultado.
+
+*   **Tela de pagamentos e reconciliação da Secretaria:**
+    *   Nova tela `/secretaria/pagamentos` com busca, filtros por período e situação (em aberto, pendentes, aguardando isenção, pagos, isentos, quitados, não aplicável e reprovados por pagamento), indicadores e atalho no card em `/secretaria`.
+    *   Permite consultar novamente o status no WSPIX e confirmar manualmente pagamentos pendentes com motivo opcional, registro na auditoria da inscrição, log da operação e notificação ao candidato.
+    *   Exportação XLSX do relatório financeiro respeitando os filtros selecionados, com dados do candidato, Pix, disciplinas com taxa, situação e datas.
+
+*   **Notificações transacionais ao candidato:**
+    *   Envio de e-mails enfileirados para confirmação da inscrição (com protocolo, disciplinas e orientação/link de pagamento), confirmação de pagamento e mudanças de status na análise da Secretaria e dos professores, incluindo reprovação automática por pagamento.
+    *   As mensagens usam a inscrição como notificável, registram `EmailLog`, respeitam candidatos sem e-mail e podem ser desabilitadas por `NOTIFICACOES_CANDIDATO_HABILITADO`.
+    *   Confirmações duplicadas de pagamento e ações repetidas sem mudança de status não reenviam notificações.
+
+*   **Auditoria de modelos críticos:**
+    *   Inscrições, períodos e disciplinas ofertadas passam a registrar criação, atualização e exclusão na auditoria.
+    *   Dados pessoais da etapa 2, QR Code Pix e snapshot bruto de ministrantes são excluídos dos registros de auditoria.
+    *   O registro de auditoria também é habilitado para operações executadas via console/comandos, podendo ser controlado por `AUDITING_CONSOLE`.
+
 *   **Etapas do período (inscrição, análise e aceite):**
-    *   Períodos passam a definir datas próprias de início e fim para inscrições, análise (Secretaria e professores) e aceite.
-    *   As janelas podem se sobrepor, mas devem respeitar a ordem das etapas.
+    *   Períodos passam a definir datas próprias de início e fim para inscrições, análise da Secretaria, análise dos professores e aceite.
+    *   As janelas podem se sobrepor, inclusive entre as análises da Secretaria e dos professores de um mesmo período, mas devem respeitar a ordem das etapas.
+    *   Períodos diferentes não podem ter análises simultâneas: qualquer janela de análise da Secretaria ou dos professores de um período não pode sobrepor as análises de outro período.
     *   O status do período passa a ser exibido como `Inscrições`, `Análise`, `Aceite` ou `Fechado`.
-    *   A listagem de períodos exibe as três janelas de datas e o status atualizado.
-    *   Inscrições ficam limitadas à janela de inscrições, e as aprovações da Secretaria e dos professores à janela de análise.
-    *   Períodos existentes permanecem com as novas datas nulas até edição manual.
+    *   A listagem e os detalhes de períodos exibem as janelas de inscrições, das análises da Secretaria e dos professores e de aceite, além do status atualizado.
+    *   Inscrições ficam limitadas à janela de inscrições, e as aprovações e reprovações da Secretaria e dos professores ficam limitadas às suas próprias janelas de análise.
+    *   Na separação das análises, períodos existentes recebem as mesmas datas da análise anterior nas janelas da Secretaria e dos professores; períodos sem datas de análise permanecem com as novas datas nulas até edição manual.
 
 *   **Aceite de disciplinas pelos candidatos:**
     *   Fluxo público por link assinado para o candidato revisar as resoluções e confirmar quais disciplinas aprovadas deseja cursar.
@@ -66,7 +152,27 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
     *   O motivo é exibido na própria tela e removido automaticamente quando a secretaria aprova a inscrição (individualmente ou em bloco).
     *   Restrito à reprovação individual pela secretaria; a área do professor não grava nem edita esse motivo.
 
+### Alterado
+
+*   **Validações restantes migradas para Form Requests:**
+    *   `SecretariaAceiteController`: criadas `ReprocessarEnviosAceiteRequest`, `ReenviarConvitesAceiteLoteRequest`, `ReabrirAceiteRequest`, `ReabrirAceiteLoteRequest` e `CancelarAceiteRequest`, preservando regras de validação, autorização por perfil e os error bags dinâmicos/modal (`reabrir-aceite-{id}`, `cancelar-aceite-{id}` e `reabrir-aceite-lote`).
+    *   `SecretariaPagamentoController`: confirmação manual agora usa `ConfirmarPagamentoManualRequest`.
+    *   `DisciplinaOfertadaController`: atribuição manual de docente agora usa `AtribuirDocenteDisciplinaRequest`.
+    *   Não restam chamadas inline de `$request->validate()`/`validateWithBag()` nos controllers, em conformidade com o guia de padrões de código.
+
 ### Corrigido
+
+*   **Proteção contra reinício de inscrição:**
+    *   A rota de reinício só apaga inscrições ainda em preenchimento (antes da etapa 3).
+    *   Inscrições concluídas ou com pagamento, análise, isenção ou aceite iniciados são preservadas, assim como seus arquivos e a sessão do candidato.
+
+*   **Lembretes de aprovação aos professores fora da janela de análise:**
+    *   O comando `professor:enviar-lembretes-aprovacao` agora considera apenas inscrições de períodos com a análise dos professores aberta.
+    *   Lembretes não são enviados antes da abertura nem depois do encerramento da janela de análise dos professores; a janela da Secretaria não interfere nessa regra.
+
+*   **Idempotência e concorrência no pagamento Pix:**
+    *   Operações de geração, consulta, verificação e confirmação do Pix agora bloqueiam a inscrição em transação e releem o estado persistido antes de agir, evitando cobranças duplicadas em requisições simultâneas ou com dados desatualizados.
+    *   Confirmações duplicadas do webhook ou da verificação manual são idempotentes, preservam a data do primeiro pagamento e não revertem pagamentos já concluídos.
 
 *   **Perfil do candidato no detalhe da inscrição:**
     *   A página de detalhe exibe todos os estados de perfil (`Aluno USP regular`, `Ex-aluno USP regular` e `Público externo`), inclusive no campo de tipo de cadastro da etapa 2.

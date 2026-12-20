@@ -614,7 +614,7 @@ Estrutura:
 2. Filtros:
    - Período (com opção “Todos”).
    - Busca por nome/e-mail.
-   - Situação do aceite (`nao_notificado`, `pendente`, `respondido`, `respondido_com_pendencias`, `expirado`, `cancelado`).
+   - Situação do aceite (`nao_notificado`, `pendente`, `respondido`, `respondido_com_pendencias`, `expirado`, `cancelado`). O filtro `respondido_com_pendencias` considera respostas com decisão revogada ou disciplina aprovada sem decisão salva (scope `AceiteInscricao::comPendenciasDeAceite()`).
    - Situação da notificação (`nao_enviada`, `agendada`, `enviada`, `falhou`).
    - Disciplina.
 3. Cards de resumo:
@@ -629,7 +629,7 @@ Estrutura:
    - Falhas de envio.
    - Sem e-mail.
 4. Ações e organização da tela:
-   - “Exportar aceites (XLSX)” e “Exportar situação geral (XLSX)” no cabeçalho.
+   - “Exportar aceites (XLSX)” e “Exportar situação geral (XLSX)” no cabeçalho, enviando `aba=aceites` e `aba=situacao` respectivamente.
    - Cartão do período de aceite com “Alterar data final” e data/hora da última verificação de envios.
    - Cartão de convites pendentes com “Reenviar convites pendentes”, quantidade de pendentes, cooldown e tempo restante/próximo reenvio quando ativo.
    - Bloco administrativo separado, somente Admin, com “Reprocessar envios pendentes” para contingência/backfill.
@@ -747,6 +747,7 @@ Criar um novo export em `SecretariaAceiteController::relatorio()`, usando `PhpSp
 - Aba “Situação geral”: todas as inscrições concluídas no período/escopo, incluindo convites pendentes, respondidos, expirados, sem e-mail, falhas e inscrições sem convite (`Sem disciplina aprovada`, `Em análise`, `Aguardando análise do professor` ou `Convite não criado`).
 - A aba “Aceites” mantém uma linha por inscrição/aluno; as disciplinas aceitas são consolidadas em uma única coluna de resumo.
 - O formulário de exportação no cabeçalho da tela propaga os filtros ativos para o relatório.
+- O endpoint aceita `aba=aceites` ou `aba=situacao` para exportar apenas uma das abas; sem o parâmetro, exporta as duas para compatibilidade.
 
 ### 9.2 Colunas sugeridas — aba “Aceites”
 
@@ -765,7 +766,7 @@ Criar um novo export em `SecretariaAceiteController::relatorio()`, usando `PhpSp
 - Disciplinas aceitas (resumo com código + nome e slot, separadas por `; `).
 - Data/hora da última resposta.
 - Status do aceite.
-- Observação (se houver).
+- Observação (motivo de cancelamento/reabertura registrado no convite, quando houver).
 
 Reaproveitar a lógica de extração de `dados_etapa_2` já usada em `InscricaoAdminController::relatorio()`. Para evitar duplicação, extrair um presenter/service de dados do candidato ou, em uma primeira versão, reutilizar os mesmos helpers por meio de um trait/service pequeno.
 

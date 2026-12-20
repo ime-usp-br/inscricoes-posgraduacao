@@ -9,6 +9,11 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Adicionado
 
+*   **Lacunas finais do plano de aceites:**
+    *   Novo filtro **Respondido com pendências** (`respondido_com_pendencias`) na tela de aceites e no relatório XLSX, considerando respostas com decisão revogada ou disciplina aprovada sem decisão salva; nova scope `AceiteInscricao::comPendenciasDeAceite()`.
+    *   A aba **Aceites** do XLSX ganhou a coluna **Observação**, preenchida com o motivo registrado no convite (cancelamento ou reabertura), quando houver.
+    *   O cabeçalho da tela de aceites passou a oferecer os botões separados **Exportar aceites (XLSX)** e **Exportar situação geral (XLSX)**. O endpoint aceita `aba=aceites` ou `aba=situacao`; sem o parâmetro, mantém a exportação das duas abas para compatibilidade.
+
 *   **Comando de verificação das integrações USP:**
     *   Novo comando `php artisan usp:check-integrations` verifica a configuração das integrações com Senha Única (`SENHAUNICA_KEY`, `SENHAUNICA_SECRET`, `SENHAUNICA_CALLBACK_ID`) e Replicado (`REPLICADO_HOST`, `REPLICADO_PORT`, `REPLICADO_DATABASE`, `REPLICADO_USERNAME`, `REPLICADO_PASSWORD`), exibindo uma tabela com status e detalhe de cada integração.
     *   Com a opção `--testar-conexao`, também testa o endpoint OAuth da Senha Única (`/request_token`) e realiza um ping no banco do Replicado via `dblib`, com timeout configurável por `REPLICADO_TIMEOUT_SEGUNDOS`.

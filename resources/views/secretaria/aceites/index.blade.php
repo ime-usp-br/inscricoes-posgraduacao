@@ -4,7 +4,22 @@
             <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
                 Aceites de disciplinas
             </h2>
-            <div class="flex flex-wrap items-center gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+                <form method="GET" action="{{ route('secretaria.aceites.relatorio') }}" class="flex flex-wrap items-center gap-2">
+                    <input type="hidden" name="periodo_id" value="{{ $todosPeriodos ? '' : $periodoId }}">
+                    <input type="hidden" name="q" value="{{ $search }}">
+                    <input type="hidden" name="status" value="{{ $status }}">
+                    <input type="hidden" name="notificacao_status" value="{{ $notificacaoStatus }}">
+                    <input type="hidden" name="disciplina_id" value="{{ $disciplinaId > 0 ? $disciplinaId : '' }}">
+                    <button type="submit" name="aba" value="aceites"
+                            class="inline-flex items-center rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-2 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 hover:cursor-pointer">
+                        Exportar aceites (XLSX)
+                    </button>
+                    <button type="submit" name="aba" value="situacao"
+                            class="inline-flex items-center rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-2 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 hover:cursor-pointer">
+                        Exportar situação geral (XLSX)
+                    </button>
+                </form>
                 <x-back-link :href="route('secretaria')" label="Voltar à Secretaria" />
             </div>
         </div>
@@ -29,12 +44,12 @@
             <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6 lg:p-8 text-gray-900 dark:text-gray-100 space-y-6">
                     <form method="GET" action="{{ route('secretaria.aceites.index') }}" class="grid grid-cols-1 md:grid-cols-12 gap-3">
-                        <div class="md:col-span-3">
+                        <div class="md:col-span-2">
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Busca</label>
                             <input type="search" name="q" value="{{ $search }}" placeholder="Nome ou e-mail..."
                                    class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-900 shadow-sm focus:border-blue-500 focus:ring-blue-500" />
                         </div>
-                        <div class="md:col-span-3">
+                        <div class="md:col-span-2">
                             <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Período</label>
                             <select name="periodo_id" class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-900 shadow-sm">
                                 <option value="" @selected($todosPeriodos)>Todos</option>
@@ -52,8 +67,19 @@
                                 <option value="nao_notificado" @selected($status === 'nao_notificado')>Não notificado</option>
                                 <option value="pendente" @selected($status === 'pendente')>Aguardando aceite</option>
                                 <option value="respondido" @selected($status === 'respondido')>Respondido</option>
+                                <option value="respondido_com_pendencias" @selected($status === 'respondido_com_pendencias')>Respondido com pendências</option>
                                 <option value="expirado" @selected($status === 'expirado')>Expirado</option>
                                 <option value="cancelado" @selected($status === 'cancelado')>Cancelado</option>
+                            </select>
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">Situação da notificação</label>
+                            <select name="notificacao_status" class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-900 shadow-sm">
+                                <option value="">Todas</option>
+                                <option value="nao_enviada" @selected($notificacaoStatus === 'nao_enviada')>Não enviada</option>
+                                <option value="agendada" @selected($notificacaoStatus === 'agendada')>Agendada</option>
+                                <option value="enviada" @selected($notificacaoStatus === 'enviada')>Enviada</option>
+                                <option value="falhou" @selected($notificacaoStatus === 'falhou')>Falhou</option>
                             </select>
                         </div>
                         <div class="md:col-span-2">
@@ -106,25 +132,70 @@
                         @php
                             $errosLote = $errors->getBag('reabrir-aceite-lote');
                         @endphp
-                        <div id="periodo-aceite" class="scroll-mt-24 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
-                            <div class="flex flex-wrap items-start justify-between gap-3">
-                                <div class="text-sm text-gray-600 dark:text-gray-400">
-                                    <p class="font-medium text-gray-800 dark:text-gray-200">Período de aceite</p>
-                                    <p>Data final para os candidatos responderem ao aceite, independente do envio do e-mail.</p>
-                                    <p class="mt-1 font-medium text-gray-800 dark:text-gray-200">
-                                        Período atual:
-                                        {{ $periodoSelecionado->data_inicio_aceite?->format('d/m/Y H:i') ?? 'não definido' }}
-                                        até
-                                        {{ $periodoSelecionado->data_fim_aceite?->format('d/m/Y H:i') ?? 'não definido' }}
-                                    </p>
-                                </div>
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                            <div id="periodo-aceite" class="scroll-mt-24 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
+                                <div class="flex flex-wrap items-start justify-between gap-3">
+                                    <div class="text-sm text-gray-600 dark:text-gray-400">
+                                        <p class="font-medium text-gray-800 dark:text-gray-200">Período de aceite</p>
+                                        <p>Data final para os candidatos responderem ao aceite, independente do envio do e-mail.</p>
+                                        <p class="mt-1 font-medium text-gray-800 dark:text-gray-200">
+                                            Período atual:
+                                            {{ $periodoSelecionado->data_inicio_aceite?->format('d/m/Y H:i') ?? 'não definido' }}
+                                            até
+                                            {{ $periodoSelecionado->data_fim_aceite?->format('d/m/Y H:i') ?? 'não definido' }}
+                                        </p>
+                                        @if ($ultimaSincronizacao)
+                                            <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                                                Última verificação de envios: {{ \Illuminate\Support\Carbon::parse($ultimaSincronizacao['em'])->format('d/m/Y H:i') }}
+                                                @if (($ultimaSincronizacao['origem'] ?? null) === 'automatica')
+                                                    (automática)
+                                                @elseif (! empty($ultimaSincronizacao['por']))
+                                                    por {{ $ultimaSincronizacao['por'] }}
+                                                @endif
+                                            </p>
+                                        @endif
+                                    </div>
 
-                                <button type="button"
-                                        x-data
-                                        x-on:click="$dispatch('open-modal', 'reabrir-aceite-lote')"
-                                        class="inline-flex items-center rounded-md bg-amber-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-amber-500">
-                                    Alterar data final
-                                </button>
+                                    <button type="button"
+                                            x-data
+                                            x-on:click="$dispatch('open-modal', 'reabrir-aceite-lote')"
+                                            class="inline-flex items-center rounded-md bg-amber-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-amber-500 hover:cursor-pointer">
+                                        Alterar data final
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div id="convites-pendentes" class="scroll-mt-24 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
+                                <div class="flex flex-wrap items-start justify-between gap-3">
+                                    <div class="text-sm text-gray-600 dark:text-gray-400">
+                                        <p class="font-medium text-gray-800 dark:text-gray-200">Convites pendentes</p>
+                                        <p>Reenvia apenas convites já existentes e pendentes, respeitando o intervalo mínimo entre reenvios.</p>
+                                        <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                                            <span class="font-medium text-gray-700 dark:text-gray-300">{{ $resumoConvitesPendentes['pendentes'] }}</span> convite(s) pendente(s) no período. Cooldown de reenvio: {{ $resumoConvitesPendentes['cooldown_horas'] }}h.
+                                        </p>
+                                        @if ($resumoConvitesPendentes['em_cooldown'] > 0 && $resumoConvitesPendentes['proximo_reenvio_em'])
+                                            <p class="mt-1 text-xs font-medium text-amber-700 dark:text-amber-300">
+                                                Cooldown ativo: {{ $resumoConvitesPendentes['em_cooldown'] }} convite(s) em espera; faltam {{ $resumoConvitesPendentes['tempo_restante'] }}
+                                                (próximo reenvio em {{ $resumoConvitesPendentes['proximo_reenvio_em']->format('d/m/Y H:i') }}).
+                                            </p>
+                                        @elseif ($resumoConvitesPendentes['pendentes'] > 0)
+                                            <p class="mt-1 text-xs font-medium text-green-700 dark:text-green-300">
+                                                Reenvio disponível agora.
+                                            </p>
+                                        @endif
+                                    </div>
+
+                                    <form method="POST"
+                                          action="{{ route('secretaria.aceites.reenviar-lote') }}"
+                                          onsubmit="return confirm('Reenviar os convites de aceite pendentes do período selecionado? O intervalo mínimo entre reenvios é respeitado.');">
+                                        @csrf
+                                        <input type="hidden" name="periodo_id" value="{{ $periodoId }}">
+                                        <button type="submit"
+                                                class="inline-flex items-center rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-2 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 hover:cursor-pointer">
+                                            Reenviar convites pendentes
+                                        </button>
+                                    </form>
+                                </div>
                             </div>
                         </div>
 
@@ -146,7 +217,7 @@
                                         Alterar data final do aceite
                                     </h2>
                                     <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
-                                        Atualiza a data final do período e reabre em lote os aceites expirados. Informe a nova data final.
+                                        Atualiza a data final do período e reabre em lote os aceites expirados. Os candidatos reabertos serão notificados por e-mail com o novo link. Informe a nova data final.
                                     </p>
                                 </div>
 
@@ -186,45 +257,31 @@
                         </x-modal>
                     @endif
 
-                    <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-900/40 px-4 py-3">
-                        <div class="text-sm text-gray-600 dark:text-gray-400">
-                            <p class="font-medium text-gray-800 dark:text-gray-200">Sincronização de notificações</p>
-                            <p>Use este botão quando a análise dos professores estiver encerrada. Os convites já respondidos não recebem novo e-mail.</p>
-                            @if ($ultimaSincronizacao)
-                                <p class="mt-1 text-xs">
-                                    Última sincronização: {{ \Illuminate\Support\Carbon::parse($ultimaSincronizacao['em'])->format('d/m/Y H:i') }}
-                                    @if (! empty($ultimaSincronizacao['por']))
-                                        por {{ $ultimaSincronizacao['por'] }}
-                                    @endif
-                                </p>
-                            @endif
-                        </div>
+                    @if (auth()->user()?->isAdmin())
+                        <div id="reprocessamento-envios" class="scroll-mt-24 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50/60 dark:bg-amber-900/20 px-4 py-3">
+                            <div class="flex flex-wrap items-start justify-between gap-3">
+                                <div class="text-sm text-gray-600 dark:text-gray-400">
+                                    <p class="font-medium text-gray-800 dark:text-gray-200">Reprocessar envios pendentes</p>
+                                    <p>Ação administrativa de contingência. No fluxo normal, os convites são enviados automaticamente no início do período de aceite e quando o professor conclui a análise. Use apenas para criar convites faltantes ou reprocessar notificações não enviadas/falhas.</p>
+                                </div>
 
-                        <div class="flex flex-wrap items-center gap-2">
-                            <form method="GET" action="{{ route('secretaria.aceites.relatorio') }}">
-                                <input type="hidden" name="periodo_id" value="{{ $todosPeriodos ? '' : $periodoId }}">
-                                <button type="submit"
-                                        class="inline-flex items-center rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-2 text-sm font-semibold text-gray-700 dark:text-gray-200 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700">
-                                    Exportar XLSX
-                                </button>
-                            </form>
-
-                            @if (! $todosPeriodos && $periodoId > 0)
-                                <form method="POST"
-                                      action="{{ route('secretaria.aceites.sincronizar') }}"
-                                      onsubmit="return confirm('Sincronizar as notificações do período selecionado? Será enviado no máximo um e-mail inicial por candidato elegível ainda não notificado.');">
-                                    @csrf
-                                    <input type="hidden" name="periodo_id" value="{{ $periodoId }}">
-                                    <button type="submit"
-                                            class="inline-flex items-center rounded-md bg-green-600 px-4 py-2 text-sm font-semibold text-white shadow-sm ring-1 ring-green-700/30 hover:bg-green-500">
-                                        Sincronizar notificações
-                                    </button>
-                                </form>
-                            @else
-                                <span class="text-sm text-gray-500 dark:text-gray-400">Selecione um período para sincronizar.</span>
-                            @endif
+                                @if (! $todosPeriodos && $periodoId > 0)
+                                    <form method="POST"
+                                          action="{{ route('secretaria.aceites.reprocessar') }}"
+                                          onsubmit="return confirm('Reprocessar os envios pendentes do período selecionado? Serão criados convites faltantes e enfileiradas notificações iniciais ainda não enviadas ou com falha.');">
+                                        @csrf
+                                        <input type="hidden" name="periodo_id" value="{{ $periodoId }}">
+                                        <button type="submit"
+                                                class="inline-flex items-center rounded-md bg-amber-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-amber-500">
+                                            Reprocessar envios pendentes
+                                        </button>
+                                    </form>
+                                @else
+                                    <span class="text-sm text-gray-500 dark:text-gray-400">Selecione um período para reprocessar.</span>
+                                @endif
+                            </div>
                         </div>
-                    </div>
+                    @endif
 
                     <x-data-table caption="Aceites de disciplinas">
                         <thead>
@@ -446,7 +503,7 @@
                                                 Reabrir aceite de {{ $inscricao->nome_completo }}
                                             </h2>
                                             <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
-                                                A reabertura apaga as decisões salvas e volta o aceite para pendente. Informe o novo prazo.
+                                                A reabertura apaga as decisões salvas, volta o aceite para pendente e envia novo e-mail com o link ao candidato. Informe o novo prazo.
                                             </p>
                                         </div>
 
@@ -570,10 +627,52 @@
                 </div>
             @endif
 
-            @if ($resumo['analise_incompleta'] > 0)
-                <div class="rounded-md border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/30 p-4 text-sm text-amber-800 dark:text-amber-200">
-                    Há {{ $resumo['analise_incompleta'] }} inscrição(ões) com disciplina aprovada pela Secretaria aguardando avaliação do professor.
-                    Elas ainda não podem ser notificadas.
+            @if ($pendenciasConvite !== [])
+                <div id="pendencias-convite" class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
+                    <div class="p-6 lg:p-8 text-gray-900 dark:text-gray-100 space-y-4">
+                        <div class="rounded-md border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/30 p-4 text-sm text-amber-800 dark:text-amber-200">
+                            Há {{ count($pendenciasConvite) }} inscrição(ões) com disciplina aprovada pela Secretaria aguardando avaliação do professor.
+                            Elas ainda não podem ser notificadas.
+                        </div>
+
+                        <h3 class="text-lg font-semibold">Pendências para convite</h3>
+                        <x-data-table caption="Pendências para convite">
+                            <thead>
+                                <tr class="text-left text-gray-600 dark:text-gray-400">
+                                    <th class="px-4 py-3 font-semibold">Candidato</th>
+                                    <th class="px-4 py-3 font-semibold">Período</th>
+                                    <th class="px-4 py-3 font-semibold">Disciplinas aguardando professor</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($pendenciasConvite as $pendencia)
+                                    @php
+                                        $inscricaoPendente = $pendencia['inscricao'];
+                                    @endphp
+                                    <tr class="bg-white dark:bg-gray-900 shadow-sm ring-1 ring-gray-200 dark:ring-gray-700 align-top">
+                                        <td class="px-4 py-3 rounded-l-lg">
+                                            <a href="{{ route('inscricoes.show', $inscricaoPendente) }}" class="font-medium text-blue-700 dark:text-blue-400 hover:underline">
+                                                {{ $inscricaoPendente->nome_completo }}
+                                            </a>
+                                            <p class="text-xs text-gray-500 dark:text-gray-400">{{ $inscricaoPendente->email ?: 'sem e-mail' }}</p>
+                                        </td>
+                                        <td class="px-4 py-3 text-sm text-gray-700 dark:text-gray-300">
+                                            {{ $inscricaoPendente->periodo?->nomeExibicao() ?? '—' }}
+                                        </td>
+                                        <td class="px-4 py-3 rounded-r-lg text-sm text-gray-700 dark:text-gray-300">
+                                            <div class="flex flex-wrap gap-1">
+                                                @foreach ($pendencia['disciplinas'] as $disciplinaPendente)
+                                                    <span class="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                                                        {{ $disciplinaPendente['slot'] }} · {{ $disciplinaPendente['codigo'] }} — {{ $disciplinaPendente['nome'] }}
+                                                    </span>
+                                                @endforeach
+                                            </div>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </x-data-table>
+                    </div>
                 </div>
             @endif
         </div>

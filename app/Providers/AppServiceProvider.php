@@ -4,19 +4,26 @@ namespace App\Providers;
 
 use App\Contracts\WspixClient;
 use App\Models\EmailLog;
+use App\Models\FailedJob;
+use App\Models\Inscricao;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
+use App\Observers\InscricaoObserver;
 use App\Observers\PermissionObserver;
 use App\Observers\RoleObserver;
 use App\Policies\AuditPolicy;
 use App\Policies\EmailLogPolicy;
+use App\Policies\FailedJobPolicy;
 use App\Policies\PermissionPolicy;
 use App\Policies\RolePolicy;
 use App\Policies\UserPolicy;
 use App\Services\WspixHttpClient;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -60,9 +67,20 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Permission::class, PermissionPolicy::class);
         Gate::policy(Audit::class, AuditPolicy::class);
         Gate::policy(EmailLog::class, EmailLogPolicy::class);
+        Gate::policy(FailedJob::class, FailedJobPolicy::class);
 
         // Register observers for auditing Spatie models
         Role::observe(RoleObserver::class);
         Permission::observe(PermissionObserver::class);
+
+        Inscricao::observe(app(InscricaoObserver::class));
+
+        RateLimiter::for('candidato-publico', function (Request $request): Limit {
+            $configurado = config('inscricoes.throttle_publico_por_minuto', 60);
+            $limite = is_numeric($configurado) ? max(1, (int) $configurado) : 60;
+            $rota = $request->route()?->getName() ?? $request->path();
+
+            return Limit::perMinute($limite)->by($request->ip().'|'.$rota);
+        });
     }
 }

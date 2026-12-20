@@ -37,6 +37,15 @@ class SincronizarAceitesAbertosCommand extends Command
                 continue;
             }
 
+            if (! (bool) $this->option('dry-run')) {
+                AceiteInscricaoService::registrarUltimaSincronizacao(
+                    $periodo,
+                    'automatica',
+                    $resultado,
+                    'Execução automática',
+                );
+            }
+
             $this->table(
                 ['Métrica', 'Quantidade'],
                 collect($resultado)

@@ -17,8 +17,11 @@ use App\Policies\PermissionPolicy;
 use App\Policies\RolePolicy;
 use App\Policies\UserPolicy;
 use App\Services\WspixHttpClient;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -68,5 +71,13 @@ class AppServiceProvider extends ServiceProvider
         Permission::observe(PermissionObserver::class);
 
         Inscricao::observe(app(InscricaoObserver::class));
+
+        RateLimiter::for('candidato-publico', function (Request $request): Limit {
+            $configurado = config('inscricoes.throttle_publico_por_minuto', 60);
+            $limite = is_numeric($configurado) ? max(1, (int) $configurado) : 60;
+            $rota = $request->route()?->getName() ?? $request->path();
+
+            return Limit::perMinute($limite)->by($request->ip().'|'.$rota);
+        });
     }
 }

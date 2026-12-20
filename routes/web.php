@@ -16,43 +16,69 @@ use App\Http\Controllers\WspixWebhookController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [InscricaoController::class, 'home'])->name('home');
-Route::post('/inscricao/etapa-1', [InscricaoController::class, 'storeEtapa1'])->name('inscricao.etapa1');
-Route::post('/inscricao/etapa-2', [InscricaoController::class, 'storeEtapa2'])->name('inscricao.etapa2');
-Route::post('/inscricao/etapa-3', [InscricaoController::class, 'storeEtapa3'])->name('inscricao.etapa3');
-Route::post('/inscricao/reiniciar', [InscricaoController::class, 'reiniciar'])->name('inscricao.reiniciar');
+Route::post('/inscricao/etapa-1', [InscricaoController::class, 'storeEtapa1'])
+    ->middleware('throttle:candidato-publico')
+    ->name('inscricao.etapa1');
+Route::post('/inscricao/etapa-2', [InscricaoController::class, 'storeEtapa2'])
+    ->middleware('throttle:candidato-publico')
+    ->name('inscricao.etapa2');
+Route::post('/inscricao/etapa-3', [InscricaoController::class, 'storeEtapa3'])
+    ->middleware('throttle:candidato-publico')
+    ->name('inscricao.etapa3');
+Route::post('/inscricao/reiniciar', [InscricaoController::class, 'reiniciar'])
+    ->middleware('throttle:candidato-publico')
+    ->name('inscricao.reiniciar');
 Route::get('/inscricao/{inscricao}/acompanhar', [InscricaoAcompanhamentoController::class, 'show'])
-    ->middleware('signed')
+    ->middleware(['signed', 'throttle:candidato-publico'])
     ->name('inscricao.acompanhar');
 Route::get('/inscricao/{inscricao}/retomar', [InscricaoAcompanhamentoController::class, 'retomar'])
-    ->middleware('signed')
+    ->middleware(['signed', 'throttle:candidato-publico'])
     ->name('inscricao.acompanhar.retomar');
-Route::get('/inscricao/pagamento', [InscricaoPagamentoController::class, 'show'])->name('inscricao.pagamento');
+Route::get('/inscricao/pagamento', [InscricaoPagamentoController::class, 'show'])
+    ->middleware('throttle:candidato-publico')
+    ->name('inscricao.pagamento');
 Route::get('/inscricao/pagamento/assinada/{inscricao}', [InscricaoPagamentoController::class, 'showAssinada'])
-    ->middleware('signed')
+    ->middleware(['signed', 'throttle:candidato-publico'])
     ->name('inscricao.pagamento.assinada');
-Route::post('/inscricao/pagamento/gerar', [InscricaoPagamentoController::class, 'gerar'])->name('inscricao.pagamento.gerar');
-Route::post('/inscricao/pagamento/verificar', [InscricaoPagamentoController::class, 'verificar'])->name('inscricao.pagamento.verificar');
-Route::get('/inscricao/isencao', [SolicitacaoIsencaoController::class, 'show'])->name('inscricao.isencao.show');
+Route::post('/inscricao/pagamento/gerar', [InscricaoPagamentoController::class, 'gerar'])
+    ->middleware('throttle:candidato-publico')
+    ->name('inscricao.pagamento.gerar');
+Route::post('/inscricao/pagamento/verificar', [InscricaoPagamentoController::class, 'verificar'])
+    ->middleware('throttle:candidato-publico')
+    ->name('inscricao.pagamento.verificar');
+Route::get('/inscricao/isencao', [SolicitacaoIsencaoController::class, 'show'])
+    ->middleware('throttle:candidato-publico')
+    ->name('inscricao.isencao.show');
 Route::get('/inscricao/isencao/assinada/{inscricao}', [SolicitacaoIsencaoController::class, 'showAssinada'])
-    ->middleware('signed')
+    ->middleware(['signed', 'throttle:candidato-publico'])
     ->name('inscricao.isencao.assinada');
-Route::get('/inscricao/isencao/editar', [SolicitacaoIsencaoController::class, 'edit'])->name('inscricao.isencao.edit');
-Route::post('/inscricao/isencao', [SolicitacaoIsencaoController::class, 'store'])->name('inscricao.isencao.store');
-Route::put('/inscricao/isencao', [SolicitacaoIsencaoController::class, 'update'])->name('inscricao.isencao.update');
-Route::post('/inscricao/isencao/cancelar', [SolicitacaoIsencaoController::class, 'cancelar'])->name('inscricao.isencao.cancelar');
+Route::get('/inscricao/isencao/editar', [SolicitacaoIsencaoController::class, 'edit'])
+    ->middleware('throttle:candidato-publico')
+    ->name('inscricao.isencao.edit');
+Route::post('/inscricao/isencao', [SolicitacaoIsencaoController::class, 'store'])
+    ->middleware('throttle:candidato-publico')
+    ->name('inscricao.isencao.store');
+Route::put('/inscricao/isencao', [SolicitacaoIsencaoController::class, 'update'])
+    ->middleware('throttle:candidato-publico')
+    ->name('inscricao.isencao.update');
+Route::post('/inscricao/isencao/cancelar', [SolicitacaoIsencaoController::class, 'cancelar'])
+    ->middleware('throttle:candidato-publico')
+    ->name('inscricao.isencao.cancelar');
 Route::get('/inscricao/isencao/documento/{documento}', [SolicitacaoIsencaoController::class, 'documento'])
+    ->middleware('throttle:candidato-publico')
     ->name('inscricao.isencao.documento');
 Route::get('/inscricao/isencao/documento/assinado/{documento}', [SolicitacaoIsencaoController::class, 'documentoAssinado'])
-    ->middleware('signed')
+    ->middleware(['signed', 'throttle:candidato-publico'])
     ->name('inscricao.isencao.documento.assinado');
 Route::get('/inscricao/{inscricao}/aceite', [InscricaoAceiteController::class, 'show'])
-    ->middleware('signed')
+    ->middleware(['signed', 'throttle:candidato-publico'])
     ->name('inscricao.aceite.show');
 Route::post('/inscricao/{inscricao}/aceite', [InscricaoAceiteController::class, 'store'])
-    ->middleware('signed')
+    ->middleware(['signed', 'throttle:candidato-publico'])
     ->name('inscricao.aceite.store');
 Route::get('/inscricao/pagamento/{slot}', [InscricaoPagamentoController::class, 'redirectLegado'])
-    ->whereIn('slot', ['obrigatoria', 'opcional_1', 'opcional_2']);
+    ->whereIn('slot', ['obrigatoria', 'opcional_1', 'opcional_2'])
+    ->middleware('throttle:candidato-publico');
 Route::post('/webhooks/wspix', WspixWebhookController::class)->name('webhooks.wspix');
 
 Route::view('welcome', 'welcome')->name('welcome');

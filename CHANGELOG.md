@@ -9,6 +9,13 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Adicionado
 
+*   **Observabilidade operacional da fila e jobs falhados:**
+    *   Nova tela administrativa **Jobs Falhados** (`/admin/failed-jobs`), restrita a Admin, com listagem de `failed_jobs`, filtros por conexão e fila, visualização do payload formatado e do stack trace, além das ações **Reprocessar**, **Excluir** e **Reprocessar todos**.
+    *   O reprocessamento usa `queue:retry` (individual ou `all`), reenviando o job à fila e removendo o registro de falha; a exclusão remove apenas o registro sem reprocessar.
+    *   Novo card **Jobs Falhados** no painel administrativo exibindo a quantidade de falhas (destacada em vermelho quando houver) e o total de jobs aguardando processamento na fila (`jobs`), com acesso direto à tela de detalhes.
+    *   Novo `FailedJob` (modelo), `FailedJobPolicy` (somente Admin) e `FilaOperacionalService` para centralizar o resumo da fila e as ações de reprocessamento.
+    *   O widget de cards do painel administrativo passou a renderizar de forma imediata (`isLazy = false`).
+
 *   **Rate limiting nas rotas públicas do candidato:**
     *   Novo rate limiter nomeado `candidato-publico`, aplicado aos endpoints públicos de inscrição, acompanhamento, pagamento, isenção e aceite de disciplinas.
     *   O limite é contabilizado por IP e rota, com padrão de **60 requisições por minuto**, configurável por `INSCRICAO_THROTTLE_PUBLICO_POR_MINUTO`.

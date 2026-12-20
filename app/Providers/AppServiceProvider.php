@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Contracts\WspixClient;
 use App\Models\EmailLog;
+use App\Models\FailedJob;
 use App\Models\Inscricao;
 use App\Models\Permission;
 use App\Models\Role;
@@ -13,6 +14,7 @@ use App\Observers\PermissionObserver;
 use App\Observers\RoleObserver;
 use App\Policies\AuditPolicy;
 use App\Policies\EmailLogPolicy;
+use App\Policies\FailedJobPolicy;
 use App\Policies\PermissionPolicy;
 use App\Policies\RolePolicy;
 use App\Policies\UserPolicy;
@@ -65,6 +67,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Permission::class, PermissionPolicy::class);
         Gate::policy(Audit::class, AuditPolicy::class);
         Gate::policy(EmailLog::class, EmailLogPolicy::class);
+        Gate::policy(FailedJob::class, FailedJobPolicy::class);
 
         // Register observers for auditing Spatie models
         Role::observe(RoleObserver::class);

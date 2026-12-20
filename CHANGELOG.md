@@ -9,6 +9,11 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Adicionado
 
+*   **Filtro de notificação e pendências para convite nos aceites:**
+    *   A tela de aceites ganhou o filtro **Situação da notificação** (`nao_enviada`, `agendada`, `enviada`, `falhou`), aplicado à listagem e propagado para o relatório XLSX.
+    *   A situação da notificação também é aceita pelo endpoint do relatório de aceites (`notificacao_status`).
+    *   O bloco **Pendências para convite** agora detalha as inscrições com disciplinas aprovadas pela Secretaria aguardando avaliação do professor, exibindo candidato, período, link para a inscrição e disciplinas com código, nome e slot.
+
 *   **Relatório de aceites com situação geral e filtros:**
     *   A exportação XLSX de aceites passa a respeitar os filtros ativos da tela: período, busca por nome/e-mail, situação do convite e disciplina.
     *   A aba **Situação geral** passa a listar todas as inscrições concluídas no escopo, inclusive as que ainda não têm convite, exibindo `Sem disciplina aprovada`, `Em análise`, `Aguardando análise do professor` ou `Convite não criado` quando aplicável.

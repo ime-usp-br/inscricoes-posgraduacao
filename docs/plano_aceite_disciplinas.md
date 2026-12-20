@@ -645,8 +645,9 @@ Estrutura:
    - Pendências (badge “Nova disciplina” quando houver).
    - Ações agrupadas em menu dropdown: abrir aceite, copiar link, reenviar e-mail, reabrir (Admin, em modal) e cancelar (Admin, em modal).
 6. Bloco “Pendências para convite”:
-   - Inscrições com disciplinas aprovadas pela Secretaria aguardando resolução do professor.
+   - Inscrições com disciplinas aprovadas pela Secretaria aguardando resolução do professor, listadas em tabela com candidato, período, link para a inscrição e disciplinas (slot, código e nome).
    - Explica por que ainda não foram notificadas.
+   - O filtro de situação da notificação (`nao_enviada`, `agendada`, `enviada`, `falhou`) é aplicado à listagem e também ao relatório XLSX.
 7. Bloco “Resumo por disciplina”:
    - Disciplina, departamento, aprovados (Secretaria + professor), aceitos, recusados, revogados.
    - Ajuda a Secretaria a dimensionar turmas.
